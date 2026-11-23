@@ -207,8 +207,9 @@ theorem mem_leavesAt_discAt {d : Multiset View} {I : Fin (2 ^ subtreeHeight)} {�
 /-- **A cached pair at a surviving cell misses a tree.** -/
 theorem missing_pos (hH : totalHeight = subtreeHeight) {s : State} {P : List Pair} (hP : PInv K.p data s P)
     {d : Multiset View} (hknown : KnownInv s d) {f : FIn} (hsurv : SurvivesAt K root s f) {p : Pair} (hp : p ∈ P)
-    (hop : Opens (cellOfF f) (pview K.p data s p)) :
+    (hop : Opens (cellOfF f) (pview K.p data s p)) (hroot : root = data.root) :
     1 ≤ missing (cellOfF f) (discAt d (localIdx f.index)) (pview K.p data s p) := by
+  subst hroot
   by_contra hlt
   have h0 : missing (cellOfF f) (discAt d (localIdx f.index)) (pview K.p data s p) = 0 := by omega
   apply hsurv.2.1

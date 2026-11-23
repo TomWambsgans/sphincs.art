@@ -215,14 +215,15 @@ theorem digestEncoding_injective : Function.Injective digestEncoding := by
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
   have hbound : bit < 128 := hbit
-  let index : ChainIndex := ⟨bit / 2, by change bit / 2 < 64; omega⟩
+  let index : ChainIndex := ⟨4 * (bit / 8) + 3 - bit % 8 / 2, by change _ < 64; omega⟩
   have hdigit : left.extractLsb' (digitOffset index) 2 = right.extractLsb' (digitOffset index) 2 := by
     apply BitVec.eq_of_toNat_eq
     exact congrArg Fin.val (congrFun hencoding index)
   have hbits := congrArg (fun digit : BitVec 2 => digit.getLsbD (bit % 2)) hdigit
   have hmod : bit % 2 < 2 := by omega
   have hoffset : digitOffset index + bit % 2 = bit := by
-    change 2 * (bit / 2) + bit % 2 = bit
+    change 8 * ((4 * (bit / 8) + 3 - bit % 8 / 2) / 4) + 6 - 2 * ((4 * (bit / 8) + 3 - bit % 8 / 2) % 4)
+      + bit % 2 = bit
     omega
   simpa only [BitVec.getLsbD_extractLsb', hmod, decide_true, Bool.true_and,
     hoffset] using hbits

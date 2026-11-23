@@ -17,7 +17,7 @@ def serializeCoord (opening : CoordOpening) : List UInt8 :=
 
 /-- One layer: the counter, the 64 chain values, the path. -/
 def serializeLayer {lay : Layer} (part : LayerSignature lay) : List UInt8 :=
-  bytesLE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE 16) ++
+  bytesBE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE 16) ++
     (List.ofFn part.path).flatMap (bytesLE 16)
 
 def serializeSignature (signature : Signature) : List UInt8 :=
@@ -38,7 +38,7 @@ theorem serializeCoord_length (opening : CoordOpening) : (serializeCoord opening
 
 theorem serializeLayer_length {lay : Layer} (part : LayerSignature lay) :
     (serializeLayer part).length = 1028 + 16 * layerHeight lay := by
-  simp only [serializeLayer, List.length_append, bytesLE_length, digest_vector_length]
+  simp only [serializeLayer, List.length_append, bytesBE_length, digest_vector_length]
   change 4 + 64 * 16 + layerHeight lay * 16 = _
   omega
 

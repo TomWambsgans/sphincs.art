@@ -25,11 +25,11 @@ variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate)
   (initial : HiddenOutside.Cache HashInput HashOutput) (model : HiddenRows.Model HashInput HashOutput A Coordinate)
   (parameter : PublicParameter) (data : PublicData) (message : Message)
 
-/-- **One trial of the scan**, with any continuation. The trial reads the index block alone, so a
-fresh pair is only drawn whole by the final assembly that follows it (`interp_presample_new`). -/
+/-- **One trial of the scan**, with any continuation. The trial reads its whole pair: from the cache,
+or fresh and uniform (`fresh_reads_le`). -/
 theorem trial_boundV
     (hparse : ∀ ρ call, model.parse (pblk parameter data message ρ call) = none)
-    (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
+    (_hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
     (reference : DebtState HashInput HashOutput Coordinate) (ρ : Randomness)
     (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
     (V : List Coordinate → ℝ≥0∞)
@@ -37,7 +37,7 @@ theorem trial_boundV
     (hVfin : ∀ (s' : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data message reference s' ρ →
       (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
-      Landed parameter (blockIndex (u firstCall)) →
+      Landed parameter (pairIndex u) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data message reference gf gp ρ u)
     (bound : ℝ≥0∞) (state : DebtState HashInput HashOutput Coordinate)
@@ -51,19 +51,19 @@ theorem trial_boundV
         ∑' out, Pr[= out | interp tg initial model cont b s'] * V out.1.2.1 ≤ bound)
     (budget : ℕ) :
     ∑' out, Pr[= out | interp tg initial model
-        (liftM (CostSpec.query (.inl (.inr (.inl (blk parameter data message ρ))))) >>= fun first =>
-          if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
+        (trialReads parameter data message ρ >>= fun outputs =>
+          if Landed parameter (pairIndex outputs) then finishCostSource parameter data message ρ
           else cont) budget state] *
         V out.1.2.1 ≤
-      (state.cache (blk parameter data message ρ)).elim
+      (pcache parameter data message state ρ).elim
         (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-          (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound))
-        (fun u0 => if Landed parameter (blockIndex u0) then poolValue parameter data message reference gp ρ
+          (if Landed parameter (pairIndex u) then gf (viewOf u) else bound))
+        (fun u => if Landed parameter (pairIndex u) then poolValue parameter data message reference gp ρ
           else bound) := by
   have hfinish : ∀ (s' : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data message reference s' ρ →
       (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
-      Landed parameter (blockIndex (u firstCall)) →
+      Landed parameter (pairIndex u) →
       ∑' out, Pr[= out | interp tg initial model (finishCostSource parameter data message ρ) b s'] *
           V out.1.2.1 ≤
         pairWeight parameter data message reference gf gp ρ u := by
@@ -77,79 +77,61 @@ theorem trial_boundV
       _ ≤ _ := by
           rw [ENNReal.tsum_mul_right]
           exact mul_le_of_le_one_left' tsum_probOutput_le_one
-  rw [interp_ordinary]
-  split_ifs with h1
-  · rw [ordinaryStep, hparse ρ firstCall]
-    simp only
-    rw [tsum_probOutput_bind_mul]
-    simp only [tsum_probOutput_map_mul]
-    cases hc : state.cache (blk parameter data message ρ) with
-    | some u0 =>
-        rw [readOutside_cached _ state u0 hc, tsum_probOutput_pure_mul]
-        simp only [Option.elim]
-        by_cases hl : Landed parameter (blockIndex u0)
-        · rw [if_pos hl, if_pos hl]
-          obtain ⟨u, hu, hucall⟩ :=
-            pcache_of_isSome parameter data message state ρ ((hinv ρ).2 u0 hc hl)
-          have hu0 : u firstCall = u0 := Option.some_inj.1 ((hucall firstCall).symm.trans hc)
-          have href : reference.cache (blk parameter data message ρ) = some u0 := by
-            rw [← hpair firstCall]; exact hc
-          have hpcsame : pcache parameter data message reference ρ =
-              pcache parameter data message state ρ := by
-            unfold pcache
-            exact congrArg _ (funext fun call => (hpair call).symm)
-          have hpv : poolValue parameter data message reference gp ρ = gp ρ (viewOf u) := by
-            unfold poolValue
-            rw [hpcsame.trans hu]
-            simp only [Option.elim, hu0]
-            rw [if_pos hl]
-          have hpw : pairWeight parameter data message reference gf gp ρ u = gp ρ (viewOf u) := by
-            unfold pairWeight
-            rw [if_neg (by rw [href]; simp)]
-          rw [hpv, ← hpw]
-          exact hfinish state u _ (fun ρ' _ => hrel ρ') hucall (by rw [hu0]; exact hl)
-        · rw [if_neg hl, if_neg hl]
-          exact hih state hrel hinv (fun _ _ => rfl) _
-    | none =>
-        have hfresh : ∀ call, state.cache (pblk parameter data message ρ call) = none := (hinv ρ).1 hc
-        have href : reference.cache (blk parameter data message ρ) = none := by
-          rw [← hpair firstCall]; exact hc
-        rw [readOutside_fresh _ state hc, tsum_probOutput_map_mul]
-        simp only [Option.elim]
-        refine le_trans (interp_presample_new tg initial model (pblk parameter data message ρ)
-          (pblk_injective parameter data message ρ) (hkind ρ) firstCall
-          (fun first => if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
-            else cont) (budget - 1) state hfresh (fun out => V out.1.2.1)
-          (fun _ _ _ _ => le_rfl)) ?_
-        rw [tsum_uniform_eq]
-        have hcard : (Fintype.card (DigestCall → HashOutput) : ℝ≥0∞) =
-            (Fintype.card HashOutput : ℝ≥0∞) ^ digestCalls := by
-          rw [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
-        rw [hcard]
-        refine mul_le_mul' le_rfl (Finset.sum_le_sum fun u _ => ?_)
-        by_cases hl : Landed parameter (blockIndex (u firstCall))
-        · rw [if_pos hl, if_pos hl]
-          have hall : ∀ call, (storeAll (pblk parameter data message ρ) u state).cache
-              (pblk parameter data message ρ call) = some (u call) :=
-            fun call => storeAll_cache_self _ (pblk_injective parameter data message ρ) u state call
-          have hpw : pairWeight parameter data message reference gf gp ρ u = gf (viewOf u) := by
-            unfold pairWeight
-            rw [if_pos href, if_pos hl]
-          rw [← hpw]
-          exact hfinish _ u _ (relatedOff_storeAll parameter data message reference state hrel ρ u) hall hl
-        · rw [if_neg hl, if_neg hl]
-          exact hih _ (related_storeAll parameter data message reference state hrel ρ hc u hl)
-            (pairInv_storeAll parameter data message state hinv ρ u hl)
-            (fun x hx => storeAll_cache_other _ _ _ _ fun call => Ne.symm (hx call)) _
-  · rw [tsum_probOutput_pure_mul]
-    change V [] ≤ _
-    rw [hV0]
-    exact zero_le
+  have hpcref : pcache parameter data message reference ρ = pcache parameter data message state ρ := by
+    unfold pcache
+    exact congrArg _ (funext fun call => (hpair call).symm)
+  cases hc : pcache parameter data message state ρ with
+  | some u =>
+      have hall := fun call => pcache_cached hc call
+      refine le_trans (cached_reads_le tg initial model (pblk parameter data message ρ) (hparse ρ) state u hall
+        _ (fun _ l _ => V l) (fun _ => hV0) budget) ?_
+      simp only [Option.elim]
+      by_cases hl : Landed parameter (pairIndex u)
+      · rw [if_pos hl, if_pos hl]
+        have href : reference.cache (blk parameter data message ρ) ≠ none := by
+          rw [← hpair firstCall, hall firstCall]; simp
+        have hpv : poolValue parameter data message reference gp ρ = gp ρ (viewOf u) := by
+          unfold poolValue
+          rw [hpcref, hc]
+          simp only [Option.elim]
+          rw [if_pos hl]
+        have hpw : pairWeight parameter data message reference gf gp ρ u = gp ρ (viewOf u) := by
+          unfold pairWeight
+          rw [if_neg href]
+        rw [hpv, ← hpw]
+        exact hfinish state u _ (fun ρ' _ => hrel ρ') hall hl
+      · rw [if_neg hl, if_neg hl]
+        exact hih state hrel hinv (fun _ _ => rfl) _
+  | none =>
+      have hfresh : ∀ call, state.cache (pblk parameter data message ρ call) = none :=
+        fresh_of_pcache_none parameter data message state hinv ρ hc
+      have href : reference.cache (blk parameter data message ρ) = none := by
+        rw [← hpair firstCall]; exact hfresh firstCall
+      simp only [Option.elim]
+      refine le_trans (fresh_reads_le tg initial model (pblk parameter data message ρ)
+        (pblk_injective parameter data message ρ) (hparse ρ) state hfresh _ (fun _ l _ => V l)
+        (fun _ => hV0) budget) ?_
+      rw [tsum_uniform_eq, card_tuple]
+      refine mul_le_mul' le_rfl (Finset.sum_le_sum fun u _ => ?_)
+      have hall : ∀ call, (storeAll (pblk parameter data message ρ) u state).cache
+          (pblk parameter data message ρ call) = some (u call) :=
+        fun call => storeAll_cache_self _ (pblk_injective parameter data message ρ) u state call
+      by_cases hl : Landed parameter (pairIndex u)
+      · rw [if_pos hl, if_pos hl]
+        have hpw : pairWeight parameter data message reference gf gp ρ u = gf (viewOf u) := by
+          unfold pairWeight
+          rw [if_pos href, if_pos hl]
+        rw [← hpw]
+        exact hfinish _ u _ (relatedOff_storeAll parameter data message reference state hrel ρ u) hall hl
+      · rw [if_neg hl, if_neg hl]
+        exact hih _ (related_storeAll parameter data message reference state hrel ρ (hfresh firstCall) u hl)
+          (pairInv_storeAll parameter data message state hinv ρ u)
+          (fun x hx => storeAll_cache_other _ _ _ _ fun call => Ne.symm (hx call)) _
 
 /-- **The scan from a start, for any reveal weight of all runs.** The weight of the reveals of the
 call, completed or not, is at most the walk value over the reference cache: a cached landed pair
 pays its pool value, a fresh pair that lands pays the fresh average. The state may differ from the
-reference by rejected blocks behind the start. -/
+reference by rejected pairs behind the start. -/
 theorem loop_boundV
     (hparse : ∀ ρ call, model.parse (pblk parameter data message ρ call) = none)
     (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
@@ -161,7 +143,7 @@ theorem loop_boundV
       (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data message reference s' ρ →
       (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
-      Landed parameter (blockIndex (u firstCall)) →
+      Landed parameter (pairIndex u) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data message reference gf gp ρ u) :
     ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
@@ -201,10 +183,11 @@ theorem loop_boundV
         exact hahead (i + 1) (Nat.succ_lt_succ hi) call
       refine le_trans (trial_boundV tg initial model parameter data message hparse hkind reference ρ gf gp V hV0
         (hVfin ρ) _ state hrel hinv (hahead 0 (Nat.succ_pos attempts)) _ hnext budget) ?_
-      have h0 : state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) :=
-        hahead 0 (Nat.succ_pos attempts) firstCall
+      have h0 : pcache parameter data message state ρ = pcache parameter data message reference ρ := by
+        unfold pcache
+        exact congrArg _ (funext fun call => hahead 0 (Nat.succ_pos attempts) call)
       rw [h0]
-      cases hc : reference.cache (blk parameter data message ρ) with
+      cases hc : pcache parameter data message reference ρ with
       | none =>
           have hst : stOf parameter data message reference ρ = .fresh := by simp [stOf, hc]
           rw [walk_succ_fresh _ _ _ _ hst]
@@ -213,20 +196,20 @@ theorem loop_boundV
             (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
             (nextRand (data.steps message) ρ)
           have hsplit : (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
+              (if Landed parameter (pairIndex u) then gf (viewOf u) else bound)) =
               (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) +
+                (if Landed parameter (pairIndex u) then gf (viewOf u) else 0)) +
               bound * ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-                (if Landed parameter (blockIndex (u firstCall)) then 0 else 1) := by
+                (if Landed parameter (pairIndex u) then 0 else 1) := by
             rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
             refine tsum_congr fun u => ?_
             split_ifs
             · simp
             · simp [mul_comm]
           rw [hsplit, unlanded_mass parameter, fresh_view_mean parameter gf, mul_comm bound]
-      | some u0 =>
+      | some u =>
           simp only [Option.elim]
-          by_cases hl : Landed parameter (blockIndex u0)
+          by_cases hl : Landed parameter (pairIndex u)
           · have hst : stOf parameter data message reference ρ = .hit := by simp [stOf, hc, hl]
             rw [walk_succ_hit _ _ _ _ hst, if_pos hl]
           · have hst : stOf parameter data message reference ρ = .miss := by simp [stOf, hc, hl]

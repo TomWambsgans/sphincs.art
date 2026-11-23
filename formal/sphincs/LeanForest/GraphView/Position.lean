@@ -13,10 +13,10 @@ namespace LeanForest
 
 variable [Params]
 
-/-- The two natural-number fields of a tree node must fit their serialized slots: 24 bits for the
-level, 32 bits for the node index. -/
+/-- The two natural-number fields of a tree node must fit their 32-bit words: the level and the node
+index. -/
 def HashDomain.InRange : HashDomain → Prop
-  | .node _ _ level nodeIdx => level < 2 ^ 24 ∧ nodeIdx < 2 ^ 32
+  | .node _ _ level nodeIdx => level < 2 ^ 32 ∧ nodeIdx < 2 ^ 32
   | _ => True
 
 namespace Security
@@ -32,99 +32,63 @@ private theorem nat_eq_of_ofNat {w a b bound : Nat} (ha : a < bound) (hb : b < b
     (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b :=
   ofNat_inj_of_lt (ha.trans_le hn) (hb.trans_le hn) h
 
-/-- No wrapping or domain ambiguity occurs at an in-range verification address: the type, the step
-and the fields `hi` and `lo` determine the domain. The layer and the tree are not addressed; each has
-one value. -/
+/-- No wrapping or domain ambiguity occurs at an in-range verification address: the type and the
+other fields determine the domain. In the hypertree the layer, the tree, the key pair and the words
+give its arguments; in the forest the layer, the tree and the key pair give the instance
+(`instance_injective`) and the words its position. -/
 theorem hashFields_injective {left right : HashDomain} (hl : HashDomain.InRange left)
     (hr : HashDomain.InRange right) (heq : hashDomainFields left = hashDomainFields right) : left = right := by
-  cases left <;> cases right <;>
-    simp only [hashDomainFields, tweakFields, treeFields, TweakFields.mk.injEq] at heq
-  all_goals try { simp at heq; done }
-  · rename_i lay tree leaf chain step lay' tree' leaf' chain' step'
-    obtain ⟨_, hstep, hlayer, htree, hchain, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    have he4 := fin_of_ofNat_eq (by decide) hchain
-    have he5 := fin_of_ofNat_eq (by decide) hstep
-    cases he1; cases he2; cases he3; cases he4; cases he5; rfl
-  · rename_i lay tree leaf lay' tree' leaf'
-    obtain ⟨_, _, hlayer, htree, _, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    cases he1; cases he2; cases he3; rfl
-  · rename_i lay tree level nodeIdx lay' tree' level' nodeIdx'
-    obtain ⟨_, _, hlayer, htree, hlevel, hindex⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 := ofNat_inj_of_lt hl.1 hr.1 hlevel
-    have he4 := ofNat_inj_of_lt hl.2 hr.2 hindex
-    cases he1; cases he2; cases he3; cases he4; rfl
-  · rename_i lay tree leaf lay' tree' leaf'
-    obtain ⟨_, _, hlayer, htree, _, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    cases he1; cases he2; cases he3; rfl
-  · rename_i index c s j a i t index' c' s' j' a' i' t'
-    obtain ⟨_, hstep, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
-    have htt := fin_of_ofNat_eq (by decide) hstep
-    have hp := nat_eq_of_ofNat (chainSlot_lt c s j a i) (chainSlot_lt c' s' j' a' i') (by decide) hpos
-    obtain ⟨hc, hs, hj, ha, hi⟩ := chainSlot_injective hp
-    subst hidx hc hs hj ha hi htt; rfl
-  · rename_i index c s j a index' c' s' j' a'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
-    have hp := nat_eq_of_ofNat (childSlot_lt c s j a) (childSlot_lt c' s' j' a') (by decide) hpos
-    obtain ⟨hsub, ha⟩ := childSlot_inj hp
-    obtain ⟨hc, hs, hj⟩ := subSlot_inj hsub
-    subst hidx hc hs hj ha; rfl
-  · rename_i index c s j level node index' c' s' j' level' node'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
+  cases left <;> cases right <;> simp only [hashDomainFields] at heq
+  all_goals try { have htype := congrArg TweakFields.type heq
+                  simp [globalFields, instanceFields, treeFields] at htype; done }
+  · obtain ⟨rfl, rfl, hleaf, hchain, hstep⟩ := treeFields_inj heq
+    rw [leaf_ofNat_injective hleaf, fin_of_ofNat_eq (by decide) hchain, fin_of_ofNat_eq (by decide) hstep]
+  · obtain ⟨rfl, rfl, hleaf, _, _⟩ := treeFields_inj heq
+    rw [leaf_ofNat_injective hleaf]
+  · obtain ⟨rfl, rfl, _, hlevel, hindex⟩ := treeFields_inj heq
+    rw [ofNat_inj_of_lt hl.1 hr.1 hlevel, ofNat_inj_of_lt hl.2 hr.2 hindex]
+  · obtain ⟨rfl, rfl, hleaf, _, _⟩ := treeFields_inj heq
+    rw [leaf_ofNat_injective hleaf]
+  · rename_i c s j a i _ _ c' s' j' a' i' _
+    obtain ⟨rfl, hslot, hstep⟩ := instanceFields_inj heq
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := chainSlot_injective
+      (nat_eq_of_ofNat (chainSlot_lt c s j a i) (chainSlot_lt c' s' j' a' i') (by decide) hslot)
+    rw [fin_of_ofNat_eq (by decide) hstep]
+  · rename_i c s j a _ c' s' j' a'
+    obtain ⟨rfl, hslot, _⟩ := instanceFields_inj heq
+    obtain ⟨hsub, rfl⟩ := childSlot_inj
+      (nat_eq_of_ofNat (childSlot_lt c s j a) (childSlot_lt c' s' j' a') (by decide) hslot)
+    obtain ⟨rfl, rfl, rfl⟩ := subSlot_inj hsub
+    rfl
+  · rename_i c s j level node _ c' s' j' level' node'
+    obtain ⟨rfl, hslot, _⟩ := instanceFields_inj heq
     have hl := level.isLt; have hl' := level'.isLt
     have hn := node.isLt; have hn' := node'.isLt
     simp only [subHeight] at hl hl' hn hn'
     have h1 := subSlot_lt c s j; have h2 := subSlot_lt c' s' j'
-    have hp := nat_eq_of_ofNat (bound := 8192) (by omega) (by omega) (by decide) hpos
-    have hslot : subSlot c s j = subSlot c' s' j' := by omega
-    have hnode : node = node' := Fin.ext (by omega)
-    have hlv : level = level' := Fin.ext (by omega)
-    obtain ⟨hc, hs, hj⟩ := subSlot_inj hslot
-    subst hidx hc hs hj hnode hlv; rfl
-  · rename_i index c s index' c' s'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
+    have hp := nat_eq_of_ofNat (bound := 8192) (by omega) (by omega) (by decide) hslot
+    obtain ⟨rfl, rfl, rfl⟩ := subSlot_inj (show subSlot c s j = subSlot c' s' j' by omega)
+    rw [Fin.ext (show node.val = node'.val by omega), Fin.ext (show level.val = level'.val by omega)]
+  · rename_i c s _ c' s'
+    obtain ⟨rfl, hslot, _⟩ := instanceFields_inj heq
     have := c.isLt; have := s.isLt; have := c'.isLt; have := s'.isLt
     have := Params.forestCoords_le
     simp only [topHeight] at *
-    have hp := nat_eq_of_ofNat (bound := 136) (by omega) (by omega) (by decide) hpos
-    have hc : c = c' := Fin.ext (by omega)
-    have hs : s = s' := Fin.ext (by omega)
-    subst hidx hc hs; rfl
-  · rename_i index c level node index' c' level' node'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
+    have hp := nat_eq_of_ofNat (bound := 136) (by omega) (by omega) (by decide) hslot
+    rw [Fin.ext (show c.val = c'.val by omega), Fin.ext (show s.val = s'.val by omega)]
+  · rename_i c level node _ c' level' node'
+    obtain ⟨rfl, hslot, _⟩ := instanceFields_inj heq
     have := c.isLt; have := node.isLt; have := c'.isLt; have := node'.isLt
     have := level.isLt; have := level'.isLt
     have := Params.forestCoords_le
     simp only [topHeight] at *
-    have hp := nat_eq_of_ofNat (bound := 1024) (by omega) (by omega) (by decide) hpos
-    have hc : c = c' := Fin.ext (by omega)
-    have hn : node = node' := Fin.ext (by omega)
-    have hl : level = level' := Fin.ext (by omega)
-    subst hidx hc hn hl; rfl
-  · obtain ⟨_, _, _, _, _, hindex⟩ := heq
-    have he : _ = _ := Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
-    cases he; rfl
+    have hp := nat_eq_of_ofNat (bound := 1024) (by omega) (by omega) (by decide) hslot
+    rw [Fin.ext (show c.val = c'.val by omega), Fin.ext (show node.val = node'.val by omega),
+      Fin.ext (show level.val = level'.val by omega)]
+  · obtain ⟨rfl, -, -⟩ := instanceFields_inj heq
+    rfl
   · rfl
+
 /-- A structural position of the honest key. A `node` at `level` is the node of actual level
 `level + 1`, the leaves being the `leaf` positions; likewise for the forest's `subNode` (over the
 WOTS-key leaves `childLeaf`) and `topNode` (over the tree leaves `superChild`). -/
@@ -182,7 +146,7 @@ theorem domain_inRange (p : Position) : HashDomain.InRange p.domain := by
       have hlevel := level.isLt
       have hmax := maxLayerHeight_le
       have hh := totalHeight_le_28
-      show level.val + 1 < 2 ^ 24 ∧ nodeIdx.val < 2 ^ 32
+      show level.val + 1 < 2 ^ 32 ∧ nodeIdx.val < 2 ^ 32
       exact ⟨by omega, leaf_lt_two_pow_32 nodeIdx⟩
   | _ => exact (trivial : True)
 

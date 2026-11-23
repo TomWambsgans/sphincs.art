@@ -59,7 +59,7 @@ theorem nc_of_agree {s s' : State}
       unfold HiddenBridge.cachedDigest
       congr 2
       funext call
-      exact hc _ (Or.inr ⟨K.p, call, _, rfl⟩)
+      exact hc _ (Or.inr ⟨K.p, root, m', ρ', call, rfl⟩)
     rw [← hsame]
     exact hcd
 
@@ -528,6 +528,33 @@ section SignKill
 theorem sgn_call_eq_first (hcalls : digestCalls = 1) (call : DigestCall) : call = firstCall :=
   Fin.ext (by have h := call.isLt; have h1 := hcalls; show call.val = 0; omega)
 
+/-- A sequence over a one-element index reads its one computation. -/
+theorem sequenceFin_single {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type} :
+    ∀ {n : Nat} (c : Fin n → m α) (i0 : Fin n), (∀ i : Fin n, i = i0) →
+      Concrete.sequenceFin c = c i0 >>= fun a => pure (fun _ => a)
+  | 0, _, i0, _ => i0.elim0
+  | k + 1, c, i0, hn => by
+      obtain rfl : k = 0 := by
+        by_contra hk
+        have h := (hn 0).trans (hn (Fin.last k)).symm
+        exact hk (by simpa [Fin.ext_iff, eq_comm] using h)
+      obtain rfl : i0 = 0 := Fin.fin_one_eq_zero i0
+      simp only [Concrete.sequenceFin, pure_bind]
+      congr 1
+      funext a
+      congr 1
+      funext i
+      rw [Fin.fin_one_eq_zero i]
+      rfl
+
+/-- With one digest call a trial is the read of its first block. -/
+theorem trialReads_one (hcalls : digestCalls = 1) (parameter : PublicParameter) (data : PublicData)
+    (message : Message) (ρ : Randomness) :
+    trialReads parameter data message ρ =
+      (liftM (CostSpec.query (.inl (.inr (.inl (GraphView.pblk parameter data message ρ firstCall))))) :
+        OracleComp CostSpec HashOutput) >>= fun a => pure (fun _ => a) :=
+  sequenceFin_single _ firstCall (sgn_call_eq_first hcalls)
+
 /-- With `M = 1` every index lands. -/
 theorem sgn_landed_all (hHb : totalHeight = subtreeHeight) (parameter : PublicParameter) (i : Index) :
     Landed parameter i := by
@@ -567,7 +594,7 @@ theorem fresh_open_le (hcalls : digestCalls = 1) (hHb : totalHeight = subtreeHei
     rw [tsum_uniform_eq, hcard]
   rw [← hpe]
   have hl : (fun u : DigestCall → HashOutput => if OpensC c (viewOf u) then (1 : ℝ≥0∞) else 0) =
-      fun u => if Landed parameter (blockIndex (u firstCall)) then
+      fun u => if Landed parameter (pairIndex u) then
         (fun v : View => if OpensC c v then (1 : ℝ≥0∞) else 0) (viewOf u) else 0 := by
     funext u
     rw [if_pos (sgn_landed_all hHb _ _)]
@@ -729,6 +756,8 @@ theorem loop_bound (hcalls : digestCalls = 1) (hHb : totalHeight = subtreeHeight
         endG K data model f0 (signCostSourceLoop K.p data msg (data.step msg) (attempts + 1) ρ) b s := by
   rw [signCostSourceLoop_succ]
   simp only [sgn_landed_all hHb K.p, if_true]
+  rw [trialReads_one hcalls, bind_assoc]
+  simp only [pure_bind]
   have hwAB : weightA K data.root s = weightB K s := by rw [weightA_eq_weightB, if_neg hN]
   rw [acct_query_bind]
   split_ifs with hb
@@ -907,7 +936,7 @@ theorem cntS_le (hHb : totalHeight = subtreeHeight) (c : Cell) (msg : Message) (
     simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hρ
     obtain ⟨u, hu, ho⟩ := hρ
     have hland : LandedIn K.p data s (msg, ρ) :=
-      ⟨u firstCall, first_of_pcache K.p data hu, sgn_landed_all hHb K.p _⟩
+      ⟨u, hu, sgn_landed_all hHb K.p _⟩
     have hqP : (msg, ρ) ∈ P := (hP.mem _).2 hland
     have hv : pview K.p data s (msg, ρ) = viewOf u := pview_of_pcache (q := (msg, ρ)) hu
     show (msg, ρ) ∈ (((cellPairs K data c s P L).filter fun q => decide (q.1 = msg)).toFinset : Set Pair)

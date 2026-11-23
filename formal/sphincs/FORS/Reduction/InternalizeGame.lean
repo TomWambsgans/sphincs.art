@@ -1,7 +1,7 @@
 import FORS.Reduction.PreparedSample
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and its
-fixed-function form. `Seeded.sign` only makes short queries (its randomizer derivation is 96
+fixed-function form. `Seeded.sign` only makes short queries (its randomizer derivation is 93
 bytes), so the argument of `Reduction/Internalize` applies verbatim with `signingOracle`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -16,20 +16,15 @@ set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 10000
 attribute [local instance] Classical.propDecidable
 
-theorem randomizerHashInput_length (parameter : PublicParameter) (seed : MasterSeed)
+theorem randomizerHashInput_short (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) :
-    (randomizerHashInput parameter seed message).length = 96 := by
-  simp [randomizerHashInput, fieldBytes_length, bytesLE_length]
-
-theorem randomizerHashInput_short (parameter : PublicParameter) (seed : MasterSeed)
-    (message : Message) :
-    IsShort (randomizerHashInput parameter seed message) := by
+    IsShort (randomizerHashInput prf parameter message) := by
   simp only [IsShort, bound, randomizerHashInput_length]
   omega
 
-theorem Only.deriveRandomizer (parameter : PublicParameter) (seed : MasterSeed)
+theorem Only.deriveRandomizer (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) :
-    Only (FORS.deriveRandomizer parameter seed message :
+    Only (FORS.deriveRandomizer prf parameter message :
       OracleComp HashSpec (Randomness × Randomness)) := by
   unfold FORS.deriveRandomizer
   exact Only.bind (Only.query (randomizerHashInput_short _ _ _)) (fun _ => Only.pure' _)
@@ -53,7 +48,7 @@ theorem Only.seededLoop (sk : FORS.Seeded.SecretKey) (message : Message) (step :
 assembly. -/
 theorem seededSign_eq (sk : FORS.Seeded.SecretKey) (message : Message) :
     (FORS.Seeded.sign sk message : OracleComp HashSpec (Option Signature)) = (do
-      let walk ← FORS.deriveRandomizer sk.parameter sk.seed message
+      let walk ← FORS.deriveRandomizer sk.prf sk.parameter message
       let some (randomness, _) ← FORS.Seeded.signDigestLoop sk message walk.2 digestAttemptLimit walk.1
         | return none
       Seeded.finishSign sk message randomness) := by
@@ -413,20 +408,22 @@ open SeedModel Graph Assembly Eager in
 theorem evalDist_experiment_fixed (adversary : Adversary) :
     𝒟[experiment (internalize adversary)] = 𝒟[do
       let material ← sampleMaterial
+      let prf ← ($ᵗ HashOutput : ProbComp HashOutput)
       let seed ← sampleMasterSeed
       let answers ← $ᵗ CanonicalGraphLabels
       let table ← $ᵗ Eager.Table
-      simulateQ (fixedRom (extend (preparedCache material seed answers) table))
+      simulateQ (fixedRom (extend (preparedCache material seed prf answers) table))
         (countHashQueries (gameAfterSeedDet (internalize adversary) seed))] := by
   rw [experiment, gameCore_eq_sampling, evalDist_seeded_prepared_counted]
-  refine evalDist_bind_congr' _ (fun material => evalDist_bind_congr' _ (fun seed => ?_))
+  refine evalDist_bind_congr' _ (fun material => evalDist_bind_congr' _ (fun prf =>
+    evalDist_bind_congr' _ (fun seed => ?_)))
   rw [← simulateQ_countHashQueries]
   change 𝒟[(simulateQ romImpl (countHashQueries (gameAfterSeedDet (internalize adversary) seed))).run'
-    (programCache ∅ seed material)] = _
+    (programCache ∅ seed material prf)] = _
   rw [evalDist_graph_continuation (parameter material) (GraphCorrectness.materialOts material)
     (GraphCorrectness.materialFts material) _ (PrunedGraph.active (parameter material))
     (PrunedGraph.initialLabels (parameter material) (GraphCorrectness.materialSurrogates material))
-    _ (material_freshStructural (parameter material) seed material)]
+    _ (material_freshStructural (parameter material) seed material prf)]
   refine evalDist_bind_congr' _ (fun answers => ?_)
   exact evalDist_romImpl_eq_table _
     (OnlyW.counted _ _ (OnlyW.gameAfterSeedDet_internalize adversary seed)) _

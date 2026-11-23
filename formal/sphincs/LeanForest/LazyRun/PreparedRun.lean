@@ -284,9 +284,9 @@ theorem not_row_encoding (parameterOutput : HashOutput) (highs : CoordinateHighs
   | some query =>
       obtain ⟨heq, _⟩ := (HiddenGraph.parse_some_iff _ _ _ query).1 h
       have hfields := (tweakableInput_injective heq).1
-      have htag := congrArg TweakFields.tag hfields
+      have htag := congrArg TweakFields.type hfields
       rcases query with ⟨address, value⟩
-      cases address <;> simp [Address.position, Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+      cases address <;> simp [Address.position, Position.domain, hashDomainFields, instanceFields, treeFields] at htag
 
 /-- Every prepared search result was recorded inside the prepared cache. -/
 theorem preparation_parts (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -501,8 +501,8 @@ theorem msg_not_graph (parameter : PublicParameter) (position : Position) (paylo
     (hx : IsMsgInput x) : x ≠ tweakableHashInput parameter position.domain payload := by
   obtain ⟨p', payload', rfl⟩ := hx
   intro heq
-  have htag := congrArg TweakFields.tag (tweakableInput_injective heq).1
-  cases position <;> simp [Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+  have htag := congrArg TweakFields.type (tweakableInput_injective heq).1
+  cases position <;> simp [Position.domain, hashDomainFields, globalFields, instanceFields, treeFields] at htag
 
 /-- **The prepared cache holds no message-digest input.** -/
 theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -540,7 +540,7 @@ theorem search_eq_searchLoop (parameter : PublicParameter) (lay : Layer) (tree :
     (message : HashInput) : ∀ (n t : ℕ),
     (ReferenceChoice.search parameter lay tree leaf message n t : OracleComp HashSpec (Option (Counter × Encoding))) =
       searchLoop (fun c => tweakableHashInput parameter (.encoding lay tree leaf)
-          (message ++ bytesLE 4 (BitVec.ofNat counterBits c)))
+          (message ++ bytesBE 4 (BitVec.ofNat counterBits c)))
         (fun out => TargetSum.decodeDigest (truncateHash out))
         (fun c encoding => pure (BitVec.ofNat counterBits c, encoding)) n t := by
   intro n
@@ -571,8 +571,8 @@ theorem encoding_not_graph (parameter parameter' : PublicParameter) (position : 
     tweakableHashInput parameter' (.encoding lay tree leaf) payload' ≠
       tweakableHashInput parameter position.domain payload := by
   intro heq
-  have htag := congrArg TweakFields.tag (tweakableInput_injective heq).1
-  cases position <;> simp [Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+  have htag := congrArg TweakFields.type (tweakableInput_injective heq).1
+  cases position <;> simp [Position.domain, hashDomainFields, instanceFields, treeFields] at htag
 
 /-- **One prepared search fails rarely.** -/
 theorem prep_fail_le (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)

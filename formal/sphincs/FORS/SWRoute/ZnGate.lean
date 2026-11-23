@@ -66,7 +66,7 @@ theorem new_pair_coreN (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤) (flag : Bool) (L : Q
     by_cases hlive : MsgLive L p.1
     · have hl : ∀ u : DigestCall → HashOutput,
           lam Lmax (livePairs L (addPair parameter P p u)).length (budget - 1) =
-          if Landed parameter (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) (budget - 1)
+          if Landed parameter (pairIndex u) then lam Lmax (ℓ + 1) (budget - 1)
           else lam Lmax ℓ (budget - 1) := by
         intro u
         unfold addPair livePairs
@@ -265,7 +265,7 @@ theorem goodN_ordinary (hparse : ∀ p call, model.parse (pblk parameter data p 
         exact costStep_card_le model _ (.inl (.inr (.inl x))) s r (by rw [costStep_ordinary]; exact hr)
       have h2 := hC m
       omega
-    have hland : ∀ q, LandedIn parameter data s q → ∀ call,
+    have hland : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
         r.2.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) :=
       fun q hq call => landed_blocks hext hP hq call
     refine ⟨fun i o hi => hext.1 i o (hprep i o hi), hP', minv_blocks hblocks hM, hcnt, hJord s L R x r hr hJ,

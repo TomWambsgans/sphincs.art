@@ -62,7 +62,7 @@ theorem prodU_addPair_le (parameter : PublicParameter) (data : PublicData) {s : 
     (hP : PInv parameter data s P) {p : Pair} (hp0 : s.cache (pblk parameter data p firstCall) = none)
     (L : QueryLog SigningSpec) (g : View → ℝ≥0∞) (hg : ∀ v, 1 ≤ g v) (u : DigestCall → HashOutput) :
     prodU L (addPair parameter P p u) (fun q => g (pview parameter data (withPair parameter data s p u) q)) ≤
-      (if Landed parameter (blockIndex (u firstCall)) then g (viewOf u) else 1) *
+      (if Landed parameter (pairIndex u) then g (viewOf u) else 1) *
         prodU L P (fun q => g (pview parameter data s q)) := by
   classical
   have hpP := not_mem_of_fresh hP hp0
@@ -90,7 +90,7 @@ theorem cell_newPair (hw : wbar ≤ 1) {s : State} {Ms : List Message} (hM : MIn
     (hp0 : s.cache (pblk parameter data p firstCall) = none) (L : QueryLog SigningSpec)
     (hrate : MsgLive L p.1 → Rate parameter data wbar s p.1) (c : FCell) (D : ℕ) (Q : Finset View)
     (hQ : Q ∈ subsetsAt c.1 D) {θ : ℝ} (hθ : 0 ≤ θ) {φ : ℕ → ℝ} (hφ : ∀ r, 0 ≤ φ r) (d : Multiset View) (n k : ℕ) :
-    pairE (fun u => (if Landed parameter (blockIndex (u firstCall)) then pairFφ c Q θ φ (viewOf u) else 1) *
+    pairE (fun u => (if Landed parameter (pairIndex u) then pairFφ c Q θ φ (viewOf u) else 1) *
         termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d n k) ≤
       ENNReal.ofReal (gammaR subtreeHeight forsTrees forsHeight θ φ D) *
         termO parameter data wbar s Ms L (fun _ => False) (inDisc Q) d n (k + 1) := by
@@ -102,10 +102,10 @@ theorem cell_newPair (hw : wbar ≤ 1) {s : State} {Ms : List Message} (hM : MIn
             excφ θ φ j with hX
   have hT01 : T0 ≤ T1 := termO_mono hw (inDisc_propsB Q) s Ms L _ d n (Nat.le_succ k)
   have hpoint : ∀ u : DigestCall → HashOutput,
-      (if Landed parameter (blockIndex (u firstCall)) then pairFφ c Q θ φ (viewOf u) else 1) *
+      (if Landed parameter (pairIndex u) then pairFφ c Q θ φ (viewOf u) else 1) *
         termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d n k ≤
       termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d n k +
-        (if Landed parameter (blockIndex (u firstCall)) then eφ c Q θ φ (viewOf u) else 0) * T0 := by
+        (if Landed parameter (pairIndex u) then eφ c Q θ φ (viewOf u) else 0) * T0 := by
     intro u
     split_ifs with hl
     · set Tu := termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False)
@@ -122,18 +122,18 @@ theorem cell_newPair (hw : wbar ≤ 1) {s : State} {Ms : List Message} (hM : MIn
             · exact mul_le_mul_right (termO_newPair_inv (inDisc_propsB Q) hM p hp0 L u hl
                 (inDisc_add_of_not_mem hv) d n k) _
     · rw [one_mul, zero_mul, add_zero]
-  have hland : pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then eφ c Q θ φ (viewOf u) else 0) ≤ X := by
+  have hland : pairE (fun u => if Landed parameter (pairIndex u) then eφ c Q θ φ (viewOf u) else 0) ≤ X := by
     rw [pairE_landed parameter (eφ c Q θ φ) 0, mul_zero, add_zero]
     calc landing * freshAvg Finset.univ (eφ c Q θ φ) ≤ 1 * freshAvg Finset.univ (eφ c Q θ φ) :=
           mul_le_mul_left ForsPrice.landing_le_one _
       _ ≤ X := by rw [one_mul]; exact avg_eφ_le c Q D (leavesAt_le_of_subsetsAt hQ) θ φ
   calc _ ≤ pairE (fun u =>
         termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d n k +
-          (if Landed parameter (blockIndex (u firstCall)) then eφ c Q θ φ (viewOf u) else 0) * T0) :=
+          (if Landed parameter (pairIndex u) then eφ c Q θ φ (viewOf u) else 0) * T0) :=
         pairE_mono hpoint
     _ = pairE (fun u =>
           termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d n k) +
-        pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then eφ c Q θ φ (viewOf u) else 0) * T0 := by
+        pairE (fun u => if Landed parameter (pairIndex u) then eφ c Q θ φ (viewOf u) else 0) * T0 := by
         rw [pairE_add]
         congr 1
         simp only [mul_comm _ T0, pairE_const_mul]
@@ -144,7 +144,7 @@ theorem cell_newPair (hw : wbar ≤ 1) {s : State} {Ms : List Message} (hM : MIn
 
 /-- **A pattern factor through a new pair.** -/
 theorem pat_newPair (I : Fin (2 ^ subtreeHeight)) (S : Pat) :
-    pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then
+    pairE (fun u => if Landed parameter (pairIndex u) then
         (haveI := Classical.propDecidable (PatCovers I S (viewOf u));
           if PatCovers I S (viewOf u) then (2 : ℝ≥0∞) else 1) else 1) ≤
       1 + ((2 : ℝ≥0∞) ^ (subtreeHeight + forsHeight * patSize S))⁻¹ := by
@@ -191,17 +191,17 @@ theorem psi_newPair (hw : wbar ≤ 1) (hθ : ∀ D, 0 ≤ tp.θ D) {s : State} {
             termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d
               (signatureLimit - L.length) k)
         ≤ pairE (fun u => (E * Pi0 * G ^ k) *
-            ((if Landed parameter (blockIndex (u firstCall)) then g (viewOf u) else 1) *
+            ((if Landed parameter (pairIndex u) then g (viewOf u) else 1) *
               termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d
                 (signatureLimit - L.length) k)) := by
           refine pairE_mono fun u => ?_
           have h := prodU_addPair_le parameter data hP hp0 L g hg1 u
           calc E * prodU L (addPair parameter P p u)
                 (fun q => g (pview parameter data (withPair parameter data s p u) q)) * G ^ k * _
-              ≤ E * ((if Landed parameter (blockIndex (u firstCall)) then g (viewOf u) else 1) * Pi0) * G ^ k * _ := by
+              ≤ E * ((if Landed parameter (pairIndex u) then g (viewOf u) else 1) * Pi0) * G ^ k * _ := by
                 gcongr
             _ = _ := by ring
-      _ = (E * Pi0 * G ^ k) * pairE (fun u => (if Landed parameter (blockIndex (u firstCall)) then g (viewOf u) else 1) *
+      _ = (E * Pi0 * G ^ k) * pairE (fun u => (if Landed parameter (pairIndex u) then g (viewOf u) else 1) *
               termO parameter data wbar (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) (inDisc Q) d
                 (signatureLimit - L.length) k) := pairE_const_mul _ _
       _ ≤ (E * Pi0 * G ^ k) * (G * termO parameter data wbar s Ms L (fun _ => False) (inDisc Q) d
@@ -222,18 +222,18 @@ theorem psi_newPair (hw : wbar ≤ 1) (hθ : ∀ D, 0 ≤ tp.θ D) {s : State} {
             prodU L (addPair parameter P p u) (fun q => h (pview parameter data (withPair parameter data s p u) q)) *
             (1 + Y) ^ k)
         ≤ pairE (fun u => ((2 : ℝ≥0∞)⁻¹ ^ patCap tp.q (patSize S) * Pi0 * (1 + Y) ^ k) *
-            (if Landed parameter (blockIndex (u firstCall)) then h (viewOf u) else 1)) := by
+            (if Landed parameter (pairIndex u) then h (viewOf u) else 1)) := by
           refine pairE_mono fun u => ?_
           have h' := prodU_addPair_le parameter data hP hp0 L h hh1 u
           calc (2 : ℝ≥0∞)⁻¹ ^ patCap tp.q (patSize S) *
                 prodU L (addPair parameter P p u) (fun q => h (pview parameter data (withPair parameter data s p u) q)) *
                 (1 + Y) ^ k
               ≤ (2 : ℝ≥0∞)⁻¹ ^ patCap tp.q (patSize S) *
-                ((if Landed parameter (blockIndex (u firstCall)) then h (viewOf u) else 1) * Pi0) * (1 + Y) ^ k := by
+                ((if Landed parameter (pairIndex u) then h (viewOf u) else 1) * Pi0) * (1 + Y) ^ k := by
                 gcongr
             _ = _ := by ring
       _ = ((2 : ℝ≥0∞)⁻¹ ^ patCap tp.q (patSize S) * Pi0 * (1 + Y) ^ k) *
-            pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then h (viewOf u) else 1) :=
+            pairE (fun u => if Landed parameter (pairIndex u) then h (viewOf u) else 1) :=
           pairE_const_mul _ _
       _ ≤ ((2 : ℝ≥0∞)⁻¹ ^ patCap tp.q (patSize S) * Pi0 * (1 + Y) ^ k) * (1 + Y) :=
           mul_le_mul_right (pat_newPair parameter I S) _
@@ -250,13 +250,13 @@ variable {parameter : PublicParameter} {data : PublicData} {wbar : ℝ≥0∞} {
 /-- **A grown state with the same digest blocks** has no larger `psi`. -/
 theorem psi_grow (hw : wbar ≤ 1) (hθ : ∀ D, 0 ≤ tp.θ D) {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) {k k' : ℕ} (hk : k' ≤ k) :
     psi parameter data wbar tp s' P Ms L d k' ≤ psi parameter data wbar tp s P Ms L d k := by
   have hpv : ∀ q ∈ P, pview parameter data s' q = pview parameter data s q :=
-    fun q hq => pview_congr parameter data (hv q (hPl q hq))
+    fun q hq => pview_congr parameter data (hv q (first_of_landedIn (hPl q hq)))
   unfold psi
   refine add_le_add (add_le_add ?_ ?_) ?_
   · unfold psiL

@@ -36,7 +36,10 @@ section
 /-!
 One structural target per exact serialized tweak. A canonical input is excluded from its own
 target set; a surrogate target has no canonical input at the off-path node address. The table is
-an explicit fixed reference: coupling a complete candidate graph to this table is separate.
+an explicit fixed reference: coupling a complete candidate graph to this table is separate. An input
+is read at an address when it is `P || ADRS || payload` with a payload of other than 36 bytes: an
+84-byte input is a digest call (`R || P || root || m || BE32(i)`), never a tweakable input of the
+verifier (whose payloads are 16, 20, 32, `16 k` and 1,024 bytes), and carries no target.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -50,13 +53,13 @@ open Concrete Completeness
 attribute [local instance] Classical.propDecidable
 
 def atFields (parameter : PublicParameter) (input : HashInput) (fields : TweakFields) : Prop :=
-  ∃ payload, input = bytesLE 16 parameter ++ fieldBytes fields ++ payload
+  ∃ payload, payload.length ≠ 36 ∧ input = bytesLE 16 parameter ++ fieldBytes fields ++ payload
 
 theorem atFields_unique (parameter : PublicParameter) (input : HashInput)
     {left right : TweakFields} (hl : atFields parameter input left)
     (hr : atFields parameter input right) : left = right := by
-  obtain ⟨l, hl⟩ := hl
-  obtain ⟨r, hr⟩ := hr
+  obtain ⟨l, -, hl⟩ := hl
+  obtain ⟨r, -, hr⟩ := hr
   exact (fieldInput_injective (hl.symm.trans hr)).1
 
 noncomputable def parseFields (parameter : PublicParameter) (input : HashInput) : Option TweakFields :=
@@ -76,10 +79,29 @@ theorem parseFields_some_iff (parameter : PublicParameter) (input : HashInput) (
     · intro heq; cases heq
     · intro hf; exact False.elim (h ⟨fields, hf⟩)
 
-theorem parseFields_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
+theorem parseFields_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
+    (hlen : payload.length ≠ 36) :
     parseFields parameter (tweakableHashInput parameter domain payload) =
       some (hashDomainFields domain) :=
-  (parseFields_some_iff _ _ _).2 ⟨payload, rfl⟩
+  (parseFields_some_iff _ _ _).2 ⟨payload, hlen, rfl⟩
+
+/-- An 84-byte input is read at no address. -/
+theorem parseFields_length (parameter : PublicParameter) (input : HashInput) (h : input.length = 84) :
+    parseFields parameter input = none := by
+  cases hp : parseFields parameter input with
+  | none => rfl
+  | some fields =>
+      obtain ⟨payload, hlen, heq⟩ := (parseFields_some_iff _ _ _).1 hp
+      have := congrArg List.length heq
+      rw [h] at this
+      simp [fieldBytes_length, bytesLE_length] at this
+      omega
+
+/-- A digest call is read at no address. -/
+theorem parseFields_digest (parameter parameter' : PublicParameter) (root : Digest) (message : Message)
+    (randomness : Randomness) (call : DigestCall) :
+    parseFields parameter (messageDigestInput parameter' root message randomness call) = none :=
+  parseFields_length _ _ (messageDigestInput_length' _ _ _ _ _)
 
 structure Entry where
   canonicalInput : Option HashInput
@@ -95,10 +117,20 @@ noncomputable def targets (parameter : PublicParameter) (table : Table) (input :
     | some entry => if entry.canonicalInput = some input then ∅ else {entry.value}
 
 theorem targets_at_entry (parameter : PublicParameter) (table : Table) (domain : HashDomain)
-    (payload : HashInput) (entry : Entry) (hentry : table (hashDomainFields domain) = some entry) :
+    (payload : HashInput) (hlen : payload.length ≠ 36) (entry : Entry)
+    (hentry : table (hashDomainFields domain) = some entry) :
     targets parameter table (tweakableHashInput parameter domain payload) =
       if entry.canonicalInput = some (tweakableHashInput parameter domain payload) then ∅ else {entry.value} := by
-  simp only [targets, parseFields_tweakable, hentry]
+  simp only [targets, parseFields_tweakable _ _ _ hlen, hentry]
+
+theorem targets_length (parameter : PublicParameter) (table : Table) (input : HashInput)
+    (h : input.length = 84) : targets parameter table input = ∅ := by
+  simp only [targets, parseFields_length _ _ h]
+
+theorem targets_digest (parameter : PublicParameter) (table : Table) (parameter' : PublicParameter)
+    (root : Digest) (message : Message) (randomness : Randomness) (call : DigestCall) :
+    targets parameter table (messageDigestInput parameter' root message randomness call) = ∅ := by
+  simp only [targets, parseFields_digest]
 
 theorem canonical_input_excluded (parameter : PublicParameter) (table : Table) (input : HashInput)
     (fields : TweakFields) (entry : Entry) (hfields : atFields parameter input fields)

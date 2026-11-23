@@ -410,8 +410,8 @@ theorem offSum_after (m : Message) (budget : ℕ) (s : State) (Ms : List Message
     have hne : m' ≠ m := by
       unfold restMsgs at hm'
       simpa using (List.mem_filter.1 hm').2
-    exact offMass_congr fun ρ =>
-      other_message_keptS tg initial model budget s out hout (m', ρ) hne firstCall
+    exact offMass_congr fun ρ call =>
+      other_message_keptS tg initial model budget s out hout (m', ρ) hne call
   rw [live_after, List.map_congr_left hkept]
 
 end Coins

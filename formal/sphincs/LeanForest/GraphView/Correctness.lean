@@ -795,8 +795,9 @@ theorem sub_value (s : SuperIdx) (j : SubIdx) (level : Nat) (hlevel : level ≤ 
         sub_input f parameter seed labels index c s j level hlevel nd hglobal,
         Completeness.subNodeValue_succ f parameter index c s j seed level nd.val (by omega)]
       rw [ih (by omega) _ (by change 2 * nd.val < _; omega), ih (by omega) _ hchildren]
-      congr 4
-      exact Fin.ext (Nat.mod_eq_of_lt nd.isLt).symm
+      have hnd : (⟨nd.val % 2 ^ subHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : ChildIdx) = nd :=
+        Fin.ext (Nat.mod_eq_of_lt nd.isLt)
+      rw [hnd]
 
 include hconsistent in
 theorem super_input (s : SuperIdx) :
@@ -837,8 +838,9 @@ theorem top_value (level : Nat) (hlevel : level ≤ topHeight) (nd : SuperIdx)
         top_input f parameter seed labels index c level hlevel nd hglobal,
         Completeness.topNodeValue_succ f parameter index c seed level nd.val (by omega)]
       rw [ih (by omega) _ (by change 2 * nd.val < _; omega), ih (by omega) _ hchildren]
-      congr 4
-      exact Fin.ext (Nat.mod_eq_of_lt nd.isLt).symm
+      have hnd : (⟨nd.val % 2 ^ topHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : SuperIdx) = nd :=
+        Fin.ext (Nat.mod_eq_of_lt nd.isLt)
+      rw [hnd]
 
 /-- The forest key as graph labels: the two level-3 nodes of every tree. -/
 def keyLabels : ForestKey :=

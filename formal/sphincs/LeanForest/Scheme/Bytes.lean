@@ -28,31 +28,27 @@ theorem ofNat_inj_of_lt {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
   have htoNat := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
 
-/-- A concatenation determines its two halves. -/
-theorem bitVec_append_inj {n m : Nat} {a a' : BitVec n} {b b' : BitVec m}
-    (h : a ++ b = a' ++ b') : a = a' ∧ b = b' := by
-  constructor
-  · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    have := congrArg (fun v : BitVec (n + m) => v.getLsbD (m + i)) h
-    simpa [BitVec.getLsbD_append] using this
-  · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    have := congrArg (fun v : BitVec (n + m) => v.getLsbD i) h
-    simpa [BitVec.getLsbD_append, hi] using this
+theorem bytesBE_injective {n : Nat} {x y : BitVec (8 * n)} (h : bytesBE n x = bytesBE n y) :
+    x = y :=
+  bytesLE_injective (List.reverse_injective h)
 
-/-- The 16 address bytes determine the type, the step, the layer, the tree and the two fields. -/
+theorem bytesBE_length (n : Nat) (x : BitVec (8 * n)) : (bytesBE n x).length = n := by
+  simp [bytesBE, bytesLE_length]
+
+/-- A word at the head of a byte string determines its value and the rest. -/
+theorem bytesBE_append_inj {n : Nat} {x y : BitVec (8 * n)} {rest rest' : List UInt8} :
+    bytesBE n x ++ rest = bytesBE n y ++ rest' ↔ x = y ∧ rest = rest' :=
+  ⟨fun h => (List.append_inj h (by simp [bytesBE_length])).imp_left bytesBE_injective,
+    fun ⟨hx, hrest⟩ => by rw [hx, hrest]⟩
+
+/-- The 32 address bytes determine the layer, the tree, the type and the three words. -/
 theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldBytes t2) : t1 = t2 := by
-  obtain ⟨tag1, step1, layer1, tree1, hi1, lo1⟩ := t1
-  obtain ⟨tag2, step2, layer2, tree2, hi2, lo2⟩ := t2
-  simp only [fieldBytes] at h
-  obtain ⟨h, _⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨h, htree⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨h, hlayer⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨h, htag⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨hlo, hhi⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨hstep, htag⟩ := bitVec_append_inj (bytesLE_injective htag)
-  simp only [bytesLE_injective hlo, bytesLE_injective hhi, bytesLE_injective hlayer,
-    bytesLE_injective htree, hstep, htag]
+  cases t1; cases t2
+  simp only [fieldBytes, List.append_assoc, bytesBE_append_inj] at h
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, h⟩ := h
+  rw [bytesBE_injective h]
+
+theorem fieldBytes_length (fields : TweakFields) : (fieldBytes fields).length = 32 := by
+  simp [fieldBytes, bytesBE_length]
 
 end LeanForest

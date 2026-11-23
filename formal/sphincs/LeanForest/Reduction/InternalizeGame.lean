@@ -1,7 +1,7 @@
 import LeanForest.Reduction.PreparedSample
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and its
-fixed-function form. `Seeded.sign` only makes short queries (its randomizer derivation is 96
+fixed-function form. `Seeded.sign` only makes short queries (its randomizer derivation is 112
 bytes), so the argument of `Reduction/Internalize` applies verbatim with `signingOracle`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -18,7 +18,7 @@ attribute [local instance] Classical.propDecidable
 
 theorem randomizerHashInput_length (parameter : PublicParameter) (seed : MasterSeed)
     (message : Message) :
-    (randomizerHashInput parameter seed message).length = 96 := by
+    (randomizerHashInput parameter seed message).length = 112 := by
   simp [randomizerHashInput, fieldBytes_length, bytesLE_length]
 
 theorem randomizerHashInput_short (parameter : PublicParameter) (seed : MasterSeed)

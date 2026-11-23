@@ -1,7 +1,7 @@
 import LeanForest.Classification.Verifier
 import VCVio.OracleComp.QueryTracking.QueryBound
 
-/-! Every hash input of the honest algorithms and of the verifier has at most 1056 bytes.
+/-! Every hash input of the honest algorithms and of the verifier has at most 1072 bytes.
 Longer adversarial inputs never meet honest work, which lets them be simulated privately. -/
 
 open OracleComp OracleSpec
@@ -14,8 +14,9 @@ open Concrete
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
-/-- The longest honest input: 16 parameter bytes, 16 address bytes and 64 chain ends. -/
-def bound : Nat := 1056
+/-- The longest honest input, the one-time leaf: 16 parameter bytes, 32 address bytes and 64 chain
+ends, `16 + 32 + 1024`. The next longest is the encoding of the forest key, `48 + 32 T + 4 ≤ 308`. -/
+def bound : Nat := 1072
 
 def IsShort (input : HashInput) : Prop := input.length ≤ bound
 
@@ -46,16 +47,13 @@ theorem Only.query {input : HashInput} (h : IsShort input) :
   intro hlong
   exact absurd h hlong
 
-theorem fieldBytes_length (fields : TweakFields) : (fieldBytes fields).length = 16 := by
-  simp [fieldBytes, bytesLE_length]
-
 theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
-    (tweakableHashInput parameter domain payload).length = 32 + payload.length := by
+    (tweakableHashInput parameter domain payload).length = 48 + payload.length := by
   simp only [tweakableHashInput, tweakBytes, List.length_append, fieldBytes_length, bytesLE_length]
 
 theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain)
-    (seed : MasterSeed) : (keygenHashInput parameter domain seed).length = 64 := by
+    (seed : MasterSeed) : (keygenHashInput parameter domain seed).length = 80 := by
   simp [keygenHashInput, fieldBytes_length, bytesLE_length]
 
 theorem Only.tweakableHash (parameter : PublicParameter) (domain : HashDomain)
@@ -171,7 +169,7 @@ theorem Only.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeInde
       OracleComp HashSpec (Option Encoding)) := by
   unfold Concrete.encode
   unfold ShortMessage at hmsg
-  exact Only.bind (Only.tweakableHash _ _ _ (by simp [bytesLE_length]; omega))
+  exact Only.bind (Only.tweakableHash _ _ _ (by simp [bytesBE_length]; omega))
     (fun _ => Only.pure' _)
 
 theorem Only.otsLeaf (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)

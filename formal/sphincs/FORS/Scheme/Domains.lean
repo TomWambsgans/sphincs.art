@@ -9,16 +9,16 @@ namespace FORS.Completeness
 
 variable [Params]
 
-/-- Domain separation is independent of the public parameter and payload: the type byte is at
-offset 23 of every input. -/
+/-- Domain separation is independent of the public parameter and payload: the type is bytes 32 to 35
+of every input. -/
 theorem fieldInput_ne_of_tag_ne_across (parameter parameter' : PublicParameter)
-    {fields1 fields2 : TweakFields} (htag : fields1.tag ≠ fields2.tag)
+    {fields1 fields2 : TweakFields} (htag : fields1.type ≠ fields2.type)
     (payload1 payload2 : HashInput) :
     bytesLE 16 parameter ++ fieldBytes fields1 ++ payload1 ≠
       bytesLE 16 parameter' ++ fieldBytes fields2 ++ payload2 := by
   intro h
   apply htag
-  obtain ⟨hprefix, _⟩ := List.append_inj h (by simp [fieldBytes, bytesLE_length])
+  obtain ⟨hprefix, _⟩ := List.append_inj h (by simp [fieldBytes_length, bytesLE_length])
   obtain ⟨_, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
   rw [FORS.fieldBytes_injective hfields]
 
@@ -28,16 +28,33 @@ namespace FORS.Security
 
 variable [Params]
 
-/-- The fixed-width prefix `P || A` determines its fields and parameter, with no restriction on
+/-- The fixed-width prefix `P || ADRS` determines its fields and parameter, with no restriction on
 payload. -/
 theorem fieldInput_injective {fields fields' : TweakFields}
     {parameter parameter' : PublicParameter} {payload payload' : HashInput}
     (h : bytesLE 16 parameter ++ fieldBytes fields ++ payload =
       bytesLE 16 parameter' ++ fieldBytes fields' ++ payload') :
     fields = fields' ∧ parameter = parameter' ∧ payload = payload' := by
-  obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [fieldBytes, bytesLE_length])
+  obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [fieldBytes_length, bytesLE_length])
   obtain ⟨hparameter, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
   exact ⟨fieldBytes_injective hfields, bytesLE_injective hparameter, hpayload⟩
+
+/-- An address in the hypertree determines its layer, its tree and its three words. -/
+theorem treeFields_inj {type type' : Nat} {lay lay' : Layer} {tree tree' : TreeIndex}
+    {keypair keypair' word2 word2' word3 word3' : Nat}
+    (h : treeFields type lay tree keypair word2 word3 = treeFields type' lay' tree' keypair' word2' word3') :
+    lay = lay' ∧ tree = tree' ∧ BitVec.ofNat 32 keypair = BitVec.ofNat 32 keypair' ∧
+      BitVec.ofNat 32 word2 = BitVec.ofNat 32 word2' ∧ BitVec.ofNat 32 word3 = BitVec.ofNat 32 word3' :=
+  ⟨layerAddress_ofNat_injective (congrArg TweakFields.layer h), tree_ofNat_injective (congrArg TweakFields.tree h),
+    congrArg TweakFields.keypair h, congrArg TweakFields.word2 h, congrArg TweakFields.word3 h⟩
+
+/-- A FORS address determines its instance (`instance_injective`) and its two words. -/
+theorem instanceFields_inj {type type' : Nat} {index index' : Index} {word2 word2' word3 word3' : Nat}
+    (h : instanceFields type index word2 word3 = instanceFields type' index' word2' word3') :
+    index = index' ∧ BitVec.ofNat 32 word2 = BitVec.ofNat 32 word2' ∧
+      BitVec.ofNat 32 word3 = BitVec.ofNat 32 word3' :=
+  have ⟨_, htree, hkeypair, h2, h3⟩ := treeFields_inj h
+  ⟨instance_injective htree (leaf_ofNat_injective hkeypair), h2, h3⟩
 
 theorem tweakableInput_injective {parameter parameter' : PublicParameter}
     {domain domain' : HashDomain} {payload payload' : HashInput}
@@ -49,78 +66,70 @@ theorem tweakableInput_injective {parameter parameter' : PublicParameter}
 
 /-! ### FORS addresses -/
 
-theorem two_pow_forsHeight_le : 2 ^ forsHeight ≤ 2 ^ 12 :=
-  Nat.pow_le_pow_right (by decide) Params.forsHeight_le
-
-theorem forsSlot_lt (κ : FTree) {position : Nat} (h : position < 2 ^ 18) : forsSlot κ position < 2 ^ 24 := by
-  have := κ.isLt; have := Params.forsTrees_le
-  unfold forsSlot
+theorem child_index_bound {height level index : Nat} (hlevel : level + 1 ≤ height)
+    (hindex : index < 2 ^ (height - (level + 1))) :
+    2 * index + 1 < 2 ^ (height - level) := by
+  have hsub : height - level = height - (level + 1) + 1 := by omega
+  rw [hsub, Nat.pow_succ]
   omega
 
-/-- A FORS slot determines the tree and the position. -/
-theorem forsSlot_injective {κ κ' : FTree} {position position' : Nat}
-    (h : forsSlot κ position = forsSlot κ' position') : κ = κ' ∧ position = position' := by
-  have := κ.isLt; have := κ'.isLt; have := Params.forsTrees_le
-  unfold forsSlot at h
-  refine ⟨Fin.ext ?_, ?_⟩ <;> omega
+/-- The `word3` of a `FORS_TREE` or `FORS_PRF` address, the tree index `κ 2^(a - z) + j` of a node in
+the range of its height `z`, names the tree and the node. -/
+theorem forsTreeIndex_ofNat_injective {κ κ' : FTree} {height node node' : Nat}
+    (hnode : node < 2 ^ (forsHeight - height)) (hnode' : node' < 2 ^ (forsHeight - height))
+    (h : BitVec.ofNat 32 (forsTreeIndex κ height node) = BitVec.ofNat 32 (forsTreeIndex κ' height node')) :
+    κ = κ' ∧ node = node' := by
+  have hM : 2 ^ (forsHeight - height) ≤ 2 ^ 12 :=
+    Nat.pow_le_pow_right (by decide) ((Nat.sub_le _ _).trans Params.forsHeight_le)
+  have hlt (κ : FTree) (node : Nat) (hnode : node < 2 ^ (forsHeight - height)) :
+      forsTreeIndex κ height node < 2 ^ 32 := by
+    have := Nat.mul_le_mul (κ.isLt.trans_le Params.forsTrees_le) hM
+    rw [Nat.succ_mul] at this
+    unfold forsTreeIndex
+    omega
+  have h := ofNat_inj_of_lt (hlt κ node hnode) (hlt κ' node' hnode') h
+  unfold forsTreeIndex at h
+  have hpos := Nat.two_pow_pos (forsHeight - height)
+  generalize 2 ^ (forsHeight - height) = M at hnode hnode' h hpos
+  have hdiv : (κ.val * M + node) / M = (κ'.val * M + node') / M := by rw [h]
+  have hmod : (κ.val * M + node) % M = (κ'.val * M + node') % M := by rw [h]
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hnode, Nat.zero_add,
+    Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hnode', Nat.zero_add] at hdiv
+  rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hnode,
+    Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hnode'] at hmod
+  exact ⟨Fin.ext hdiv, hmod⟩
 
-theorem nodePosition_lt (level : Nat) (node : FLeaf) (hlevel : level < 16) :
-    nodePosition level node.val < 2 ^ 18 := by
-  have := node.isLt; have := two_pow_forsHeight_le
-  unfold nodePosition
-  omega
-
-/-- A node position determines the level and the node. -/
-theorem nodePosition_injective {level level' node node' : Nat} (hlevel : level < 16) (hlevel' : level' < 16)
-    (h : nodePosition level node = nodePosition level' node') : level = level' ∧ node = node' := by
-  unfold nodePosition at h
-  omega
-
-theorem leaf_lt_two_pow_18 (leaf : FLeaf) : leaf.val < 2 ^ 18 :=
-  lt_of_lt_of_le leaf.isLt (two_pow_forsHeight_le.trans (by decide))
-
-theorem pair_lt_two_pow_18 (pair : FPair) : pair.val < 2 ^ 18 :=
-  lt_of_lt_of_le pair.isLt (Nat.pow_le_pow_right (by decide) (by have := Params.forsHeight_le; omega))
-
-theorem level_lt_16 (level : FLevel) : level.val + 1 < 16 := by
+/-- A FORS leaf's address is no FORS node's: their heights, `word2`, differ. -/
+theorem forsLeaf_ne_forsNode (index index' : Index) (κ κ' : FTree) (leaf node : FLeaf) (level : FLevel) :
+    hashDomainFields (.forsLeaf index κ leaf) ≠ hashDomainFields (.forsNode index' κ' level node) := by
+  intro h
   have := level.isLt; have := Params.forsHeight_le
+  have := ofNat_inj_of_lt (w := 32) (a := 0) (b := level.val + 1) (by decide) (by omega)
+    (congrArg TweakFields.word2 h)
   omega
 
 theorem deriveFields_injective : Function.Injective keygenDomainFields := by
   intro left right h
-  cases left <;> cases right <;>
-    simp only [keygenDomainFields, tweakFields, treeFields, TweakFields.mk.injEq] at h
-  all_goals try { simp at h; done }
-  · rfl
+  cases left <;> cases right <;> simp only [keygenDomainFields] at h
+  all_goals try
+    have htype := congrArg TweakFields.type h
+    simp [globalFields, instanceFields, treeFields] at htype
+    done
   · rename_i lay tree leaf chain lay' tree' leaf' chain'
-    obtain ⟨_, _, hlayer, htree, hchain, hleaf⟩ := h
-    have hl : lay = lay' := layerByte_ofNat_injective hlayer
-    have ht : tree = tree' :=
-      Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 tree) (tree_lt_two_pow_32 tree') htree)
-    have hc : chain = chain' := by
-      apply Fin.ext
-      exact ofNat_inj_of_lt (chain.isLt.trans_le (by decide))
-        (chain'.isLt.trans_le (by decide)) hchain
-    have he : leaf = leaf' :=
-      Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') hleaf)
-    cases hl; cases ht; cases he; cases hc; rfl
-  · rename_i index κ pair index' κ' pair'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := h
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 index) (index_lt_two_pow_32 index') hindex)
-    have hp := ofNat_inj_of_lt (forsSlot_lt κ (pair_lt_two_pow_18 pair))
-      (forsSlot_lt κ' (pair_lt_two_pow_18 pair')) hpos
-    obtain ⟨hκ, hpair⟩ := forsSlot_injective hp
-    subst hidx hκ
-    cases Fin.ext hpair; rfl
+    obtain ⟨rfl, rfl, hleaf, hchain, -⟩ := treeFields_inj h
+    have := chain.isLt; have := chain'.isLt
+    have := ofNat_inj_of_lt (w := 32) (a := chain.val) (b := chain'.val)
+      (by simp only [numChains] at *; omega) (by simp only [numChains] at *; omega) hchain
+    cases leaf_ofNat_injective hleaf; cases Fin.ext this; rfl
+  · rename_i index κ leaf index' κ' leaf'
+    obtain ⟨rfl, -, hword3⟩ := instanceFields_inj h
+    obtain ⟨rfl, hleaf⟩ := forsTreeIndex_ofNat_injective (height := 0) (by simp) (by simp) hword3
+    cases Fin.ext hleaf; rfl
   · rename_i level level'
-    obtain ⟨_, _, _, _, hlevel, _⟩ := h
-    have hl : level = level' := by
-      apply Fin.ext
-      have := totalHeight_le_28; have := maxLayerHeight_le
-      exact ofNat_inj_of_lt (level.isLt.trans_le (by omega))
-        (level'.isLt.trans_le (by omega)) hlevel
-    cases hl; rfl
+    have hlevel := congrArg TweakFields.word2 h
+    have := totalHeight_le_28; have := maxLayerHeight_le
+    cases Fin.ext (ofNat_inj_of_lt (level.isLt.trans_le (by omega)) (level'.isLt.trans_le (by omega)) hlevel)
+    rfl
 
 /-- No two seed-derivation queries have the same input unless their full arguments agree. -/
 theorem keygenInput_injective {parameter parameter' : PublicParameter}
@@ -130,10 +139,11 @@ theorem keygenInput_injective {parameter parameter' : PublicParameter}
   obtain ⟨hfields, hp, hs⟩ := fieldInput_injective h
   exact ⟨hp, deriveFields_injective hfields, bytesLE_injective hs⟩
 
-/-- Every verification-domain tag is distinct from every seed-derivation tag. -/
+/-- Every verification-domain type is distinct from every seed-derivation type. -/
 theorem derive_tag_ne_hash_tag (derive : KeygenDomain) (hash : HashDomain) :
-    (keygenDomainFields derive).tag ≠ (hashDomainFields hash).tag := by
-  cases derive <;> cases hash <;> simp [keygenDomainFields, hashDomainFields, tweakFields, treeFields]
+    (keygenDomainFields derive).type ≠ (hashDomainFields hash).type := by
+  cases derive <;> cases hash <;>
+    simp [keygenDomainFields, hashDomainFields, globalFields, instanceFields, treeFields]
 
 /-- Seed derivation cannot be confused with any verifier hash input, even across parameters. -/
 theorem keygenInput_ne_hashInput (parameter parameter' : PublicParameter)
@@ -141,5 +151,95 @@ theorem keygenInput_ne_hashInput (parameter parameter' : PublicParameter)
     keygenHashInput parameter derive seed ≠ tweakableHashInput parameter' hash payload :=
   Completeness.fieldInput_ne_of_tag_ne_across parameter parameter'
     (derive_tag_ne_hash_tag derive hash) _ _
+
+/-! ### The inputs without an address, told apart by their length -/
+
+theorem tweakableHashInput_length' (parameter : PublicParameter) (domain : HashDomain)
+    (payload : HashInput) : (tweakableHashInput parameter domain payload).length = 48 + payload.length := by
+  simp [tweakableHashInput, tweakBytes, fieldBytes_length, bytesLE_length]
+  omega
+
+theorem keygenHashInput_length' (parameter : PublicParameter) (domain : KeygenDomain)
+    (seed : MasterSeed) : (keygenHashInput parameter domain seed).length = 80 := by
+  simp [keygenHashInput, fieldBytes_length, bytesLE_length]
+
+theorem seedHashInput_length (seed : MasterSeed) (domain : UInt8) :
+    (seedHashInput seed domain).length = 44 := by
+  simp [seedHashInput, seedTag, bytesLE_length]
+
+theorem randomizerHashInput_length (prf : HashOutput) (parameter : PublicParameter) (message : Message) :
+    (randomizerHashInput prf parameter message).length = 93 := by
+  simp [randomizerHashInput, framedMessage, seedTag, bytesLE_length]
+
+theorem messageDigestInput_length' (parameter : PublicParameter) (root : Digest) (message : Message)
+    (randomness : Randomness) (call : DigestCall) :
+    (messageDigestInput parameter root message randomness call).length = 84 := by
+  simp [messageDigestInput, bytesLE_length, bytesBE_length]
+
+/-- The two key derivations name their seed and their domain byte. -/
+theorem seedHashInput_injective {seed seed' : MasterSeed} {domain domain' : UInt8}
+    (h : seedHashInput seed domain = seedHashInput seed' domain') : seed = seed' ∧ domain = domain' := by
+  unfold seedHashInput at h
+  obtain ⟨h, hd⟩ := List.append_inj' h rfl
+  obtain ⟨-, hs⟩ := List.append_inj' h (by simp [bytesLE_length])
+  exact ⟨bytesLE_injective hs, by simpa using hd⟩
+
+/-- A randomizer input names `SK.prf`, the parameter and the message. -/
+theorem randomizerHashInput_injective {prf prf' : HashOutput} {parameter parameter' : PublicParameter}
+    {message message' : Message}
+    (h : randomizerHashInput prf parameter message = randomizerHashInput prf' parameter' message') :
+    prf = prf' ∧ parameter = parameter' ∧ message = message' := by
+  unfold randomizerHashInput at h
+  obtain ⟨h, hf⟩ := List.append_inj h (by simp [bytesLE_length])
+  obtain ⟨hk, hp⟩ := List.append_inj h (by simp [bytesLE_length])
+  unfold framedMessage at hf
+  obtain ⟨-, hm⟩ := List.append_inj' hf (by simp [bytesLE_length])
+  exact ⟨bytesLE_injective hk, bytesLE_injective hp, bytesLE_injective hm⟩
+
+/-- A digest call's input names the randomizer, the key, the message and the call. -/
+theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {root root' : Digest}
+    {message message' : Message} {randomness randomness' : Randomness} {call call' : DigestCall}
+    (h : messageDigestInput parameter root message randomness call =
+      messageDigestInput parameter' root' message' randomness' call') :
+    parameter = parameter' ∧ root = root' ∧ message = message' ∧ randomness = randomness' ∧
+      call = call' := by
+  unfold messageDigestInput at h
+  obtain ⟨h, hc⟩ := List.append_inj' h (by simp [bytesBE_length])
+  obtain ⟨h, hm⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨h, hroot⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨hr, hp⟩ := List.append_inj' h (by simp [bytesLE_length])
+  refine ⟨bytesLE_injective hp, bytesLE_injective hroot, bytesLE_injective hm, bytesLE_injective hr, ?_⟩
+  have hcall := bytesBE_injective hc
+  have hlt : ∀ c : DigestCall, c.val < 2 ^ 32 := fun c => by
+    have := c.isLt
+    have : digestCalls ≤ 4 := by
+      have := Params.forsTrees_le; have := Params.forsHeight_le; have := totalHeight_le_28
+      have := Concrete.bottomHeight_le
+      unfold digestCalls digestBytes forsMessageBytes treeIndexBytes leafIndexBytes
+      have : forsTrees * forsHeight ≤ 64 * 12 := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    omega
+  exact Fin.ext (ofNat_inj_of_lt (hlt call) (hlt call') hcall)
+
+/-- A digest call is no tweakable input whose payload is not 36 bytes (the verifier's payloads are 16,
+20, 32, `16 k` and 1,024 bytes). -/
+theorem messageDigestInput_ne_tweakable (parameter parameter' : PublicParameter) (root : Digest)
+    (message : Message) (randomness : Randomness) (call : DigestCall) (domain : HashDomain)
+    (payload : HashInput) (hlen : payload.length ≠ 36) :
+    messageDigestInput parameter root message randomness call ≠
+      tweakableHashInput parameter' domain payload := by
+  intro h
+  have := congrArg List.length h
+  rw [messageDigestInput_length', tweakableHashInput_length'] at this
+  omega
+
+theorem messageDigestInput_ne_keygen (parameter parameter' : PublicParameter) (root : Digest)
+    (message : Message) (randomness : Randomness) (call : DigestCall) (domain : KeygenDomain)
+    (seed : MasterSeed) :
+    messageDigestInput parameter root message randomness call ≠ keygenHashInput parameter' domain seed := by
+  intro h
+  have := congrArg List.length h
+  rw [messageDigestInput_length', keygenHashInput_length'] at this
+  omega
 
 end FORS.Security

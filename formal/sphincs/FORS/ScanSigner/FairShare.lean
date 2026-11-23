@@ -2,13 +2,14 @@ import FORS.ScanSigner.LazySigner
 
 /-! The grinding signer's view of message-digest blocks, and its fair share. A pair is a message
 with a randomizer, and its blocks are the inputs of the `digestCalls` digest calls (`pblk`). A trial
-reads only the block that carries the index (`blk`, the `firstCall` block) and tests landing on it;
-the rest of the pair follows in the final assembly, and only if it landed. The encoding search and
-the reveals never query a message-digest input, so after those calls the selected pair's blocks are
-what the signature discloses (`all_read_bound`, `finish_boundAll`). A cached landed pair of the
-signed message is selected with probability at most `1 / (n + R)` when the message has `n` cached
-landed pairs: every trial picks each of them with probability `2^-128` and a fresh landed pair with
-probability at least `R · 2^-128`. -/
+reads all of them, the index ending the digest, and tests landing on their tuple (`pairIndex`); the
+final assembly reads them again. The encoding search and the reveals never query a message-digest
+input, so after those calls the selected pair's blocks are what the signature discloses
+(`all_read_bound`, `finish_boundAll`). The block of the first call (`blk`) stands for the pair in the
+counts: the analysis stores a pair's blocks together, so a pair is cached exactly when its first
+block is. A cached landed pair of the signed message is selected with probability at most
+`1 / (n + R)` when the message has `n` cached landed pairs: every trial picks each of them with
+probability `2^-128` and a fresh landed pair with probability at least `R · 2^-128`. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -22,9 +23,10 @@ set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 10000
 attribute [local instance] Classical.propDecidable
 
-/-- A message-digest input, for any public parameter and payload. -/
+/-- A message-digest input, for any key, message, randomizer and call. -/
 def IsMsgInput (input : HashInput) : Prop :=
-  ∃ parameter call payload, input = tweakableHashInput parameter (.message call) payload
+  ∃ parameter root message randomness call,
+    input = messageDigestInput parameter root message randomness call
 
 /-- No query of a hash computation is a message-digest input. -/
 def NoMsg {α : Type} (computation : OracleComp HashSpec α) : Prop :=
@@ -43,35 +45,33 @@ theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
   rw [isQueryBoundP_query_iff]
   exact fun hm => absurd hm h
 
+/-- A tweakable input whose payload is not 36 bytes is no digest call (which has 84 bytes). -/
 theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hdomain : (hashDomainFields domain).tag ≠ 12) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
-  rintro ⟨parameter', call', payload', heq⟩
-  have h := (tweakableInput_injective heq).1
-  apply hdomain
-  rw [h]
-  rfl
+    (hlen : payload.length ≠ 36) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+  rintro ⟨parameter', root, message, randomness, call, heq⟩
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ hlen heq.symm
 
 theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hdomain : (hashDomainFields domain).tag ≠ 12) :
+    (hlen : payload.length ≠ 36) :
     NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
-  exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hdomain)) fun _ => NoMsg.pure' _
+  exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hlen)) fun _ => NoMsg.pure' _
 
 theorem NoMsg.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (counter : Counter) :
+    (message : HashInput) (hmsg : message.length = 16) (counter : Counter) :
     NoMsg (Concrete.encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
   unfold Concrete.encode
-  exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by simp [hashDomainFields, treeFields])) fun _ => NoMsg.pure' _
+  exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by simp [hmsg, bytesBE_length])) fun _ => NoMsg.pure' _
 
 theorem NoMsg.search (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) : ∀ attempts start,
+    (message : HashInput) (hmsg : message.length = 16) : ∀ attempts start,
     NoMsg (ReferenceChoice.search parameter lay tree leaf message attempts start)
   | 0, _ => NoMsg.pure' _
   | attempts + 1, start => by
       rw [ReferenceChoice.search]
-      refine NoMsg.bind (NoMsg.encode _ _ _ _ _ _) fun found => ?_
+      refine NoMsg.bind (NoMsg.encode _ _ _ _ _ hmsg _) fun found => ?_
       cases found with
-      | none => exact NoMsg.search parameter lay tree leaf message attempts (start + 1)
+      | none => exact NoMsg.search parameter lay tree leaf message hmsg attempts (start + 1)
       | some _ => exact NoMsg.pure' _
 
 end FORS.Security.ForsSigner
@@ -199,6 +199,53 @@ theorem all_read_bound {β : Type} : ∀ {n : Nat} (x : Fin n → D), Function.I
       · rw [tsum_probOutput_pure_mul]
         simp
 
+omit [Fintype ι] in
+/-- **A family of cached entries, read in order**: the run goes on from the same state with their
+cached answers, `n` queries later, for a value of the result, the reveals and the final state that
+an abort zeroes. -/
+theorem cached_reads_le {β : Type} : ∀ {n : Nat} (x : Fin n → D),
+    (∀ index, model.parse (x index) = none) → ∀ (state : DebtState D R ι) (u : Fin n → R),
+    (∀ index, state.cache (x index) = some (u index)) →
+    ∀ (rest : (Fin n → R) → OracleComp (SourceCostSpec D R ι) β)
+      (G : Option β → List ι → DebtState D R ι → ℝ≥0∞), (∀ s, G none [] s = 0) → ∀ budget : ℕ,
+    ∑' out, Pr[= out | interp tg initial model (Concrete.sequenceFin (fun index =>
+          (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index))))) :
+            OracleComp (SourceCostSpec D R ι) R)) >>= rest) budget state] * G out.1.1 out.1.2.1 out.2 ≤
+      ∑' out, Pr[= out | interp tg initial model (rest u) (budget - n) state] * G out.1.1 out.1.2.1 out.2
+  | 0, x, _, state, u, _, rest, G, _, budget => by
+      rw [Concrete.sequenceFin, pure_bind, Nat.sub_zero]
+      have hu : (Fin.elim0 : Fin 0 → R) = u := funext fun index => index.elim0
+      rw [hu]
+  | n + 1, x, hp, state, u, hc, rest, G, hG, budget => by
+      have hstep : (Concrete.sequenceFin (fun index =>
+          (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index))))) :
+            OracleComp (SourceCostSpec D R ι) R)) >>= rest) =
+          liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x 0))))) >>= fun head =>
+            (Concrete.sequenceFin fun index : Fin n =>
+              (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index.succ))))) :
+                OracleComp (SourceCostSpec D R ι) R)) >>= fun values =>
+              rest (Fin.cases head values) := by
+        rw [Concrete.sequenceFin]
+        simp only [bind_assoc, pure_bind]
+        rfl
+      have hcons : (Fin.cases (u 0) fun index : Fin n => u index.succ : Fin (n + 1) → R) = u := by
+        funext index
+        induction index using Fin.cases with
+        | zero => rfl
+        | succ index => rfl
+      rw [hstep, interp_ordinary]
+      split_ifs with hbudget
+      · rw [ordinaryStep, hp 0]
+        simp only
+        rw [readOutside_cached (x 0) state (u 0) (hc 0), pure_bind, tsum_probOutput_map_mul]
+        simp only
+        refine le_trans (cached_reads_le (fun index : Fin n => x index.succ) (fun index => hp index.succ)
+          state (fun index => u index.succ) (fun index => hc index.succ)
+          (fun values => rest (Fin.cases (u 0) values)) G hG (budget - 1)) (le_of_eq ?_)
+        rw [hcons, show budget - 1 - n = budget - (n + 1) by omega]
+      · rw [tsum_probOutput_pure_mul, hG]
+        exact bot_le
+
 end FORS.Security.HiddenDebt
 
 namespace FORS.Security.GraphView
@@ -245,7 +292,7 @@ theorem finishCostSource_eq (parameter : PublicParameter) (data : PublicData) (m
 theorem msgInput_digestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) :
     IsMsgInput (Security.digestInput parameter root message randomness call) :=
-  ⟨parameter, call, _, rfl⟩
+  ⟨parameter, root, message, randomness, call, rfl⟩
 
 /-- A FORS opening reveals its secret and its leaf value, and reads the public path. -/
 theorem avoids_treeCostSource (avoid : HashInput → Prop) (data : PublicData) (index : Index)
@@ -270,7 +317,8 @@ theorem avoids_layerCostSearch (parameter : PublicParameter) (data : PublicData)
     (lay : Layer) : Avoids IsMsgInput (layerCostSearch parameter data index lay) := by
   unfold layerCostSearch layerSearch
   refine avoids_bind _ (avoids_tick _ _) fun _ => ?_
-  refine avoids_bind _ (avoids_liftHash _ _ (NoMsg.search _ _ _ _ _ _ _)) fun found => ?_
+  refine avoids_bind _ (avoids_liftHash _ _ (NoMsg.search _ _ _ _ _
+    (by unfold PublicData.keyMessage; split <;> simp [rootPayload, bytesLE_length]) _ _)) fun found => ?_
   rcases found with _ | pair
   · exact avoids_pure _ _
   · exact avoids_bind _ (avoids_tick _ _) fun _ => avoids_pure _ _
@@ -327,8 +375,7 @@ abbrev pblk (parameter : PublicParameter) (data : PublicData) (message : Message
 theorem pblk_injective (parameter : PublicParameter) (data : PublicData) (message : Message)
     (randomness : Randomness) : Function.Injective (pblk parameter data message randomness) := by
   intro call call' heq
-  simpa using hashFields_injective (left := .message call) (right := .message call') trivial trivial
-    (tweakableInput_injective heq).1
+  exact (messageDigestInput_injective heq).2.2.2.2
 
 /-- The blocks of a pair, once the run has cached them all. -/
 noncomputable def pcache (parameter : PublicParameter) (data : PublicData) (message : Message)
@@ -370,18 +417,18 @@ end FinishOne
 probability times the uniform average of the weight. -/
 theorem fresh_view_mean (parameter : PublicParameter) (gf : Lifetime.KeptDigestView → ℝ≥0∞) :
     (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) =
+      (if Landed parameter (pairIndex u) then gf (viewOf u) else 0)) =
       ForsPrice.landing * Domination.freshAvg Finset.univ gf := by
   classical
   set φ : MessageDigest → ℝ≥0∞ := fun digest =>
     if Landed parameter (digestIndex digest) then gf (Lifetime.localDigestView digest) else 0
   have hsplit : (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) =
+      (if Landed parameter (pairIndex u) then gf (viewOf u) else 0)) =
       ∑' digest, Pr[= digest | truncateMessageDigest <$>
         ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] * φ digest := by
     rw [tsum_probOutput_map_mul]
     refine tsum_congr fun u => ?_
-    simp only [φ, viewOf, digestIndex_truncate]
+    simp only [φ, viewOf, pairIndex]
   rw [hsplit]
   have huni : ∀ digest, Pr[= digest | truncateMessageDigest <$>
       ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] =
@@ -427,8 +474,8 @@ variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate)
   (initial : HiddenOutside.Cache HashInput HashOutput) (model : HiddenRows.Model HashInput HashOutput A Coordinate)
   (parameter : PublicParameter) (data : PublicData) (message : Message)
 
-/-- The block of the signed message that carries the index. A trial reads it alone; the rest of its
-pair follows only in the final assembly, once it has landed. -/
+/-- The first digest block of a pair of the signed message. A trial reads every block of its pair
+(`trialReads`), so a pair is cached whole or not at all, and this block decides which. -/
 abbrev blk (randomness : Randomness) : HashInput :=
   pblk parameter data message randomness firstCall
 
@@ -438,7 +485,7 @@ noncomputable def pairWeight (reference : DebtState HashInput HashOutput Coordin
     (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
     (randomness : Randomness) (u : DigestCall → HashOutput) : ℝ≥0∞ :=
   if reference.cache (blk parameter data message randomness) = none then
-    (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)
+    (if Landed parameter (pairIndex u) then gf (viewOf u) else 0)
   else gp randomness (viewOf u)
 
 /-- Weight of a signing outcome: the weight of the pair it signed. -/
@@ -454,53 +501,32 @@ noncomputable def outWeight (reference : DebtState HashInput HashOutput Coordina
 noncomputable def poolValue (reference : DebtState HashInput HashOutput Coordinate)
     (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞) (randomness : Randomness) : ℝ≥0∞ :=
   (pcache parameter data message reference randomness).elim 0 fun u =>
-    if Landed parameter (blockIndex (u firstCall)) then gp randomness (viewOf u) else 0
+    if Landed parameter (pairIndex u) then gp randomness (viewOf u) else 0
 
-/-- The state differs from the reference only by rejected trial blocks. -/
+/-- The state differs from the reference only by rejected trial pairs. -/
 def Related (reference state : DebtState HashInput HashOutput Coordinate) : Prop :=
   ∀ ρ, state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) ∨
     (reference.cache (blk parameter data message ρ) = none ∧ ∃ u,
-      state.cache (blk parameter data message ρ) = some u ∧ ¬Landed parameter (blockIndex u))
+      pcache parameter data message state ρ = some u ∧ ¬Landed parameter (pairIndex u))
 
-/-- The state differs from the reference only by rejected trial blocks, except at one randomizer. -/
+/-- The state differs from the reference only by rejected trial pairs, except at one randomizer. -/
 def RelatedOff (reference state : DebtState HashInput HashOutput Coordinate) (ρ : Randomness) : Prop :=
   ∀ ρ', ρ' ≠ ρ → (state.cache (blk parameter data message ρ') = reference.cache (blk parameter data message ρ') ∨
     (reference.cache (blk parameter data message ρ') = none ∧ ∃ u,
-      state.cache (blk parameter data message ρ') = some u ∧ ¬Landed parameter (blockIndex u)))
+      pcache parameter data message state ρ' = some u ∧ ¬Landed parameter (pairIndex u)))
 
 /-- Randomizers whose block is cached. -/
 noncomputable def cachedCount (state : DebtState HashInput HashOutput Coordinate) : ℕ :=
   (Finset.univ.filter fun ρ : Randomness => state.cache (blk parameter data message ρ) ≠ none).card
 
-/-- Randomizers whose block is cached and lands: the pool of the message. -/
+/-- Randomizers whose pair is cached and lands: the pool of the message. -/
 noncomputable def landedCount (state : DebtState HashInput HashOutput Coordinate) : ℕ :=
-  (Finset.univ.filter fun ρ : Randomness => ∃ u0, state.cache (blk parameter data message ρ) = some u0 ∧
-    Landed parameter (blockIndex u0)).card
-
-theorem payload_randomness_injective (root : Digest) (message : Message) {ρ ρ' : Randomness}
-    (h : messageDigestPayload root message ρ = messageDigestPayload root message ρ') : ρ = ρ' := by
-  have hparts := List.append_inj h (by simp [bytesLE_length])
-  exact bytesLE_injective hparts.2
+  (Finset.univ.filter fun ρ : Randomness => ∃ u, pcache parameter data message state ρ = some u ∧
+    Landed parameter (pairIndex u)).card
 
 theorem blk_ne_of_ne {ρ ρ' : Randomness} (h : ρ ≠ ρ') :
     blk parameter data message ρ ≠ blk parameter data message ρ' := fun heq =>
-  h (payload_randomness_injective data.root message (tweakableInput_injective heq).2.2)
-
-theorem related_store (reference state : DebtState HashInput HashOutput Coordinate)
-    (hrel : Related parameter data message reference state) (ρ : Randomness)
-    (hs : state.cache (blk parameter data message ρ) = none) (u : HashOutput)
-    (hu : ¬Landed parameter (blockIndex u)) :
-    Related parameter data message reference (state.store (blk parameter data message ρ) u) := by
-  have href : reference.cache (blk parameter data message ρ) = none := by
-    rcases hrel ρ with h | ⟨h, _⟩
-    · rw [← h]; exact hs
-    · exact h
-  intro ρ'
-  by_cases hρ : ρ' = ρ
-  · subst hρ
-    exact Or.inr ⟨href, u, by simp [DebtState.store], hu⟩
-  · rw [store_cache_ne state _ _ (blk_ne_of_ne parameter data message hρ) u]
-    exact hrel ρ'
+  h (messageDigestInput_injective heq).2.2.2.1
 
 /-- The weight of a completed assembly is the weight of its own pair. -/
 theorem outWeight_finish_le (reference : DebtState HashInput HashOutput Coordinate)
@@ -525,18 +551,18 @@ theorem card_randomness : Fintype.card Randomness = 2 ^ 128 := HiddenDebt.card_d
 
 theorem landed_mass (parameter : PublicParameter) :
     ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then (1 : ℝ≥0∞) else 0) = ForsPrice.landing := by
+      (if Landed parameter (pairIndex u) then (1 : ℝ≥0∞) else 0) = ForsPrice.landing := by
   have h := fresh_view_mean parameter (fun _ => 1)
   rw [Domination.freshAvg_const _ Finset.univ_nonempty, mul_one] at h
   exact h
 
 theorem unlanded_mass (parameter : PublicParameter) :
     ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then (0 : ℝ≥0∞) else 1) = 1 - ForsPrice.landing := by
+      (if Landed parameter (pairIndex u) then (0 : ℝ≥0∞) else 1) = 1 - ForsPrice.landing := by
   have htot : (∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then (1 : ℝ≥0∞) else 0)) +
+      (if Landed parameter (pairIndex u) then (1 : ℝ≥0∞) else 0)) +
     ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *
-      (if Landed parameter (blockIndex (u firstCall)) then (0 : ℝ≥0∞) else 1) = 1 := by
+      (if Landed parameter (pairIndex u) then (0 : ℝ≥0∞) else 1) = 1 := by
     rw [← ENNReal.tsum_add]
     calc _ = ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] := by
           refine tsum_congr fun u => ?_
@@ -554,7 +580,7 @@ noncomputable def freshNewWeight (reference : DebtState HashInput HashOutput Coo
   if out.1.1.isSome then ∑ ρ : Randomness,
     (if reference.cache (blk parameter data message ρ) = none then
       (pcache parameter data message out.2 ρ).elim 0 fun u =>
-        if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0
+        if Landed parameter (pairIndex u) then gf (viewOf u) else 0
     else 0)
   else 0
 

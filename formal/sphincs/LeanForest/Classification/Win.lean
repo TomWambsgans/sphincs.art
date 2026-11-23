@@ -429,8 +429,8 @@ theorem firstEncoding_congr (f g : QueryImpl HashSpec Id) (parameter : PublicPar
         evalWithAnswerFn g (encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
     intro counter
     simp only [encode, evalWithAnswerFn_bind, eval_tweakableHash, evalWithAnswerFn_pure]
-    rw [show f (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesLE 4 counter)) =
-      g (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesLE 4 counter)) from
+    rw [show f (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)) =
+      g (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)) from
       h counter]
   intro attempts
   induction attempts with
@@ -1012,7 +1012,7 @@ theorem encodingInput_short (parameter : PublicParameter) (lay : Layer) (tree : 
     Short.IsShort (Wots.encodingInput parameter lay tree leaf message counter) := by
   unfold Short.ShortMessage at hmessage
   simp only [Wots.encodingInput, Short.IsShort, Short.bound, Short.tweakableHashInput_length,
-    List.length_append, bytesLE_length]
+    List.length_append, bytesBE_length]
   omega
 
 /-- Encoding inputs read the same value through the prepared cache. -/

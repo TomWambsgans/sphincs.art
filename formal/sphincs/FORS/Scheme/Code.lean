@@ -127,12 +127,25 @@ theorem digit_lt (x : Encoding) (j : Nat) : digit x j < 4 := by
   · exact (x _).isLt
   · decide
 
-def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x j * 4 ^ j
+/-- The base-4 position of chunk `i` in the digest: `4 (i / 4) + 3 - i mod 4`, since the four chunks of
+a byte are read most significant first. It permutes `0 .. 63` (an involution). -/
+def digitSlot (i : Nat) : Nat := 4 * (i / 4) + 3 - i % 4
+
+theorem digitSlot_digitSlot (i : Nat) : digitSlot (digitSlot i) = i := by
+  unfold digitSlot
+  omega
+
+theorem digitOffset_eq (i : ChainIndex) : digitOffset i = 2 * digitSlot i.val := by
+  unfold digitOffset digitSlot winternitzBits
+  omega
+
+/-- The digest whose chunk `i` is `x_i`, as a number: chunk `i` is its digit `digitSlot i` in base 4. -/
+def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlot j) * 4 ^ j
 
 def pack (x : Encoding) : Digest := BitVec.ofNat digestBits (packNat x)
 
 theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 := by
-  exact (sum_digits_lt 4 (by decide) (digit x) (digit_lt x) numChains)
+  exact (sum_digits_lt 4 (by decide) (fun j => digit x (digitSlot j)) (fun j => digit_lt x _) numChains)
 
 theorem toNat_pack (x : Encoding) : (pack x).toNat = packNat x := by
   rw [pack, BitVec.toNat_ofNat, digestBits, Nat.mod_eq_of_lt (packNat_lt x)]
@@ -145,10 +158,16 @@ theorem digestEncoding_pack (x : Encoding) : digestEncoding (pack x) = x := by
   funext i
   apply Fin.ext
   rw [encoding_val, toNat_pack]
-  have hp : (2 : Nat) ^ digitOffset i = 4 ^ i.val := by
-    simp [digitOffset, winternitzBits, pow_mul]
-  rw [hp, packNat, digit_of_sum 4 (by decide) (digit x) (digit_lt x) numChains i.val i.isLt,
-    digit, dif_pos i.isLt]
+  have hp : (2 : Nat) ^ digitOffset i = 4 ^ digitSlot i.val := by
+    rw [digitOffset_eq, pow_mul]
+    rfl
+  have hslot : digitSlot i.val < numChains := by
+    have := i.isLt
+    simp only [numChains] at this ⊢
+    unfold digitSlot
+    omega
+  rw [hp, packNat, digit_of_sum 4 (by decide) (fun j => digit x (digitSlot j)) (fun j => digit_lt x _)
+    numChains (digitSlot i.val) hslot, digitSlot_digitSlot, digit, dif_pos i.isLt]
 
 theorem decodeDigest_pack (x : Encoding) (hx : Valid x) : decodeDigest (pack x) = some x := by
   rw [decodeDigest, digestEncoding_pack, if_pos hx]

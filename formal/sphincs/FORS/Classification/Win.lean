@@ -104,7 +104,7 @@ end Events
 def cachedDigest (cache : QueryCache HashSpec) (parameter : PublicParameter) (root : Digest)
     (message : Message) (randomness : Randomness) : Option MessageDigest :=
   (Completeness.allSome (α := fun _ => HashOutput) fun call : DigestCall =>
-    cache (tweakableHashInput parameter (.message call) (messageDigestPayload root message randomness))).map
+    cache (messageDigestInput parameter root message randomness call)).map
     truncateMessageDigest
 
 /-- FORS leaves whose secret the run revealed. -/
@@ -152,12 +152,12 @@ theorem sampleFn_answer (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table)
     (seed : MasterSeed) (outside : Eager.Table) (input : HashInput)
     (hnot : ¬SeedGuess.SeedHit input seed) :
-    sampleFn (materialT parameterOutput fixed highs remaining table) seed
+    sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
         (answersT parameterOutput fixed highs remaining table) outside input =
       HiddenRows.answer (sampleModel parameterOutput highs) table
         (outsideFn (splitMaterial parameterOutput highs remaining fixed)
           (splitAnswers highs remaining fixed) outside) input := by
-  rw [Reduce.sampleFn_agree _ _ _ _ _ hnot, graphFn_eq_answer,
+  rw [Reduce.sampleFn_agree _ _ _ _ _ _ hnot, graphFn_eq_answer,
     graphCoordinates_T parameterOutput fixed highs remaining table htable]
   unfold sampleModel
   rw [rowModel_answer]
@@ -420,8 +420,8 @@ theorem firstEncoding_congr (f g : QueryImpl HashSpec Id) (parameter : PublicPar
         evalWithAnswerFn g (encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
     intro counter
     simp only [encode, evalWithAnswerFn_bind, eval_tweakableHash, evalWithAnswerFn_pure]
-    rw [show f (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesLE 4 counter)) =
-      g (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesLE 4 counter)) from
+    rw [show f (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)) =
+      g (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)) from
       h counter]
   intro attempts
   induction attempts with
@@ -432,8 +432,7 @@ theorem firstEncoding_congr (f g : QueryImpl HashSpec Id) (parameter : PublicPar
 
 theorem digestInputs_mem (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (call : DigestCall) :
-    tweakableHashInput pk.parameter (.message call)
-        (messageDigestPayload pk.root message signature.randomness) ∈
+    messageDigestInput pk.parameter pk.root message signature.randomness call ∈
       SignatureWitness.trace f pk message signature := by
   unfold SignatureWitness.trace
   rw [Concrete.verify]
@@ -517,7 +516,8 @@ theorem not_canonicalRow_of_target (results : OtsKey → Option (Counter × Enco
         (labelsOf (materialT parameterOutput fixed highs remaining table)
           (answersT parameterOutput fixed highs remaining table))),
       truncateHash (labelsOf (materialT parameterOutput fixed highs remaining table)
-        (answersT parameterOutput fixed highs remaining table) address.position)⟩ ⟨_, rfl⟩ ?_ ?_
+        (answersT parameterOutput fixed highs remaining table) address.position)⟩
+      ⟨_, by simp [bytesLE_length], rfl⟩ ?_ ?_
   · simp only [compTable, (positionAt_some_iff _ address.position).2 rfl]
     exact referenceTable_active _ _ _ _ _ _ address.position hactive
   · exact congrArg some hcanonical.symm
@@ -560,19 +560,21 @@ theorem encoding_not_row (parameterOutput : HashOutput) (highs : CoordinateHighs
   cases hparse
 
 theorem message_not_row (parameterOutput : HashOutput) (highs : CoordinateHighs) (table : HiddenGraph.Table)
-    (payload : HashInput) (call : DigestCall) :
+    (root : Digest) (message : Message) (randomness : Randomness) (call : DigestCall) :
     ∀ query, (sampleModel parameterOutput highs).parse
-      (tweakableHashInput (truncateHash parameterOutput) (.message call) payload) = some query →
+      (messageDigestInput (truncateHash parameterOutput) root message randomness call) = some query →
       ¬query.2 = table ((sampleModel parameterOutput highs).incoming query.1) := by
   intro query hparse
-  rw [sampleModel_parse, parse_tweakable_none _ _ _ _
-    (fun address => by cases address <;> simp [Address.position, Position.domain]) (by trivial)] at hparse
+  rw [sampleModel_parse, parse_digest_none] at hparse
   cases hparse
 
 theorem tweakable_not_seedHit (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
     (seed : MasterSeed) : ¬SeedGuess.SeedHit (tweakableHashInput parameter domain payload) seed := by
-  rintro ⟨parameter', derive, heq⟩
-  exact keygenInput_ne_hashInput parameter' parameter derive domain seed payload heq
+  rintro (⟨parameter', derive, heq⟩ | ⟨domain', heq⟩)
+  · exact keygenInput_ne_hashInput parameter' parameter derive domain seed payload heq
+  · have := congrArg List.length heq
+    rw [seedHashInput_length, tweakableHashInput_length'] at this
+    omega
 
 /-- The consistent preparation's targets are the sample's fixed targets. -/
 theorem fullTable_eq (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -812,14 +814,12 @@ theorem cachedDigest_eq (parameterOutput : HashOutput) (highs : CoordinateHighs)
       Sum.inl input ∈ entries) :
     cachedDigest cacheF (truncateHash parameterOutput) root message signature.randomness =
       some (verificationDigest f ⟨root, truncateHash parameterOutput⟩ message signature) := by
-  have hread : ∀ call : DigestCall, cacheF (tweakableHashInput (truncateHash parameterOutput) (.message call)
-      (messageDigestPayload root message signature.randomness)) =
-      some (f (tweakableHashInput (truncateHash parameterOutput) (.message call)
-        (messageDigestPayload root message signature.randomness))) := by
+  have hread : ∀ call : DigestCall,
+      cacheF (messageDigestInput (truncateHash parameterOutput) root message signature.randomness call) =
+      some (f (messageDigestInput (truncateHash parameterOutput) root message signature.randomness call)) := by
     intro call
     have hentry := htrace _ (digestInputs_mem f ⟨root, truncateHash parameterOutput⟩ message signature call)
-    have hnot := message_not_row parameterOutput highs table
-      (messageDigestPayload root message signature.randomness) call
+    have hnot := message_not_row parameterOutput highs table root message signature.randomness call
     obtain ⟨answer, hanswer⟩ := Option.ne_none_iff_exists'.mp (hcached _ hentry hnot)
     have hfin := finalFn_unparsed parameterOutput highs table cacheF _ hnot
     rw [hanswer] at hfin
@@ -912,7 +912,7 @@ theorem bad_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashOu
       obtain ⟨randomness, hlandR, hfinish⟩ := hgood.1 entry hentry honest hhonest
       rw [hmessage] at hlandR hfinish
       have heq := canonical_signed_eq f ⟨seed, truncateHash parameterOutput,
-        (sampleData parameterOutput fixed highs remaining).root⟩ forgery.message randomness
+        (sampleData parameterOutput fixed highs remaining).root, 0⟩ forgery.message randomness
         forgery.signature honest hlandR hfinish hrandomness counter hchosen hcanon
       apply hnotContains
       exact ⟨entry, hentry, hmessage, by rw [hhonest, heq]⟩
@@ -998,7 +998,7 @@ theorem encodingInput_short (parameter : PublicParameter) (lay : Layer) (tree : 
     Short.IsShort (Wots.encodingInput parameter lay tree leaf message counter) := by
   unfold Short.ShortMessage at hmessage
   simp only [Wots.encodingInput, Short.IsShort, Short.bound, Short.tweakableHashInput_length,
-    List.length_append, bytesLE_length]
+    List.length_append, bytesBE_length]
   omega
 
 /-- Encoding inputs read the same value through the prepared cache. -/
@@ -1031,7 +1031,7 @@ theorem sampleFn_final (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
     (hstruct : ∀ input answer, structCache (splitMaterial parameterOutput highs remaining fixed)
       (splitAnswers highs remaining fixed) input = some answer → cacheF input = some answer)
     (input : HashInput) (hshort : Short.IsShort input) (hnot : ¬SeedGuess.SeedHit input seed) :
-    sampleFn (materialT parameterOutput fixed highs remaining table) seed
+    sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
         (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) input =
       finalFn (sampleModel parameterOutput highs) table cacheF input := by
   rw [sampleFn_answer parameterOutput fixed highs remaining table htable seed _ input hnot]
@@ -1075,7 +1075,7 @@ theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed :=
     fun input hinput => hseed input (List.mem_filterMap.mpr ⟨_, hinput, rfl⟩)
   have hstructPrep := (preparation_support _ _ _ prepared hprepared
-    (preferCache prepared.2 (sampleFn (materialT parameterOutput fixed highs remaining table) seed
+    (preferCache prepared.2 (sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
       (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)))
     (preferCache_agrees _ _))
   have hstruct : ∀ input answer, structCache (splitMaterial parameterOutput highs remaining fixed)
@@ -1083,18 +1083,18 @@ theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (
     fun input answer h => hgrow input answer (hstructPrep.1 h)
   have hagreeAll := sampleFn_final parameterOutput fixed highs remaining table htable cacheF seed hstruct
   have hagree : ∀ input, Sum.inl input ∈ entries →
-      sampleFn (materialT parameterOutput fixed highs remaining table) seed
+      sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
         (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) input =
       finalFn (sampleModel parameterOutput highs) table cacheF input :=
     fun input hinput => hagreeAll input (hshortE input hinput) (hseed' input hinput)
-  set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed
+  set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) with hf'
   have hrun' := costRun_support_congr _ f' table _ _ hrun (fun input hinput => (hagree input hinput).symm)
-  have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed
+  have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
-  have hcons := sample_consistent (materialT parameterOutput fixed highs remaining table) seed
+  have hcons := sample_consistent (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
-  have hbound := sample_boundary (materialT parameterOutput fixed highs remaining table) seed
+  have hbound := sample_boundary (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
   have hdata : GraphView.DataCorrect f' (truncateHash parameterOutput) seed
       (sampleData parameterOutput fixed highs remaining steps) := by
@@ -1102,7 +1102,7 @@ theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (
     rwa [publicData_T] at h
   have hcoord : GraphView.CoordinatesCorrect f' (truncateHash parameterOutput) seed table := by
     have h := GraphView.coordinates_correct f' _ seed _ hcons
-    have heq := (Reduce.sampleCoordinates_eq (materialT parameterOutput fixed highs remaining table) seed
+    have heq := (Reduce.sampleCoordinates_eq (materialT parameterOutput fixed highs remaining table) seed 0
       (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)).trans
       (graphCoordinates_T parameterOutput fixed highs remaining table htable)
     unfold Assembly.sampleCoordinates at heq

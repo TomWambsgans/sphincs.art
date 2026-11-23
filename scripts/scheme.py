@@ -5,17 +5,22 @@ Four toggles: the lifetime (about 2^24, 2^26, ..., 2^32 signatures), the shape (
 h = log2(lifetime) - 4 of which the key builds a kept subtree of 2^b leaves, b = h being the full key, the
 signer grinding the randomizer into it; layered: a hypertree of height 24 to 28 whose key builds the top layer
 only, UNIFORM), the hash and the few-time signature (FTS): a two-level WOTS forest or FORS. Every call
-hashes P (16 B) || address (16 B) || payload, each hash with its own layout:
+hashes P (16 B, FIPS 205's PK.seed) || address || payload after FIPS 205 (SLH-DSA), the address being FIPS
+205's, whole (ADRS, 32 B) or compressed (ADRSc, 22 B):
 
-  Keccak-256  P inline; l bytes cost floor(l / 136) + 1 Keccak-f permutations.
-  BLAKE2s     P inline; l bytes cost ceil(l / 64) compressions (no padding byte), so a node,
-              P || address || left || right, is exactly one 64-byte block.
-  SHA-256     P alone in a zero-padded 64-byte block, compressed once per key; the l bytes after it cost
-              ceil((l + 9) / 64) compressions (the 0x80 byte and the 8-byte length).
+  Keccak-256  P inline; l bytes cost floor(l / 136) + 1 Keccak-f permutations. FORS takes the layout of
+              FIPS 205's SHAKE instance (Keccak-256 for SHAKE256), P || ADRS; the forest, tuned for speed, takes P || ADRSc, so that a forest WOTS-key
+              leaf (96 bytes of payload) is 134 bytes, one permutation (144 with ADRS: two).
+  SHA-256     FIPS 205's SHA2 instance, for both FTS: P alone in a zero-padded 64-byte block, compressed once
+              per key, then ADRSc; the l bytes after the block cost ceil((l + 9) / 64) compressions (the
+              0x80 byte and the 8-byte length), so a node, ADRSc || left || right, is one block.
+  BLAKE2s     no FIPS 205 instance; the SHA2 instance's layout, for both FTS: P in a cached block, then
+              ADRSc; l bytes after it cost ceil(l / 64) compressions (no padding byte).
 
-The digest input puts the randomizer alone in the last block (Keccak-256: the whole 80-byte input is one
-block; SHA-256: 16 zero bytes before it), and the WOTS+C encoding puts its counter in the last block:
-a grinding attempt and a counter cost one compression each, with every hash.
+The digest input ends with the randomizer and the WOTS+C encoding with its counter, after zero bytes up to the
+end of the block when they would straddle two blocks (BLAKE2s and SHA-256: 10 before the randomizer; SHA-256:
+10 before the counter after a forest key of 7 coordinates): a grinding attempt and a counter cost one
+compression each, with every hash, and the pad nothing at verification.
 
 The lifetimes are the ones proved in Lean (the PARAMS and LAYERED tables of
 formal/sphincs/scripts/forest_certificates.py and fors_certificates.py) and, for comparison, the cover
@@ -23,8 +28,10 @@ attack they are measured against (ATTACK); the site also shows the limits proved
 The forest's sizes and verification costs are also pinned by the Rust tests (crates/sphincs,
 `Config::verify_compressions`).
 
-The FORS FTS has k trees of height a and no root hash (the WOTS+C key signs the 2k nodes below
-the roots): k = 24, a = 10 for every pruned key, the fewest trees whose proved limit for the full key still
+The FORS FTS is FIPS 205's (but for one seed hash per pair of leaves, as everywhere in the scheme): k trees
+of height a hashed up to their roots, which T_k compresses into the 16-byte FORS key that the bottom WOTS+C
+key signs (the forest keeps its optimization: no root, the WOTS+C key signs the two top nodes of every
+coordinate). k = 24, a = 10 for every pruned key, the fewest trees whose proved limit for the full key still
 reaches 2^(h+4) signatures, so that verification does not depend on the pruning. A layered key is at least
 24 high: at 2^24 and 2^26 signatures its instances are used fewer times, and it takes a lighter FTS (UNIFORM):
 FORS 19x9 and 23x9, a forest of 6 and 7 coordinates.
@@ -43,7 +50,7 @@ import forest_table
 from fors_security import forgery_bits_exact
 
 N = 16  # bytes per hash value
-P_LEN, ADDR = 16, 16
+P_LEN, ADRS, ADRSC = 16, 32, 22  # FIPS 205's PK.seed, address and compressed address
 LIFETIMES = (24, 26, 28, 30, 32)  # log2 of the nominal lifetime
 HEIGHTS = (20, 22, 24, 26, 28)  # the pruned key of each lifetime: h = L - 4
 LAYERED = {24: (10, 7, 7), 26: (10, 8, 8), 28: (10, 9, 9)}  # top layer first
@@ -53,10 +60,14 @@ UNIFORM = {24: (24, 6, (19, 9)), 26: (24, 7, (23, 9)), 28: (24, 8, (24, 10)), 30
 
 
 class Hash:
-    def __init__(self, name, block, inline_p, padding, digest_pad):
-        self.name, self.block, self.inline_p, self.padding, self.digest_pad = name, block, inline_p, padding, digest_pad
-        self.prefix = P_LEN + ADDR if inline_p else ADDR  # hashed per call before the payload
-        self.per_key = 0 if inline_p else 1  # SHA-256's block of P
+    def __init__(self, name, block, inline_p, padding, adrs=ADRSC):
+        self.name, self.block, self.inline_p, self.padding = name, block, inline_p, padding
+        self.prefix = P_LEN + adrs if inline_p else adrs  # hashed per call before the payload
+        self.per_key = 0 if inline_p else 1  # the block of P of SHA-256 and BLAKE2s
+
+    def for_fors(self):
+        """The hash as FORS uses it: FIPS 205's full ADRS with Keccak-256 (its SHAKE instance's layout)."""
+        return Hash(self.name, self.block, self.inline_p, self.padding, ADRS if self.inline_p else ADRSC)
 
     def cost(self, length):
         """Compressions of `length` bytes after the cached part."""
@@ -68,12 +79,16 @@ class Hash:
         return self.cost(self.prefix + payload)
 
     def midstate(self, fixed, tail):
-        """(whole blocks of prefix || fixed, absorbed once; cost of the rest with each tail)"""
+        """(whole blocks of prefix || fixed || pad, absorbed once; cost of the rest with each tail). The pad is
+        zero bytes up to the end of the block when the tail would straddle two blocks (the tail pad of
+        crates/sphincs): a try then costs one compression, and the whole input as much as without it."""
         n = self.prefix + fixed
+        if self.cost(n % self.block + tail) > 1:
+            n += self.block - n % self.block
         return n // self.block, self.cost(n % self.block + tail)
 
 
-HASHES = [Hash("Keccak-256", 136, True, 0, 0), Hash("BLAKE2s", 64, True, 0, 0), Hash("SHA-256", 64, False, 9, 16)]
+HASHES = [Hash("Keccak-256", 136, True, 0), Hash("BLAKE2s", 64, False, 0), Hash("SHA-256", 64, False, 9)]
 
 # WOTS+C: 64 chains of length 4, target sum 128. The forest: 8 coordinates; a coordinate is a top tree of
 # height 4 over 16 super-children; a super-child hashes the top nodes of its 2 sub-trees of height 3 over 8
@@ -149,14 +164,26 @@ class Costs:
 
     def __init__(self, H, fts=None, coords=COORDS):
         """`fts` is None for the forest (of `coords` coordinates), or the (k, a) of FORS."""
+        if fts is not None:
+            H = H.for_fors()
         c = H.call
         self.H, self.fts, self.coords = H, fts, coords
         self.derive, self.step, self.node = c(32), c(N), c(2 * N)
         self.wots_pk, self.child_leaf, self.super_hash = c(V * N), c(CHAINS * N), c(SUBS * 2 * N)
-        self.rnd = c(32 + 32)  # S || m: R_0 and delta
-        self.digest = c(32 + H.digest_pad + 16)  # m || (pad) || rho
-        self.digest_fixed, self.attempt = H.midstate(32 + H.digest_pad, 16)
-        self.leaf = V // 2 * self.derive + V * (Q - 1) * self.step + self.wots_pk
+        if fts is None:
+            self.rnd = c(32 + 32)  # S || m: R_0 and delta
+            self.digest = c(32 + 16)  # m || rho (the pad before rho costs nothing)
+            self.digest_fixed, self.attempt = H.midstate(32, 16)
+            self.wots_derive = V // 2 * self.derive  # one seed hash per pair of chains
+            self.keys = 2 * H.per_key + self.derive  # P from the seed, under P = 0 then P
+        else:
+            # leanVM's (FIPS 205's): PRF_msg over SK.prf || PK.seed || M' (93 bytes), H_msg in 84-byte calls
+            # R || PK.seed || PK.root || M || BE32(i), R first (no midstate), one PRF call per chain, and PK.seed
+            # and SK.prf hashed from SK.seed (44 bytes each)
+            self.rnd, self.digest, self.digest_fixed = H.cost(93), H.cost(84), 0
+            self.wots_derive = V * self.derive
+            self.keys = H.per_key + 2 * H.cost(44)
+        self.leaf = self.wots_derive + V * (Q - 1) * self.step + self.wots_pk
         wots_key = CHAINS // 2 * self.derive + CHAINS * STEPS * self.step + self.child_leaf
         subtree = CHILDREN * wots_key + (CHILDREN - 2) * self.node
         coord = SUPERS * (SUBS * subtree + self.super_hash) + (SUPERS - 2) * self.node
@@ -169,14 +196,33 @@ class Costs:
             # the tops (as the Rust signer does)
             self.fts_open = coords * SUBS * (CHAINS * STEPS - DIGIT_SUM) * self.step
         else:
+            # FIPS 205's FORS: k trees hashed up to their roots, then T_k over the k roots, the 16-byte key
             k, a = fts
-            self.fts_sign = k * (2**a // 2 * self.derive + 2**a * self.step + (2**a - 2) * self.node)
-            self.fts_verify, self.fts_nodes, self.fts_open = k * (self.step + (a - 1) * self.node), 2 * k, 0
+            self.roots = c(k * N)
+            self.fts_sign = k * (2**a * self.derive + 2**a * self.step + (2**a - 1) * self.node) + self.roots
+            self.fts_verify, self.fts_nodes, self.fts_open = k * (self.step + a * self.node) + self.roots, 1, 0
 
-    def digest_calls(self, h):
-        """Hash calls of the digest: the index and the FTS fields, 256 bits per call."""
-        bits = h + (self.coords * 26 if self.fts is None else self.fts[0] * self.fts[1])
-        return -(-bits // 256)
+    def fors_digest_bytes(self, h, shape):
+        """FIPS 205's split (its Algorithm 19): the FORS leaves, then the tree and the leaf of the bottom layer,
+        each in whole bytes; (the bytes, the first byte of the index)."""
+        k, a = self.fts
+        hb = layers(h, shape)[-1]
+        md = -(-k * a // 8)
+        return md + -(-(h - hb) // 8) + -(-hb // 8), md
+
+    def digest_calls(self, h, shape):
+        """Hash calls of the digest: the forest's fields and the index, 256 bits per call; FORS's bytes."""
+        if self.fts is None:
+            return -(-(h + self.coords * 26) // 256)
+        return -(-self.fors_digest_bytes(h, shape)[0] // 32)
+
+    def grind_attempt(self, h, shape):
+        """Compressions of one grinding attempt: the digest's last block (forest), or every call that holds a
+        byte of the index (FORS: R comes first, nothing is absorbed once)."""
+        if self.fts is None:
+            return self.attempt
+        total, md = self.fors_digest_bytes(h, shape)
+        return ((total - 1) // 32 - md // 32 + 1) * self.digest
 
     def encoding(self, message):
         """(verifier's cost, signer's whole blocks absorbed once, cost of one counter)"""
@@ -184,11 +230,11 @@ class Costs:
         return self.H.call(message + 4), fixed, per
 
     def message_len(self, layer):
-        """What the WOTS+C key of a layer (0 = bottom) signs: the FTS's top nodes, or a root."""
+        """What the WOTS+C key of a layer (0 = bottom) signs: the forest's top nodes or the FORS key, or a root."""
         return self.fts_nodes * N if layer == 0 else N
 
     def verify(self, h, shape):
-        total = self.H.per_key + self.digest_calls(h) * self.digest + self.fts_verify
+        total = self.H.per_key + self.digest_calls(h, shape) * self.digest + self.fts_verify
         for layer, height in enumerate(reversed(layers(h, shape))):
             enc, _, _ = self.encoding(self.message_len(layer))
             total += enc + ((Q - 1) * V - T) * self.step + self.wots_pk + height * self.node
@@ -196,15 +242,15 @@ class Costs:
 
     def wots_sign(self, layer):
         _, fixed, per = self.encoding(self.message_len(layer))
-        return fixed + per / ALPHA + V // 2 * self.derive + T * self.step
+        return fixed + per / ALPHA + self.wots_derive + T * self.step
 
     def counters(self, h, shape):
         """The WOTS+C counter searches of a signature (done in the clear by a threshold signer)."""
-        return sum(self.wots_sign(layer) - V // 2 * self.derive - T * self.step for layer in range(len(layers(h, shape))))
+        return sum(self.wots_sign(layer) - self.wots_derive - T * self.step for layer in range(len(layers(h, shape))))
 
     def keygen(self, h, shape, b):
         top, bb = layers(h, shape)[0], kept(h, shape, b)
-        return (2 * self.H.per_key + self.derive + 2**bb * self.leaf + (2**bb - 1) * self.node
+        return (self.keys + 2**bb * self.leaf + (2**bb - 1) * self.node
                 + (top - bb) * (self.derive + self.node))
 
     # Threshold signing: what the MPC itself hashes. The chain secrets are outputs of F, which the operators
@@ -234,9 +280,10 @@ class Costs:
     def device_online(self):
         if self.fts is None:
             opened = self.coords * SUBS * (CHAINS // 2 * self.derive + (CHAINS * STEPS - DIGIT_SUM) * self.step)
-        else:  # the k opened secrets
-            opened = self.fts[0] * self.derive
-        return opened + self.fts_verify + self.H.call(self.fts_nodes * N)  # and the hash of the FTS key
+            # and the hash of the recovered forest key, to compare with the prepared one
+            return opened + self.fts_verify + self.H.call(self.fts_nodes * N)
+        # FORS: the k opened secrets; the recovered key is T_k's 16-byte output, compared as it is
+        return self.fts[0] * self.derive + self.fts_verify
 
     def tree_cost(self, height, cache_nodes):
         """Per-signature work in a tree of 2^height leaves: the best of keeping one level c (rebuild the 2^c
@@ -256,9 +303,11 @@ class Costs:
         """Expected compressions of one signature with a cache of the top tree's nodes."""
         ls = layers(h, shape)
         bb = kept(h, shape, b)
-        grind = 2 ** (h - bb) * self.attempt if shape == "pruned" else self.attempt
+        attempt = self.grind_attempt(h, shape)
+        grind = 2 ** (h - bb) * attempt if shape == "pruned" else attempt
         # the landing digest is computed once more in full, then the FTS instance is built and opened
-        total = self.rnd + self.digest_fixed + grind + self.digest_calls(h) * self.digest + self.fts_sign + self.fts_open
+        total = (self.rnd + self.digest_fixed + grind + self.digest_calls(h, shape) * self.digest + self.fts_sign
+                 + self.fts_open)
         total += sum(self.wots_sign(layer) for layer in range(len(ls)))
         total += sum(2**hl * self.leaf + (2**hl - 1) * self.node for hl in ls[1:])  # the lower trees
         return total, grind, self.tree_cost(bb, cache_bytes // N)
@@ -396,7 +445,8 @@ def site_data():
             # the Ledger signs with a 16 KiB cache: alone, or assisted from prepared instances
             alone = [C.sign(h, shape, b, 16 * 1024), CV.sign(h, shape, b, 16 * 1024)]
             alone = [base + tree for base, grind, tree in alone]
-            np_ = ledger_prepared(h, H.name, [C.device_online(), CV.device_online()], alone)
+            np_ = ledger_prepared(h, H.name, [C.device_online(), CV.device_online()], alone,
+                                  kept(h, shape, b) if shape == "pruned" else h)
             fors_th = dict(lifetime=proved(vc, L, h, shape, b)[0], lifetime100=proved100(vc, L, h, shape, b),
                            prep=round(prep_v), prep_mb=prep_v * ands * BITS_PER_AND / 8 / 1e6, prep_rounds=rounds(H.name, 1 if shape == "pruned" else Q - 1),
                            ledger_prep=math.ceil(CV.ledger_prep(h, shape, b)), device_online=CV.device_online())
@@ -443,17 +493,20 @@ def shown_time(s):
     return sig2(s / units[i][0]) + " " + units[i][1]
 
 
-def ledger_prepared(h, name, device_online, alone):
+def ledger_prepared(h, name, device_online, alone, instance_bits):
     """The instances the Ledger prepares for a configuration: wallet_prepared(h), doubled while assisted signing is
-    slower online than the Ledger signing alone, for an FTS that can win at all (`device_online` and `alone`, in
-    compressions, one per FTS; the STARK verification alone takes STARK_VERIFY_SECONDS), up to 2^h instances."""
+    slower online than the Ledger signing alone, for an FTS that can win visibly at all (`device_online` and
+    `alone`, in compressions, one per FTS; the STARK verification alone takes STARK_VERIFY_SECONDS), up to the
+    2^instance_bits instances there are (2^b for a pruned key, 2^h for a layered one)."""
     rate = DEVICES["Ledger Nano S+"][name]
-    p = wallet_prepared(h)
-    can_win = [(o, a) for o, a in zip(device_online, alone) if STARK_VERIFY_SECONDS + o / rate < a / rate]
+    p = min(wallet_prepared(h), 2**instance_bits)
+    can_win = [(o, a) for o, a in zip(device_online, alone)
+               if STARK_VERIFY_SECONDS + o / rate < a / rate
+               and shown_time(STARK_VERIFY_SECONDS + o / rate) != shown_time(a / rate)]
     def slower(p):  # not faster as the site shows the two times (shown_time)
         return any(online >= a / rate or shown_time(online) == shown_time(a / rate) for o, a in can_win
                    for online in [max(1, round(2**h / p)) / HOST_RATE[name] + STARK_VERIFY_SECONDS + o / rate])
-    while p < 2**h and slower(p):
+    while p < 2**instance_bits and slower(p):
         p *= 2
     return p
 

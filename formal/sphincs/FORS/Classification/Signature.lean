@@ -51,8 +51,8 @@ theorem canonicalMessage_eq (f : QueryImpl HashSpec Id) (sk : Seeded.SecretKey) 
 /-- The bottom key signs the FORS key. -/
 theorem canonicalMessage_bottom (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (seed : MasterSeed) (leaf : Index) :
-    canonicalMessage f parameter seed leaf (layerUp 0) = rootsPayload (canonicalFors f parameter seed leaf) := by
-  have h := Completeness.layerMessageValue_bottom f ⟨seed, parameter, 0⟩ leaf
+    canonicalMessage f parameter seed leaf (layerUp 0) = rootPayload (canonicalFors f parameter seed leaf) := by
+  have h := Completeness.layerMessageValue_bottom f ⟨seed, parameter, 0, 0⟩ leaf
   exact h
 
 /-- A key above the bottom signs the root of the tree below on the path. -/
@@ -64,7 +64,7 @@ theorem canonicalMessage_succ (f : QueryImpl HashSpec Id) (parameter : PublicPar
   have hbelow : (layerUp (j + 1)).val + 1 < numLayers := by simp only [layerUp]; omega
   have hlay : (⟨(layerUp (j + 1)).val + 1, hbelow⟩ : Layer) = layerUp j := by
     apply Fin.ext; simp only [layerUp]; omega
-  have h := Completeness.layerMessageValue_above f ⟨seed, parameter, 0⟩ leaf (layerUp (j + 1)) hbelow
+  have h := Completeness.layerMessageValue_above f ⟨seed, parameter, 0, 0⟩ leaf (layerUp (j + 1)) hbelow
   rw [hlay] at h
   exact h
 

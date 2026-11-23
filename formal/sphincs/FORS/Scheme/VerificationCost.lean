@@ -4,19 +4,29 @@ import FORS.Scheme.Correctness
 
 /-!
 Compression counts of the actual verifier's logged hash inputs, for each of the three hashes. A
-model input is `P || A || payload` (`n` bytes, the 16-byte `P` and the 16-byte address first):
+tweakable model input is `P || ADRS || payload` (`n` bytes, the 16-byte `P` and the 32-byte address
+first). Each hash puts it on the wire in its own way (a re-encoding injective on the scheme's inputs,
+argued in PROOF.md), so only the count differs:
 
-* Keccak-256 hashes it as it is: `n / 136 + 1` Keccak-f permutations (the padding takes at least
-  one byte);
-* BLAKE2s hashes it as it is: `⌈n / 64⌉` compressions (the last block is zero-padded, no padding
-  byte);
-* SHA-256 hashes `P` alone in a zero-padded first block, compressed once per key, then the
-  `n - 16` remaining bytes with its at least 9 padding bytes: `⌈(n - 16 + 9) / 64⌉` compressions
-  per call and one per key. Its digest input also puts 16 zero bytes before the randomizer, which
-  costs nothing more: `A || m || 0^16 || R` is 80 bytes, 2 compressions, as `A || m || R` would be.
+* Keccak-256 (FIPS 205's SHAKE instance, Keccak-256 standing in for SHAKE256) hashes it as it is:
+  `n / 136 + 1` Keccak-f permutations (the padding takes at least one byte);
+* SHA-256 (FIPS 205's SHA2 instance, category 1) hashes `P || 0^48`, one 64-byte block compressed
+  once per key and verification, then the compressed address `ADRSc` (22 bytes: the layer on 1 byte,
+  the low 8 bytes of the tree, the type on 1 byte, the three words) and the payload, `n - 26` bytes,
+  with its at least 9 padding bytes: `⌈(n - 26 + 9) / 64⌉` compressions per call and one per key;
+* BLAKE2s takes the SHA2 instance's layout, being a 64-byte-block compression too: the cached block
+  of `P`, then `ADRSc || M` with no padding byte, `⌈(n - 26) / 64⌉` compressions per call and one per
+  key.
 
-These are the accountings of `crates/sphincs/src/hash.rs` and `scripts/scheme.py`. The oracle's
-answers remain arbitrary; only the byte lengths are counted.
+The digest calls have no address and come first in their own input (`R || P || root || m || BE32(i)`,
+84 bytes), so no block of `P` is cached for them: every hash takes their 84 bytes as they are
+(`rawCost`): 1 Keccak-f permutation, `⌈(84 + 9) / 64⌉ = 2` SHA-256 and `⌈84 / 64⌉ = 2` BLAKE2s
+compressions per call. No tweakable input has 84 bytes (`48 + payload`, the payload 16, 20, 32,
+`16 k` or 1,024 bytes), so the length tells a digest call (`callCost`). The other address-less
+inputs, the key derivations `tag || S || 0/1` (44 bytes) and the randomizer `SK.prf || P || M'`
+(93 bytes), are the signer's and key generation's: the verifier never makes them. These are the
+accountings of `scripts/scheme.py` (`Hash.for_fors`). The oracle's answers remain arbitrary; only the byte lengths
+are counted.
 -/
 
 open OracleComp OracleSpec Finset
@@ -37,13 +47,26 @@ deriving DecidableEq
 /-- Compressions of a call on an `n`-byte model input. -/
 def HashFn.cost : HashFn → Nat → Nat
   | .keccak256, n => n / 136 + 1
-  | .blake2s, n => (n + 63) / 64
-  | .sha256, n => (n - 16 + 9 + 63) / 64
+  | .blake2s, n => (n - 26 + 63) / 64
+  | .sha256, n => (n - 26 + 9 + 63) / 64
 
-/-- Compressions spent once per key and verification: SHA-256's block of `P`. -/
+/-- Compressions of a call on `n` bytes hashed as they are (an input without an address). -/
+def HashFn.rawCost : HashFn → Nat → Nat
+  | .keccak256, n => n / 136 + 1
+  | .blake2s, n => (n + 63) / 64
+  | .sha256, n => (n + 9 + 63) / 64
+
+/-- The length of a digest call's input. -/
+def digestInputBytes : Nat := 84
+
+/-- Compressions of a call of the verifier on an `n`-byte input: a digest call (`n = 84`) is hashed as
+it is, every other input is a tweakable model input. -/
+def HashFn.callCost (H : HashFn) (n : Nat) : Nat := if n = digestInputBytes then H.rawCost n else H.cost n
+
+/-- Compressions spent once per key and verification: the block of `P` of SHA-256 and BLAKE2s. -/
 def HashFn.keyBlocks : HashFn → Nat
-  | .sha256 => 1
-  | _ => 0
+  | .keccak256 => 0
+  | _ => 1
 
 variable (H : HashFn)
 
@@ -53,7 +76,7 @@ def hashTrace {α : Type} (f : QueryImpl HashSpec Id) (oa : OracleComp HashSpec 
 
 /-- Compression count of the actual execution, with input lengths including parameter and address. -/
 def compressions {α : Type} (f : QueryImpl HashSpec Id) (oa : OracleComp HashSpec α) : Nat :=
-  ((hashTrace f oa).map (fun input => H.cost input.length)).sum
+  ((hashTrace f oa).map (fun input => H.callCost input.length)).sum
 
 @[simp] theorem hashTrace_pure {α : Type} (f : QueryImpl HashSpec Id) (x : α) :
     hashTrace f (pure x) = [] := rfl
@@ -85,20 +108,25 @@ theorem compressions_bind {α β : Type} (f : QueryImpl HashSpec Id)
   simp [compressions, hashTrace_bind]
 
 @[simp] theorem compressions_oracleHash (f : QueryImpl HashSpec Id) (input : HashInput) :
-    compressions H f (oracleHash input : OracleComp HashSpec HashOutput) = H.cost input.length := rfl
+    compressions H f (oracleHash input : OracleComp HashSpec HashOutput) = H.callCost input.length := rfl
+
+theorem callCost_of_ne (n : Nat) (h : n ≠ digestInputBytes) : H.callCost n = H.cost n := if_neg h
 
 theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
-    (tweakableHashInput parameter domain payload).length = 32 + payload.length := by
-  simp [tweakableHashInput, tweakBytes, fieldBytes, bytesLE_length]
+    (tweakableHashInput parameter domain payload).length = 48 + payload.length := by
+  simp [tweakableHashInput, tweakBytes, fieldBytes_length, bytesLE_length]
   omega
 
-@[simp] theorem compressions_tweakableHash (f : QueryImpl HashSpec Id)
-    (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
+/-- A tweakable hash with a payload of other than 36 bytes (every payload of the verifier). -/
+theorem compressions_tweakableHash (f : QueryImpl HashSpec Id)
+    (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
+    (hlen : payload.length ≠ 36) :
     compressions H f (Concrete.tweakableHash parameter domain payload) =
-      H.cost (32 + payload.length) := by
+      H.cost (48 + payload.length) := by
   rw [Concrete.tweakableHash, compressions_bind, compressions_oracleHash,
-    compressions_pure, Nat.add_zero, tweakableHashInput_length]
+    compressions_pure, Nat.add_zero, tweakableHashInput_length,
+    callCost_of_ne H _ (by unfold digestInputBytes; omega)]
 
 theorem compressions_sequenceFin {α : Type} {n : Nat} (f : QueryImpl HashSpec Id)
     (computation : Fin n → OracleComp HashSpec α) :
@@ -109,9 +137,9 @@ theorem compressions_sequenceFin {α : Type} {n : Nat} (f : QueryImpl HashSpec I
       rw [sequenceFin, compressions_bind]
       simp only [compressions_bind, compressions_pure, Nat.add_zero, ih, Fin.sum_univ_succ]
 
-/-- A chain step hashes 48 bytes, a node 64. -/
-abbrev stepCost : Nat := H.cost 48
-abbrev nodeCost : Nat := H.cost 64
+/-- A chain step (and a FORS leaf) hashes 64 bytes, a node 80. -/
+abbrev stepCost : Nat := H.cost 64
+abbrev nodeCost : Nat := H.cost 80
 
 theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex)
@@ -120,7 +148,8 @@ theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicPa
   induction steps with
   | zero => simp [chainWalk]
   | succ steps ih =>
-      rw [chainWalk, compressions_bind, dif_pos (by omega), compressions_tweakableHash,
+      rw [chainWalk, compressions_bind, dif_pos (by omega),
+        compressions_tweakableHash H f _ _ _ (by rw [bytesLE_length]; decide),
         bytesLE_length, ih (by omega), Nat.succ_mul]
 
 @[simp] theorem compressions_recoverChain (f : QueryImpl HashSpec Id)
@@ -132,28 +161,29 @@ theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicPa
   have := digit.isLt
   omega
 
-/-- A one-time leaf hashes its 64 chain ends: 1,056 bytes. -/
+/-- A one-time leaf hashes its 64 chain ends: 1,072 bytes. -/
 @[simp] theorem compressions_leafHash (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (endpoints : ChainIndex → Digest) :
-    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost 1056 := by
-  rw [leafHash, compressions_tweakableHash, leafPayload, digest_vector_length]
+    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost 1072 := by
+  rw [leafHash, compressions_tweakableHash H f _ _ _
+    (by rw [leafPayload, digest_vector_length]; decide), leafPayload, digest_vector_length]
   rfl
 
-theorem rootsPayload_length (tops : ForsKey) : (rootsPayload tops).length = 32 * forsTrees := by
-  simp [rootsPayload, nodePayload, bytesLE_length, List.length_flatMap, List.sum_ofFn, mul_comm]
+theorem rootsPayload_length (roots : FTree → Digest) : (rootsPayload roots).length = 16 * forsTrees := by
+  rw [rootsPayload, digest_vector_length, Nat.mul_comm]
 
 theorem rootPayload_length (root : Digest) : (rootPayload root).length = 16 := by
   simp [rootPayload, bytesLE_length]
 
-/-- The encoding hashes the message and the counter: `32 + |M| + 4` bytes. -/
-@[simp] theorem compressions_encode (f : QueryImpl HashSpec Id)
+/-- The encoding hashes the 16-byte message and the counter: 68 bytes. -/
+theorem compressions_encode (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (counter : Counter) :
-    compressions H f (encode parameter lay tree leaf message counter) =
-      H.cost (32 + (message.length + 4)) := by
-  simp only [encode, compressions_bind, compressions_tweakableHash, List.length_append,
-    bytesLE_length, compressions_pure, Nat.add_zero]
+    (message : HashInput) (counter : Counter) (hlen : message.length = 16) :
+    compressions H f (encode parameter lay tree leaf message counter) = H.cost 68 := by
+  rw [encode, compressions_bind, compressions_tweakableHash H f _ _ _
+    (by rw [List.length_append, bytesBE_length, hlen]; decide)]
+  simp only [List.length_append, bytesBE_length, hlen, compressions_pure, Nat.add_zero]
 
 theorem compressions_treeFold (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (path : Nat → Digest)
@@ -164,10 +194,11 @@ theorem compressions_treeFold (f : QueryImpl HashSpec Id) (parameter : PublicPar
   | succ levels ih =>
       rw [treeFold, compressions_bind, ih, Nat.succ_mul]
       dsimp only
-      split <;> simp [compressions_tweakableHash, nodePayload, bytesLE_length]
+      split <;> rw [compressions_tweakableHash H f _ _ _ (by simp [nodePayload, bytesLE_length])] <;>
+        simp [nodePayload, bytesLE_length]
 
-/-- One FORS tree: the leaf (48 bytes) and `a - 1` folds. -/
-def treeCost : Nat := stepCost H + (forsHeight - 1) * nodeCost H
+/-- One FORS tree: the leaf (64 bytes) and `a` folds up to the root. -/
+def treeCost : Nat := stepCost H + forsHeight * nodeCost H
 
 section Tree
 
@@ -175,7 +206,8 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter) (index : Inde
 
 @[simp] theorem compressions_forsLeafHash (leaf : FLeaf) (secret : Digest) :
     compressions H f (forsLeafHash parameter index κ leaf secret) = stepCost H := by
-  rw [forsLeafHash, compressions_tweakableHash, bytesLE_length]
+  rw [forsLeafHash, compressions_tweakableHash H f _ _ _ (by rw [bytesLE_length]; decide),
+    bytesLE_length]
 
 theorem compressions_forsFold (leaf : FLeaf) (path : Fin forsHeight → Digest)
     (levels : Nat) (hlevels : levels ≤ forsHeight) (value : Digest) :
@@ -185,31 +217,39 @@ theorem compressions_forsFold (leaf : FLeaf) (path : Fin forsHeight → Digest)
   | succ levels ih =>
       rw [forsFold, compressions_bind, ih (by omega), dif_pos (by omega), Nat.succ_mul]
       dsimp only
-      split <;> simp [compressions_tweakableHash, nodePayload, bytesLE_length]
+      split <;> rw [compressions_tweakableHash H f _ _ _ (by simp [nodePayload, bytesLE_length])] <;>
+        simp [nodePayload, bytesLE_length]
 
 @[simp] theorem compressions_treeRecover (leaf : FLeaf) (opening : TreeOpening) :
     compressions H f (treeRecover parameter index κ leaf opening) = treeCost H := by
-  rw [treeRecover, compressions_bind, compressions_forsLeafHash, compressions_bind,
-    compressions_forsFold H f parameter index κ _ _ _ (Nat.sub_le _ _), compressions_pure, treeCost]
-  ring
+  rw [treeRecover, compressions_bind, compressions_forsLeafHash,
+    compressions_forsFold H f parameter index κ _ _ _ le_rfl, treeCost]
 
 end Tree
 
-/-- The FORS recovery: `k` trees. The key is not hashed: the encoding absorbs it. -/
+/-- The FORS recovery: `k` trees, then `T_k` over the `k` roots (`48 + 16 k` bytes). -/
 @[simp] theorem compressions_forsRecover (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) :
-    compressions H f (forsRecover parameter index leaves opening) = forsTrees * treeCost H := by
-  rw [forsRecover, compressions_sequenceFin]
+    compressions H f (forsRecover parameter index leaves opening) =
+      forsTrees * treeCost H + H.cost (48 + 16 * forsTrees) := by
+  rw [forsRecover, compressions_bind, compressions_sequenceFin, forsRootsHash,
+    compressions_tweakableHash H f _ _ _ (by rw [rootsPayload_length]; omega), rootsPayload_length]
   simp only [compressions_treeRecover, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
-/-- Every digest call hashes 80 bytes. -/
+theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) (message : Message)
+    (randomness : Randomness) (call : DigestCall) :
+    (messageDigestInput parameter root message randomness call).length = digestInputBytes := by
+  simp [messageDigestInput, bytesLE_length, bytesBE_length, digestInputBytes]
+
+/-- Every digest call hashes its 84 bytes as they are. -/
 @[simp] theorem compressions_messageDigest (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (root : Digest) (message : Message) (randomness : Randomness) :
-    compressions H f (messageDigest parameter root message randomness) = digestCalls * H.cost 80 := by
+    compressions H f (messageDigest parameter root message randomness) =
+      digestCalls * H.rawCost digestInputBytes := by
   simp only [messageDigest, compressions_bind, compressions_sequenceFin, messageDigestCall,
-    compressions_oracleHash, tweakableHashInput_length, messageDigestPayload, List.length_append,
-    bytesLE_length, compressions_pure, Nat.add_zero, Finset.sum_const, Finset.card_univ,
+    compressions_oracleHash, messageDigestInput_length, HashFn.callCost, if_true,
+    compressions_pure, Nat.add_zero, Finset.sum_const, Finset.card_univ,
     Fintype.card_fin, smul_eq_mul]
 
 theorem encode_valid (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -225,55 +265,53 @@ theorem encode_valid (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     exact hvalid
   next => simp at hword
 
-/-- Recovery after an admissible encoding: the encoding, the 64 chain steps that complete the 128
-signed positions, the leaf. -/
-def otsCost (messageLength : Nat) : Nat :=
-  H.cost (32 + (messageLength + 4)) + 64 * stepCost H + H.cost 1056
+/-- Recovery after an admissible encoding: the encoding of a 16-byte message (68 bytes), the 64
+chain steps that complete the 128 signed positions, the leaf. -/
+def otsCost : Nat :=
+  H.cost 68 + 64 * stepCost H + H.cost 1072
 
-/-- Recovery spends `otsCost` after an admissible encoding, or the encoding alone on rejection. -/
+/-- Recovery of a 16-byte message spends `otsCost` after an admissible encoding, or the encoding
+alone on rejection. -/
 theorem compressions_otsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (message : HashInput)
-    (counter : Counter) (values : ChainIndex → Digest) :
+    (counter : Counter) (values : ChainIndex → Digest) (hlen : message.length = 16) :
     compressions H f (otsLeaf parameter lay tree leaf message counter values) =
       if (evalWithAnswerFn f (otsLeaf parameter lay tree leaf message counter values
-        : OracleComp HashSpec (Option Digest))).isSome then otsCost H message.length
-      else H.cost (32 + (message.length + 4)) := by
+        : OracleComp HashSpec (Option Digest))).isSome then otsCost H
+      else H.cost 68 := by
   cases henc : evalWithAnswerFn f (encode parameter lay tree leaf message counter
       : OracleComp HashSpec (Option Encoding)) with
   | none =>
-      simp only [otsLeaf, compressions_bind, compressions_encode, evalWithAnswerFn_bind,
-        henc, evalWithAnswerFn_pure, Option.isSome_none, Bool.false_eq_true, ↓reduceIte,
-        compressions_pure, Nat.add_zero]
+      simp only [otsLeaf, compressions_bind, compressions_encode H f _ _ _ _ _ _ hlen,
+        evalWithAnswerFn_bind, henc, evalWithAnswerFn_pure, Option.isSome_none, Bool.false_eq_true,
+        ↓reduceIte, compressions_pure, Nat.add_zero]
   | some word =>
       have hvalid := encode_valid f parameter lay tree leaf message counter word henc
-      simp only [otsLeaf, compressions_bind, compressions_encode, evalWithAnswerFn_bind,
-        henc, evalWithAnswerFn_pure, Option.isSome_some, ↓reduceIte,
+      simp only [otsLeaf, compressions_bind, compressions_encode H f _ _ _ _ _ _ hlen,
+        evalWithAnswerFn_bind, henc, evalWithAnswerFn_pure, Option.isSome_some, ↓reduceIte,
         compressions_sequenceFin, compressions_recoverChain, compressions_leafHash,
         compressions_pure, Nat.add_zero, ← Finset.sum_mul,
         Completeness.verification_chain_steps word hvalid, otsCost]
       ring
 
-/-- One layer of the walk: the one-time recovery of its message and the fold of its path. -/
-def layerCost (lay : Layer) (messageLength : Nat) : Nat :=
-  otsCost H messageLength + layerHeight lay * nodeCost H
-
-/-- The message length of the layer `k` steps above the bottom: the FORS key, then a root. -/
-def messageLength (k : Nat) : Nat := if k = 0 then 32 * forsTrees else 16
+/-- One layer of the walk: the one-time recovery of its 16-byte message and the fold of its path. -/
+def layerCost (lay : Layer) : Nat :=
+  otsCost H + layerHeight lay * nodeCost H
 
 attribute [local irreducible] otsLeaf encode sequenceFin chainWalk recoverChain leafHash
   forsRecover treeFold messageDigest
 
 /-- The walk from the layer `k` steps above the bottom costs the sum of its layers when it accepts,
-and at most that sum otherwise. -/
+and at most that sum otherwise. Every layer's message is 16 bytes: the FORS key, then a root. -/
 theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (signature : Signature) :
-    ∀ n k (message : HashInput), k + n = numLayers → 0 < n → message.length = messageLength k →
+    ∀ n k (message : HashInput), k + n = numLayers → 0 < n → message.length = 16 →
       (compressions H f (verifyLayers parameter index signature n message) ≤
-        ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j) (messageLength j)) ∧
+        ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j)) ∧
       ((evalWithAnswerFn f (verifyLayers parameter index signature n message
           : OracleComp HashSpec (Option Digest))).isSome →
         compressions H f (verifyLayers parameter index signature n message) =
-          ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j) (messageLength j)) := by
+          ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j)) := by
   intro n
   induction n with
   | zero => intro k _ _ hn; exact absurd hn (Nat.lt_irrefl 0)
@@ -282,11 +320,10 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
       have hn : n < numLayers := by omega
       have hlay : (⟨n, hn⟩ : Layer) = layerUp k := by
         apply Fin.ext; simp only [layerUp]; omega
-      have hsplit : ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j) (messageLength j) =
-          layerCost H (layerUp k) (messageLength k) +
-            ∑ j ∈ Finset.Ico (k + 1) numLayers, layerCost H (layerUp j) (messageLength j) :=
+      have hsplit : ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j) =
+          layerCost H (layerUp k) + ∑ j ∈ Finset.Ico (k + 1) numLayers, layerCost H (layerUp j) :=
         Finset.sum_eq_sum_Ico_succ_bot (by omega) _
-      rw [verifyLayers, dif_pos hn, hlay, compressions_bind, compressions_otsLeaf]
+      rw [verifyLayers, dif_pos hn, hlay, compressions_bind, compressions_otsLeaf H f _ _ _ _ _ _ _ hlen]
       simp only [evalWithAnswerFn_bind]
       cases hleaf : evalWithAnswerFn f (otsLeaf parameter (layerUp k) (treeIndexAt index (layerUp k))
           (leafIndexAt index (layerUp k)) message (signature.layers (layerUp k)).counter
@@ -294,7 +331,7 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
       | none =>
           simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, evalWithAnswerFn_pure,
             compressions_pure, Nat.add_zero, IsEmpty.forall_iff, and_true]
-          rw [hsplit, layerCost, otsCost, hlen]
+          rw [hsplit, layerCost, otsCost]
           omega
       | some value =>
           simp only [Option.isSome_some, ↓reduceIte, compressions_bind, compressions_treeFold]
@@ -303,56 +340,45 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
             have hk : k + 1 = numLayers := by omega
             simp only [↓reduceIte, compressions_pure, evalWithAnswerFn_pure, Option.isSome_some,
               Nat.add_zero, forall_const, evalWithAnswerFn_bind]
-            have hrest : ∑ j ∈ Finset.Ico (k + 1) numLayers, layerCost H (layerUp j) (messageLength j) = 0 := by
+            have hrest : ∑ j ∈ Finset.Ico (k + 1) numLayers, layerCost H (layerUp j) = 0 := by
               rw [hk, Finset.Ico_self, Finset.sum_empty]
-            rw [hsplit, hrest, layerCost, hlen]
+            rw [hsplit, hrest, layerCost]
             exact ⟨le_of_eq (by ring), by ring⟩
           · simp only [hzero, ↓reduceIte]
-            have hmsg : (rootPayload (evalWithAnswerFn f (treeFold parameter (layerUp k)
+            obtain ⟨hle, heq⟩ := ih (k + 1) _ (by omega) (Nat.pos_of_ne_zero hzero)
+              (rootPayload_length (evalWithAnswerFn f (treeFold parameter (layerUp k)
                 (treeIndexAt index (layerUp k)) (leafIndexAt index (layerUp k))
                 (signaturePath signature (layerUp k)) (layerHeight (layerUp k)) value
-                  : OracleComp HashSpec Digest))).length = messageLength (k + 1) := by
-              rw [rootPayload_length, messageLength, if_neg (Nat.succ_ne_zero k)]
-            obtain ⟨hle, heq⟩ := ih (k + 1) _ (by omega) (Nat.pos_of_ne_zero hzero) hmsg
-            rw [hsplit, layerCost, hlen]
+                  : OracleComp HashSpec Digest)))
+            rw [hsplit, layerCost]
             refine ⟨by omega, fun hsome => ?_⟩
             simp only [evalWithAnswerFn_bind] at hsome
             rw [heq hsome]
             ring
 
-/-- The verifier's cost of an accepted signature: SHA-256's block of `P`, the 80-byte digest calls,
-FORS, the encoding of the FORS key (`36 + 32 k` bytes) and of each root above it (52 bytes), at every
-layer the 64 chain steps and the one-time leaf, and one node per level of the hypertree. -/
+/-- The verifier's cost of an accepted signature: the key's block of `P` (SHA-256, BLAKE2s), the
+84-byte digest calls hashed as they are, FORS (per tree the 64-byte leaf and `a` 80-byte nodes, then
+`T_k` over the `k` roots, `48 + 16 k` bytes), at every layer the 68-byte encoding of its 16-byte
+message, the 64 chain steps and the 1,072-byte one-time leaf, and one node per level of the
+hypertree. -/
 def verifyCost : Nat :=
-  H.keyBlocks + digestCalls * H.cost 80 + forsTrees * treeCost H + H.cost (36 + 32 * forsTrees) +
-    (numLayers - 1) * H.cost 52 + numLayers * (64 * stepCost H + H.cost 1056) + totalHeight * nodeCost H
+  H.keyBlocks + digestCalls * H.rawCost digestInputBytes + forsTrees * treeCost H + H.cost (48 + 16 * forsTrees) +
+    numLayers * H.cost 68 + numLayers * (64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H
 
 /-- The cost of every layer of the walk, in closed form. -/
 theorem sum_layerCost :
-    ∑ j ∈ Finset.Ico 0 numLayers, layerCost H (layerUp j) (messageLength j) =
-      H.cost (36 + 32 * forsTrees) + (numLayers - 1) * H.cost 52 +
-        numLayers * (64 * stepCost H + H.cost 1056) + totalHeight * nodeCost H := by
-  have hpos := numLayers_pos
+    ∑ j ∈ Finset.Ico 0 numLayers, layerCost H (layerUp j) =
+      numLayers * H.cost 68 + numLayers * (64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H := by
   have hheights : ∑ j ∈ Finset.Ico 0 numLayers, layerHeight (layerUp j) = totalHeight := by
     rw [← Finset.range_eq_Ico, ← Fin.sum_univ_eq_sum_range (fun j => layerHeight (layerUp j))]
     rw [Function.Bijective.sum_comp layerUp_bijective (fun lay => layerHeight lay), sum_layerHeight]
-  have hmsg : ∑ j ∈ Finset.Ico 0 numLayers, H.cost (32 + (messageLength j + 4)) =
-      H.cost (36 + 32 * forsTrees) + (numLayers - 1) * H.cost 52 := by
-    rw [Finset.sum_eq_sum_Ico_succ_bot hpos]
-    simp only [messageLength, if_true, Nat.zero_add]
-    rw [Finset.sum_congr rfl (fun j hj => by
-      rw [if_neg (by simp only [Finset.mem_Ico] at hj; omega)] : ∀ j ∈ Finset.Ico (0 + 1) numLayers,
-        H.cost (32 + ((if j = 0 then 32 * forsTrees else 16) + 4)) = H.cost 52), Finset.sum_const,
-      Nat.card_Ico, smul_eq_mul]
-    congr 2
-    omega
-  simp only [layerCost, otsCost, Finset.sum_add_distrib, ← Finset.sum_mul, hheights, hmsg,
+  simp only [layerCost, otsCost, Finset.sum_add_distrib, ← Finset.sum_mul, hheights,
     Finset.sum_const, Nat.card_Ico, smul_eq_mul, Nat.sub_zero]
   ring
 
 attribute [local semireducible] Concrete.verify
 
-/-- The compressions of one verification, with SHA-256's block of `P`. -/
+/-- The compressions of one verification, with the key's block of `P`. -/
 def verifyCompressions (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) : Nat :=
   H.keyBlocks + compressions H f (Concrete.verify pk message signature : OracleComp HashSpec Bool)
@@ -360,11 +386,12 @@ def verifyCompressions (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : M
 theorem verify_compressions_split (f : QueryImpl HashSpec Id) (pk : PublicKey)
     (message : Message) (signature : Signature) :
     verifyCompressions H f pk message signature =
-      H.keyBlocks + digestCalls * H.cost 80 + forsTrees * treeCost H +
+      H.keyBlocks + digestCalls * H.rawCost digestInputBytes +
+        (forsTrees * treeCost H + H.cost (48 + 16 * forsTrees)) +
         compressions H f (verifyLayers pk.parameter
           (digestIndex (evalWithAnswerFn f (messageDigest pk.parameter pk.root message
             signature.randomness : OracleComp HashSpec MessageDigest))) signature numLayers
-          (rootsPayload (evalWithAnswerFn f (forsRecover pk.parameter
+          (rootPayload (evalWithAnswerFn f (forsRecover pk.parameter
             (digestIndex (evalWithAnswerFn f (messageDigest pk.parameter pk.root message
               signature.randomness : OracleComp HashSpec MessageDigest)))
             (digestLeaves (evalWithAnswerFn f (messageDigest pk.parameter pk.root message
@@ -387,7 +414,7 @@ theorem verification_compressions (f : QueryImpl HashSpec Id) (pk : PublicKey)
   set key := evalWithAnswerFn f (forsRecover pk.parameter (digestIndex digest) (digestLeaves digest)
     signature.fors : OracleComp HashSpec ForsKey)
   have hwalk := compressions_verifyLayers H f pk.parameter (digestIndex digest) signature numLayers 0
-    (rootsPayload key) (Nat.zero_add _) numLayers_pos (by rw [rootsPayload_length]; rfl)
+    (rootPayload key) (Nat.zero_add _) numLayers_pos (rootPayload_length key)
   simp only [Concrete.verify, evalWithAnswerFn_bind] at haccept
   split at haccept
   next root hroot =>
@@ -405,7 +432,7 @@ theorem verification_compressions_le (f : QueryImpl HashSpec Id) (pk : PublicKey
   set key := evalWithAnswerFn f (forsRecover pk.parameter (digestIndex digest) (digestLeaves digest)
     signature.fors : OracleComp HashSpec ForsKey)
   have hwalk := compressions_verifyLayers H f pk.parameter (digestIndex digest) signature numLayers 0
-    (rootsPayload key) (Nat.zero_add _) numLayers_pos (by rw [rootsPayload_length]; rfl)
+    (rootPayload key) (Nat.zero_add _) numLayers_pos (rootPayload_length key)
   have := hwalk.1
   rw [sum_layerCost] at this
   rw [verifyCost]

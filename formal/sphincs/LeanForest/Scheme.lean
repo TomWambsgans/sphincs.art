@@ -37,19 +37,26 @@ under every bottom leaf is a **two-level WOTS forest**:
 
 At every layer a WOTS+C key (64 chains of length 4, target sum 128) signs the message of the layer
 below: the forest key at the bottom layer, the 16-byte root of the tree below at a layer above.
-Layers are numbered from the top (`topLayer = 0`), as in leanVM. Every hash input is
-`P || A || payload`: the 16-byte public parameter, then the 16-byte address of the call (a 32-bit
-field `lo`, a 24-bit field `hi`, one byte holding the type and a chain step, one byte for the layer
-counted from the bottom, 4 bytes for the tree, then 3 zero bytes), so the payload starts at byte 32.
-Forest hashes use types 14 (secret derivation) and 15 to 19, with the instance `idx` in `lo` and the
-position inside the instance in `hi`; type 20 (`roots`, the former forest-key hash) is not hashed.
-The message digest hashes `m || rho` (the root is not hashed: `P` binds the key) and the randomizer
-base `S || m`: the randomizer, which changes between two grinding attempts, comes last.
+Layers are numbered from the top (`topLayer = 0`), as in leanVM. Every hash input has the FIPS 205
+layout `PK.seed || ADRS || payload`: the 16-byte public parameter `P`, then the 32-byte address of
+the call (FIPS 205 §4.2, every word big-endian: the layer counted from the bottom on 4 bytes, the
+tree on 12, the type on 4, then the words `keypair`, `word2` and `word3` on 4 bytes each), so the
+type is at bytes 32 to 35 and the payload starts at byte 48. The types are those of FIPS 205 (0 to
+6) and leanVM (7, the WOTS+C encoding), then ours: 8 to 11 for the parameter, the randomizer base,
+the message digest and the surrogates, and 12 to 17 for the forest (12 its secret derivation). A
+forest hash sits at its instance `idx` split as FIPS 205 splits the index at the bottom layer:
+layer 0, tree `idx >> h_bottom`, key pair `idx mod 2^h_bottom`, the address of the bottom WOTS+C key
+that signs the instance's key; `word2` is the position inside the instance and `word3` a chain
+step. Type 18 (`roots`, the former forest-key hash) is not hashed. The message digest hashes
+`m || rho` (the root is not hashed: `P` binds the key) and the randomizer base `S || m`: the
+randomizer, which changes between two grinding attempts, comes last.
 
-The model is one random oracle on these inputs. Keccak-256 and BLAKE2s hash them as they are;
-SHA-256 hashes `P` alone in a zero-padded first block and puts 16 zero bytes before the randomizer of
-the digest, a fixed injective re-encoding of the same inputs, so the random-oracle statements are
-the same for the three hashes and only the costs (`Scheme/VerificationCost.lean`) depend on the hash.
+The model is one random oracle on these inputs. Every hash takes the address in FIPS 205's 22-byte
+compressed form `ADRSc`: Keccak-256 hashes `P || ADRSc || payload`; SHA-256 and BLAKE2s hash
+`P || 0^48` in a first block, compressed once per key, then `ADRSc || payload`, and put zero bytes
+before a randomizer or counter that would straddle two blocks. This is a fixed re-encoding of the
+same inputs, injective on the scheme's own (`PROOF.md`), so the random-oracle statements are the
+same for the three hashes and only the costs (`Scheme/VerificationCost.lean`) depend on the hash.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -317,36 +324,70 @@ def bytesLE (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-/-- The address of a hash call (`Tweak` in `crates/sphincs`): its type `tag < 32`, a chain step
-`step < 8`, the layer (counted from the bottom) and the tree, and two fields `hi < 2^24` and
-`lo < 2^32`. -/
+/-- Serialize a bit vector into a fixed number of bytes, most significant byte first (FIPS 205's
+`toByte`): the address words. -/
+def bytesBE (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
+  (bytesLE byteCount value).reverse
+
+/-- The address of a hash call (`Tweak` in `crates/sphincs`), FIPS 205's `ADRS` (§4.2): the layer
+(counted from the bottom), the tree, the type, and three words: the key pair, `word2` (a chain, a
+tree height or a forest position) and `word3` (a chain step, a node index or a call number). -/
 structure TweakFields where
-  tag : BitVec 5
-  step : BitVec 3
-  layer : BitVec 8
-  tree : BitVec 32
-  hi : BitVec 24
-  lo : BitVec 32
+  layer : BitVec 32
+  tree : BitVec 96
+  type : BitVec 32
+  keypair : BitVec 32
+  word2 : BitVec 32
+  word3 : BitVec 32
 deriving DecidableEq
 
-/-- The 16 address bytes `lo || hi || (tag + 32 * step) || layer || tree || 0^3`: `lo` on 4 bytes,
-`hi` on 3 bytes, the type byte, the layer byte, `tree` on 4 bytes, each least significant byte
-first, then 3 zero bytes. -/
+/-- The 32 address bytes `layer || tree || type || keypair || word2 || word3`: the tree on 12 bytes,
+every other field on 4, each most significant byte first. The type is at bytes 16 to 19 of the
+address, 32 to 35 of the hash input. -/
 def fieldBytes (fields : TweakFields) : HashInput :=
-  bytesLE 4 fields.lo ++ bytesLE 3 fields.hi ++ bytesLE 1 (fields.step ++ fields.tag) ++
-    bytesLE 1 fields.layer ++ bytesLE 4 fields.tree ++ bytesLE 3 0
+  bytesBE 4 fields.layer ++ bytesBE 12 fields.tree ++ bytesBE 4 fields.type ++
+    bytesBE 4 fields.keypair ++ bytesBE 4 fields.word2 ++ bytesBE 4 fields.word3
 
-/-- Convert the integer fields of an address outside the hypertree (layer and tree 0). -/
-def tweakFields (tag step hi lo : Nat) : TweakFields :=
-  ⟨BitVec.ofNat 5 tag, BitVec.ofNat 3 step, 0, 0, BitVec.ofNat 24 hi, BitVec.ofNat 32 lo⟩
+/-- Convert the integer fields of an address outside the hypertree (layer, tree and key pair 0). -/
+def globalFields (type word2 word3 : Nat) : TweakFields :=
+  ⟨0, 0, BitVec.ofNat 32 type, 0, BitVec.ofNat 32 word2, BitVec.ofNat 32 word3⟩
 
-/-- The layer byte of layer `lay`: the layers are counted from the bottom on the wire. -/
-def layerByte (lay : Layer) : Nat := numLayers - 1 - lay.val
+/-- The layer address of layer `lay`: the layers are counted from the bottom on the wire. -/
+def layerAddress (lay : Layer) : Nat := numLayers - 1 - lay.val
 
 /-- Convert the integer fields of an address in tree `tree` of layer `lay`. -/
-def treeFields (tag step : Nat) (lay : Layer) (tree : TreeIndex) (hi lo : Nat) : TweakFields :=
-  ⟨BitVec.ofNat 5 tag, BitVec.ofNat 3 step, BitVec.ofNat 8 (layerByte lay), BitVec.ofNat 32 tree.val,
-    BitVec.ofNat 24 hi, BitVec.ofNat 32 lo⟩
+def treeFields (type : Nat) (lay : Layer) (tree : TreeIndex) (keypair word2 word3 : Nat) : TweakFields :=
+  ⟨BitVec.ofNat 32 (layerAddress lay), BitVec.ofNat 96 tree.val, BitVec.ofNat 32 type,
+    BitVec.ofNat 32 keypair, BitVec.ofNat 32 word2, BitVec.ofNat 32 word3⟩
+
+/-- The bottom layer, whose WOTS+C keys sign the forest keys. -/
+def bottomLayer : Layer := ⟨numLayers - 1, Nat.sub_lt Params.numLayers_pos Nat.one_pos⟩
+
+theorem layerHeight_le (lay : Layer) : layerHeight lay ≤ maxLayerHeight := by
+  unfold layerHeight
+  split
+  · exact le_refl _
+  · have h1 := Params.lower_le
+    have h2 := Params.numLayers_pos
+    unfold maxLayerHeight
+    have : lowerHeight * numLayers = lowerHeight * (numLayers - 1) + lowerHeight := by
+      rw [← Nat.mul_succ]; congr 1; omega
+    omega
+
+/-- `tau_0 = idx >> h_bottom`, the tree of the bottom layer whose WOTS+C key signs the key of
+instance `idx`: FIPS 205's split of the index at the bottom layer (`0` for a one-layer key). -/
+def instanceTree (index : Index) : TreeIndex :=
+  ⟨index.val / 2 ^ layerHeight bottomLayer, Nat.lt_of_le_of_lt (Nat.div_le_self _ _) index.isLt⟩
+
+/-- `e_0 = idx mod 2^h_bottom`, the key pair (leaf) of that tree (`idx` itself for a one-layer key). -/
+def instanceKeypair (index : Index) : LeafIndex :=
+  ⟨index.val % 2 ^ layerHeight bottomLayer,
+    Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _))
+      (Nat.pow_le_pow_right (by decide) (layerHeight_le bottomLayer))⟩
+
+/-- An address of instance `idx`: layer 0 (the bottom layer), tree `tau_0`, key pair `e_0`. -/
+def instanceFields (type : Nat) (index : Index) (word2 word3 : Nat) : TweakFields :=
+  treeFields type bottomLayer (instanceTree index) (instanceKeypair index) word2 word3
 
 /-! ### Forest addresses -/
 
@@ -379,25 +420,29 @@ inductive HashDomain where
   | message
 deriving DecidableEq
 
-/-- The address of a hash domain: types `TWEAK_CHAIN = 1`, ..., `TWEAK_MSG = 12`, forest types 15 to
-20. In the tree `lo` is the leaf (or the node index) and `hi` the chain (or the node level); a chain
-step carries its step. In a forest instance `lo` is `idx` and `hi` the packed position; a forest chain
-step from position `t` carries step `t`. A hash of the hypertree carries its layer and its tree. -/
+/-- The address of a hash domain. In the hypertree, FIPS 205's types and words, each with the layer
+and the tree: `WOTS_HASH = 0` (key pair the leaf, `word2` the chain, `word3` the step, i.e. the
+position the step leaves), `WOTS_PK = 1` (key pair the leaf), `TREE = 2` (`word2` the level of the
+node, `word3` its index), and leanVM's `WOTS_ENC = 7` (key pair the leaf). The forest types
+`FCHAIN = 13` (`word3` the step), `CHILD_LEAF = 14`, `SUB_NODE = 15`, `SUPER_CHILD = 16`,
+`TOP_NODE = 17` and `18` (`roots`, not hashed) sit at the instance's address (`instanceFields`),
+with the packed position in `word2`. The message digest is `MSG = 10`, with its call number (`0`,
+the single call) in `word3`. -/
 def hashDomainFields : HashDomain → TweakFields
-  | .chain lay tree leaf chainIdx step => treeFields 1 step lay tree chainIdx leaf
-  | .leaf lay tree leaf => treeFields 2 0 lay tree 0 leaf
-  | .node lay tree level nodeIdx => treeFields 3 0 lay tree level nodeIdx
-  | .encoding lay tree leaf => treeFields 4 0 lay tree 0 leaf
-  | .fchain index c s j a i t => tweakFields 15 t (chainSlot c s j a i) index
-  | .childLeaf index c s j a => tweakFields 16 0 (childSlot c s j a) index
+  | .chain lay tree leaf chainIdx step => treeFields 0 lay tree leaf chainIdx step
+  | .leaf lay tree leaf => treeFields 1 lay tree leaf 0 0
+  | .node lay tree level nodeIdx => treeFields 2 lay tree 0 level nodeIdx
+  | .encoding lay tree leaf => treeFields 7 lay tree leaf 0 0
+  | .fchain index c s j a i t => instanceFields 13 index (chainSlot c s j a i) t
+  | .childLeaf index c s j a => instanceFields 14 index (childSlot c s j a) 0
   | .subNode index c s j level node =>
-      tweakFields 17 0 (subSlot c s j + 256 * (level.val + 1) + 1024 * node.val) index
-  | .superChild index c s => tweakFields 18 0 (c.val + 8 * s.val) index
-  | .topNode index c level node => tweakFields 19 0 (c.val + 8 * (level.val + 1) + 64 * node.val) index
-  | .roots index => tweakFields 20 0 0 index
-  | .message => tweakFields 12 0 0 0
+      instanceFields 15 index (subSlot c s j + 256 * (level.val + 1) + 1024 * node.val) 0
+  | .superChild index c s => instanceFields 16 index (c.val + 8 * s.val) 0
+  | .topNode index c level node => instanceFields 17 index (c.val + 8 * (level.val + 1) + 64 * node.val) 0
+  | .roots index => instanceFields 18 index 0 0
+  | .message => globalFields 10 0 0
 
-/-- The exact 16 address bytes of a hash domain. -/
+/-- The exact 32 address bytes of a hash domain. -/
 def tweakBytes (domain : HashDomain) : HashInput :=
   fieldBytes (hashDomainFields domain)
 
@@ -407,10 +452,13 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (message : HashInput) : HashInput :=
   bytesLE 16 parameter ++ tweakBytes domain ++ message
 
-/-- `P || A(7, 0, 0) || S || m` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
+/-- The address of the randomizer base: `RANDOMIZER = 9`, every other field `0`. -/
+def randomizerFields : TweakFields := globalFields 9 0 0
+
+/-- `P || ADRS(RANDOMIZER) || S || m`: the randomizer base of a message. -/
 def randomizerHashInput (parameter : PublicParameter) (seed : MasterSeed)
     (message : Message) : HashInput :=
-  bytesLE 16 parameter ++ fieldBytes ⟨7#5, 0#3, 0#8, 0#32, 0#24, 0#32⟩ ++
+  bytesLE 16 parameter ++ fieldBytes randomizerFields ++
     bytesLE 32 seed ++ bytesLE 32 message
 
 /-- The pair of chains a chain of a one-time key belongs to. -/
@@ -436,15 +484,14 @@ inductive KeygenDomain where
   | surrogate (level : Fin maxLayerHeight)
 deriving DecidableEq
 
-/-- `TWEAK_PARAMETER = 5`, `TWEAK_PRF = 0` (`hi` the pair of chains, `lo` the leaf, with the layer
-and the tree),
-`TWEAK_FOREST_PRF = 14` (`hi` the packed pair of chains, `lo = idx`), `TWEAK_SURROGATE = 13` (`hi`
-the level). -/
+/-- `PARAMETER = 8` (every other field `0`), FIPS 205's `WOTS_PRF = 5` (the layer, the tree, key
+pair the leaf, `word2 = 2t` the first chain of the pair), `FOREST_PRF = 12` (at the instance's
+address, `word2` the packed pair of chains), `SURROGATE = 11` (`word2` the level). -/
 def keygenDomainFields : KeygenDomain → TweakFields
-  | .parameter => tweakFields 5 0 0 0
-  | .ots lay tree leaf pair => treeFields 0 0 lay tree pair leaf
-  | .forest index c s j a pair => tweakFields 14 0 (pairSlot c s j a pair) index
-  | .surrogate level => tweakFields 13 0 level 0
+  | .parameter => globalFields 8 0 0
+  | .ots lay tree leaf pair => treeFields 5 lay tree leaf (2 * pair.val) 0
+  | .forest index c s j a pair => instanceFields 12 index (pairSlot c s j a pair) 0
+  | .surrogate level => globalFields 11 level 0
 
 /-- `P || A || S`; parameter derivation uses `P = 0`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
@@ -467,8 +514,10 @@ def Valid (x : Encoding) : Prop := sum x = targetSum
 instance : DecidablePred Valid :=
   fun x => inferInstanceAs (Decidable (sum x = targetSum))
 
-/-- Offset of a two-bit digit. -/
-def digitOffset (i : ChainIndex) : Nat := winternitzBits * i.val
+/-- Offset of a two-bit digit: FIPS 205's `base_2b(d, 2, 64)`, which reads the digest bytes in
+order and each byte from its most significant bits, so digit `i` is bits `6 - 2 (i mod 4)` and
+`7 - 2 (i mod 4)` of byte `i / 4`. Byte `j` is bits `8 j .. 8 j + 7` of the digest. -/
+def digitOffset (i : ChainIndex) : Nat := 8 * (i.val / 4) + 6 - winternitzBits * (i.val % 4)
 
 /-- `x_i`, the two bits of the digest at the digit's offset. -/
 def digestEncoding (digest : Digest) : Encoding :=
@@ -521,17 +570,6 @@ def tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload :
 def treeIndexAt (index : Index) (lay : Layer) : TreeIndex :=
   ⟨index.val / 2 ^ (heightBelow lay + layerHeight lay),
     Nat.lt_of_le_of_lt (Nat.div_le_self _ _) index.isLt⟩
-
-theorem layerHeight_le (lay : Layer) : layerHeight lay ≤ maxLayerHeight := by
-  unfold layerHeight
-  split
-  · exact le_refl _
-  · have h1 := Params.lower_le
-    have h2 := Params.numLayers_pos
-    unfold maxLayerHeight
-    have : lowerHeight * numLayers = lowerHeight * (numLayers - 1) + lowerHeight := by
-      rw [← Nat.mul_succ]; congr 1; omega
-    omega
 
 /-- The tree below the leaf `leaf` of tree `tree` of layer `lay` (the tree that leaf's key signs the
 root of), or at the bottom layer the forest instance it signs the key of: `tree · 2^h_lay + leaf`. -/
@@ -592,11 +630,12 @@ def rootPayload (root : Digest) : HashInput := bytesLE 16 root
 
 /-- `Enc(P, e, M, c)`: hash the message, then the counter, under the leaf's encoding tweak, and
 decode. There is no message hash: the counter falls in the last block of this one
-(`P || A || K || c`, `36 + 32 T` bytes, at the bottom layer; `P || A || root || c`, 52 bytes, above). -/
+(`P || A || K || c`, `52 + 32 T` bytes, at the bottom layer; `P || A || root || c`, 68 bytes, above;
+the counter is 4 bytes, most significant first, as FIPS 205 and leanVM write it). -/
 def encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (counter : Counter) : m (Option Encoding) := do
   let digest ← tweakableHash parameter (.encoding lay tree leaf)
-    (message ++ bytesLE 4 counter)
+    (message ++ bytesBE 4 counter)
   return TargetSum.decodeDigest digest
 
 /-- `Ots.leaf` (`wots_recover`): the verifier's leaf, or nothing if the counter does not encode the message. -/
@@ -736,8 +775,9 @@ def forestRecover (parameter : PublicParameter) (index : Index) (marks : Coord �
 /-! ### The message digest -/
 
 /-- `m || rho`, what the message digest hashes after the parameter and the address: `P || A || m ||
-rho` is 80 bytes, within one 136-byte block. The root is not hashed (`P` binds the key); the
-argument is kept for the callers. -/
+rho` is 96 bytes, within one 136-byte block. The root is not hashed (`P` binds the key); the
+argument is kept for the callers. (SHA-256 and BLAKE2s put 10 zero bytes before `rho`, so that it
+falls alone in the last block; the model omits them, which costs nothing.) -/
 def messageDigestPayload (_root : Digest) (message : Message) (randomness : Randomness) : HashInput :=
   bytesLE 32 message ++ bytesLE 16 randomness
 
@@ -952,7 +992,7 @@ def treeNode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
       let right ← treeNode parameter lay tree seed level (2 * nodeIdx + 1)
       tweakableHash parameter (.node lay tree (level + 1) nodeIdx) (nodePayload left right)
 
-/-- The surrogate sibling at `level >= b`, derived from the seed (`TWEAK_SURROGATE`). Honest calls
+/-- The surrogate sibling at `level >= b`, derived from the seed (type `SURROGATE`). Honest calls
 have `level < h`. -/
 def surrogate (parameter : PublicParameter) (seed : MasterSeed) (level : Nat) : m Digest :=
   if hlevel : level < maxLayerHeight then deriveKey parameter (.surrogate ⟨level, hlevel⟩) seed else pure 0

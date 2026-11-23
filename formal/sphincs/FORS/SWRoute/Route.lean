@@ -165,7 +165,7 @@ theorem pendA_start (K : Ctx) : pendA K (DebtState.start K.initial known) = 0 :=
 
 theorem expo_start (K : Ctx) (ρ : ℝ) : expo K ρ false (DebtState.start K.initial known) = ρ := by
   refine expo_unarmed K ρ ?_
-  rintro (h | ⟨l, -, ⟨i, msg, ctr, u, hfr, -⟩ | ⟨i, v, x, u, -, hfr, -⟩⟩ | ⟨f, u, hfr, -⟩)
+  rintro (h | ⟨l, -, ⟨i, msg, ctr, u, -, hfr, -⟩ | ⟨i, v, x, u, -, hfr, -⟩⟩ | ⟨f, u, hfr, -⟩)
   · cases h
   · exact not_fr_start known K _ u hfr
   · exact not_fr_start known K x u hfr

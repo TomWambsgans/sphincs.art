@@ -221,7 +221,9 @@ theorem layer_step (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSe
     rcases ReferenceChoice.otsLeaf_classification f pk.parameter lay (keyTree leaf lay) (keyLeaf leaf lay)
         (canonicalMessage f pk.parameter seed leaf lay)
         (Completeness.otsSecret f pk.parameter lay (keyTree leaf lay) (keyLeaf leaf lay) seed)
-        (verificationMessage f pk message signature j) (signature.layers lay).counter
+        (verificationMessage f pk message signature j)
+        (by unfold verificationMessage walkMessage; cases j <;> simp [rootPayload, bytesLE_length])
+        (signature.layers lay).counter
         (signature.layers lay).chainValues candidate (trace f pk message signature)
         hencode hrunLeaf hcanonical with
       ⟨counter, hselected, hmsg, hcounter, hvalues⟩ | hencoding | hleafMatch | hchain
@@ -262,7 +264,7 @@ theorem walk_classification (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed :
       · left
         refine ⟨fun j' hj' => by rw [Nat.le_zero.mp hj']; exact hchosen, ?_⟩
         rw [canonicalMessage_bottom] at hmsg
-        exact rootsPayload_injective hmsg
+        exact bytesLE_injective hmsg
       · exact Or.inr (Or.inl ⟨0, le_rfl, htree⟩)
       · exact Or.inr (Or.inr ⟨0, le_rfl, hwots⟩)
   | succ j ih =>
@@ -420,7 +422,7 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter) (seed : Maste
   (labels : CanonicalGraphLabels)
 
 theorem active_hit (position : Position) (hactive : PrunedGraph.active parameter position)
-    (payload : HashInput)
+    (payload : HashInput) (hlen : payload.length ≠ 36)
     (hne : tweakableHashInput parameter position.domain payload ≠
       canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
         position labels)
@@ -430,7 +432,7 @@ theorem active_hit (position : Position) (hactive : PrunedGraph.active parameter
       targets parameter (graphTable f parameter seed labels)
         (tweakableHashInput parameter position.domain payload) := by
   unfold graphTable
-  rw [targets_at_entry parameter _ position.domain payload _
+  rw [targets_at_entry parameter _ position.domain payload hlen _
     (referenceTable_active parameter _ _ _ _ labels position hactive)]
   rw [if_neg (fun h => hne (Option.some.inj h).symm)]
   rw [hout]
@@ -446,7 +448,8 @@ theorem leafOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     ∃ input ∈ trace, truncateHash (f input) ∈
       targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨endpoints, hne, hmem, hout⟩ := h
-  refine ⟨_, hmem, active_hit f parameter seed labels (.leaf lay tree leaf) hactive _ ?_ ?_⟩
+  refine ⟨_, hmem, active_hit f parameter seed labels (.leaf lay tree leaf) hactive _
+    (by rw [leafPayload, Short.flatMap_bytes_length]; decide) ?_ ?_⟩
   · rw [leaf_input f parameter seed labels hconsistent lay tree leaf hactive]
     intro heq
     exact hne (tweakableInput_injective heq).2.2
@@ -463,7 +466,8 @@ theorem chainOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     ∃ input ∈ trace, truncateHash (f input) ∈
       targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨index, step, payload, hmem, hne, hout⟩ := h
-  refine ⟨_, hmem, active_hit f parameter seed labels (.chain lay tree leaf index step) hactive _ ?_ ?_⟩
+  refine ⟨_, hmem, active_hit f parameter seed labels (.chain lay tree leaf index step) hactive _
+    (by rw [bytesLE_length]; decide) ?_ ?_⟩
   · rw [chain_input f parameter seed labels hconsistent lay tree leaf hactive index step]
     intro heq
     exact hne (bytesLE_injective (tweakableInput_injective heq).2.2)
@@ -474,12 +478,14 @@ theorem chainOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
 
 theorem active_hit' (position : Position) (hactive : PrunedGraph.active parameter position)
     (input : HashInput) (hdom : ∃ payload, input = tweakableHashInput parameter position.domain payload)
+    (hlen : input.length ≠ 84)
     (hne : input ≠ canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
         position labels)
     (hout : truncateHash (f input) = truncateHash (labels position)) :
     truncateHash (f input) ∈ targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨payload, rfl⟩ := hdom
-  exact active_hit f parameter seed labels position hactive payload hne hout
+  rw [tweakableHashInput_length'] at hlen
+  exact active_hit f parameter seed labels position hactive payload (by omega) hne hout
 
 include hconsistent in
 theorem forsException_hit (index : Index) (leaves : FTree → FLeaf) (opening : FTree → TreeOpening)
@@ -490,34 +496,35 @@ theorem forsException_hit (index : Index) (leaves : FTree → FLeaf) (opening : 
       (Completeness.forsSecretValue f parameter index κ seed leaf) =
         Completeness.forsLeafValue f parameter index κ seed leaf := fun κ leaf => by
     rw [Fors.leafValue_canonical, Completeness.forsNodeValue_zero]
-  rcases h with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, -, hneq, hout⟩
+  rcases h with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, -, hneq, hout⟩ | hroots
   · refine ⟨_, Fors.leafInput_mem f parameter index leaves opening κ,
-      active_hit f parameter seed labels (.fleaf index κ (leaves κ)) trivial _ ?_ ?_⟩
+      active_hit f parameter seed labels (.fleaf index κ (leaves κ)) trivial _
+        (by rw [bytesLE_length]; decide) ?_ ?_⟩
     · rw [fleaf_input f parameter seed labels index κ (leaves κ)]
       intro hinput
       exact hne (bytesLE_injective (tweakableInput_injective hinput).2.2)
     · rw [fleaf_value f parameter seed labels hconsistent, ← hcanon, ← heq]
       simp only [Fors.leafValue, forsLeafHash, Completeness.eval_tweakableHash]
       rfl
-  · have hfolded := hlevel
-    have hlevel : level < forsHeight := by omega
-    have hl1 : level + 1 ≤ forsHeight := hlevel
+  · have hl1 : level + 1 ≤ forsHeight := hlevel
     rw [hcanon] at hneq hout
-    refine ⟨_, Fors.nodeInput_mem f parameter index leaves opening κ level hfolded,
+    refine ⟨_, Fors.nodeInput_mem f parameter index leaves opening κ level hlevel,
       active_hit' f parameter seed labels (forsPosition index κ (level + 1) hl1
         ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩)
-        trivial _ ?_ ?_ ?_⟩
-    · have hdom : Fors.forsDomain index κ (level + 1) ((leaves κ).val / 2 ^ (level + 1)) =
-          HashDomain.forsNode index κ ⟨level, by omega⟩
-            ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩ := by
-        rw [Fors.forsDomain, dif_pos ⟨by omega, by omega⟩]
-        congr 2
-        exact Nat.mod_eq_of_lt ((Nat.div_le_self _ _).trans_lt (leaves κ).isLt)
-      exact ⟨_, by simp only [merkleInput]; rw [hdom]; rfl⟩
+        trivial _ ?_ ?_ ?_ ?_⟩
+    · exact ⟨_, by rw [fors_path_domain index κ (leaves κ) level hlevel]; rfl⟩
+    · unfold merkleInput orderedPayload; split <;> simp [tweakableHashInput_length', nodePayload, bytesLE_length]
     · rw [fors_path_input f parameter seed labels hconsistent index κ _ level hlevel]
       exact hneq
     · rw [fors_path_value f parameter seed labels hconsistent index κ _ (level + 1) hl1]
       exact hout
+  · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
+      active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; omega) ?_ ?_⟩
+    · rw [froots_input_canonical f parameter seed labels hconsistent index]
+      exact hroots.input_ne
+    · rw [froots_value f parameter seed labels hconsistent index]
+      exact hroots.2
 
 include hconsistent in
 theorem treeHit_hit (hboundary : BoundaryCorrect f parameter seed labels) (pk : PublicKey)
@@ -550,6 +557,7 @@ theorem treeHit_hit (hboundary : BoundaryCorrect f parameter seed labels) (pk : 
       (orderedPayload (leaf.val.testBit level)
         (merkleValue f pk.parameter (fun height index => .node lay tree height index) leaf.val
           path value level) (path level))
+      (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
       (by
         rw [tree_path_input f pk.parameter seed labels hconsistent hboundary lay tree reference
           hreference level hlevel]
@@ -586,7 +594,8 @@ theorem treeHit_hit (hboundary : BoundaryCorrect f parameter seed labels) (pk : 
       simp only [merkleInput, Nat.sub_add_cancel hpositive, haddress]
     rw [hinput]
     unfold graphTable
-    rw [targets_at_entry _ _ _ _ _ hentry]
+    rw [targets_at_entry _ _ _ _ (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
+      _ hentry]
     simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton]
     rw [← hinput]
     exact hsurrogate
@@ -672,7 +681,7 @@ theorem encodingMatch_hit (f : QueryImpl HashSpec Id) (parameter : PublicParamet
       (labelMessage labels key) trace) :
     ∃ input ∈ trace, truncateHash (f input) ∈
       targets parameter (fullTable f parameter seed labels) input := by
-  obtain ⟨message, counter, hexempt, hmem, hout⟩ := h
+  obtain ⟨message, counter, hlen, hexempt, hmem, hout⟩ := h
   refine ⟨_, hmem, ?_⟩
   have hentry : fullTable f parameter seed labels (hashDomainFields (.encoding key.1 key.2.1 key.2.2)) =
       some ⟨ReferenceChoice.exemptInput f parameter key.1 key.2.1 key.2.2
@@ -682,9 +691,9 @@ theorem encodingMatch_hit (f : QueryImpl HashSpec Id) (parameter : PublicParamet
   have hexempt' : ¬ReferenceChoice.exemptInput f parameter key.1 key.2.1 key.2.2
       (labelMessage labels key) =
         some (tweakableHashInput parameter (.encoding key.1 key.2.1 key.2.2)
-          (message ++ bytesLE 4 counter)) := hexempt
+          (message ++ bytesBE 4 counter)) := hexempt
   unfold Wots.encodingInput
-  rw [targets_at_entry _ _ _ _ _ hentry]
+  rw [targets_at_entry _ _ _ _ (by simp [hlen, bytesBE_length]) _ hentry]
   simp only []
   rw [if_neg hexempt']
   exact Finset.mem_singleton.mpr hout

@@ -8,3 +8,7 @@ description = "SHA-256 (FIPS 180-4): the compression function and streaming hash
 
 [lints]
 workspace = true
+
+[features]
+# Count the compressions computed, per thread (`computed`), for the cost tests of crates/sphincs.
+count = []

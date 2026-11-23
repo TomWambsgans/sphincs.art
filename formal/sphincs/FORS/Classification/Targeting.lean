@@ -75,59 +75,12 @@ theorem not_row_of_rowAt_none (fields : TweakFields) (position : Position)
 theorem output_ne_input (address : Address) : address.outputCoordinate ≠ address.inputCoordinate := by
   cases address <;> simp [Address.outputCoordinate, Address.inputCoordinate]
 
-/-! ### Message-digest fields carry no target -/
-
-theorem msg_fields (parameter : PublicParameter) (input : HashInput) (h : ForsSigner.IsMsgInput input)
-    (fields : TweakFields) (hf : parseFields parameter input = some fields) :
-    ∃ call : DigestCall, fields = hashDomainFields (.message call) := by
-  obtain ⟨parameter', call, payload, rfl⟩ := h
-  obtain ⟨payload', heq⟩ := (parseFields_some_iff _ _ _).1 hf
-  exact ⟨call, (fieldInput_injective heq).1.symm⟩
-
-theorem rowAt_message (call : DigestCall) : rowAt (hashDomainFields (.message call)) = none := by
-  cases h : rowAt (hashDomainFields (.message call)) with
-  | none => rfl
-  | some address =>
-      have hd := hashFields_injective (Position.domain_inRange _) (by trivial) ((rowAt_some_iff _ _).1 h)
-      cases address <;> simp [Address.position, Position.domain] at hd
-
-theorem positionAt_message (call : DigestCall) :
-    positionAt (hashDomainFields (.message call)) = none := by
-  cases h : positionAt (hashDomainFields (.message call)) with
-  | none => rfl
-  | some position =>
-      have hd := hashFields_injective (Position.domain_inRange position) (by trivial)
-        ((positionAt_some_iff _ position).mp h)
-      cases position <;> simp [Position.domain] at hd
-
-theorem encodingAt_message (call : DigestCall) :
-    encodingAt (hashDomainFields (.message call)) = none := by
-  unfold encodingAt
-  rw [dif_neg]
-  rintro ⟨leaf, h⟩
-  have hd := hashFields_injective (by trivial) (by trivial) h
-  cases hd
-
-theorem compTable_message (parameterOutput : HashOutput) (fixed : HiddenGraph.Table)
-    (highs : CoordinateHighs) (remaining : RemainingOutputs) (table : HiddenGraph.Table)
-    (results : OtsKey → Option (Counter × Encoding)) (call : DigestCall) :
-    compTable parameterOutput fixed highs remaining table results (hashDomainFields (.message call)) =
-      none := by
-  unfold compTable
-  rw [positionAt_message]
-  simp only [encTable, encodingAt_message, Option.map_none]
+/-! ### Message-digest inputs carry no target -/
 
 theorem parse_msg_none (parameter : PublicParameter) (active : Address → Prop) (input : HashInput)
     (h : ForsSigner.IsMsgInput input) : HiddenGraph.parse parameter active input = none := by
-  obtain ⟨parameter', call, payload, rfl⟩ := h
-  cases hparse : HiddenGraph.parse parameter active
-      (tweakableHashInput parameter' (.message call) payload) with
-  | none => rfl
-  | some query =>
-      obtain ⟨heq, -⟩ := (parse_some_iff parameter active _ query).mp hparse
-      have hfields := (tweakableInput_injective heq).1
-      have hd := hashFields_injective (by trivial) (Position.domain_inRange _) hfields
-      cases hq : query.1 <;> simp [hq, Address.position, Position.domain] at hd
+  obtain ⟨parameter', root, message, randomness, call, rfl⟩ := h
+  exact parse_digest_none _ _ _ _ _ _ _
 
 /-! ### Non-row targets do not depend on the hidden table -/
 
@@ -250,18 +203,11 @@ theorem kindAt_nonrow (results : OtsKey → Option (Counter × Encoding)) (field
 theorem sampleTargeting_msg (results : OtsKey → Option (Counter × Encoding)) (input : HashInput)
     (h : ForsSigner.IsMsgInput input) :
     (sampleTargeting parameterOutput fixed highs remaining results).kind input = .none := by
-  cases hf : parseFields (truncateHash parameterOutput) input with
-  | none =>
-      rw [sampleTargeting_kind_eq]
-      unfold sampleKind
-      rw [hf]
-      exact Option.elim_none _ _
-  | some fields =>
-      rw [sampleTargeting_kind parameterOutput fixed highs remaining results input fields hf]
-      obtain ⟨call, rfl⟩ := msg_fields _ input h fields hf
-      rw [kindAt_nonrow parameterOutput fixed highs remaining results _ (rowAt_message call),
-        compTable_message]
-      exact Option.elim_none _ _
+  obtain ⟨parameter', root, message, randomness, call, rfl⟩ := h
+  rw [sampleTargeting_kind_eq]
+  unfold sampleKind
+  rw [parseFields_digest]
+  exact Option.elim_none _ _
 
 theorem sampleTargeting_compatible (results : OtsKey → Option (Counter × Encoding)) :
     HiddenDebt.Compatible (sampleTargeting parameterOutput fixed highs remaining results)
@@ -272,7 +218,8 @@ theorem sampleTargeting_compatible (results : OtsKey → Option (Counter × Enco
     rw [sampleModel_incoming]
     obtain ⟨rfl, -⟩ := (parse_some_iff _ _ bytes query).1 hparse
     have hf : parseFields (truncateHash parameterOutput) (HiddenGraph.input (truncateHash parameterOutput) query) =
-        some (hashDomainFields query.1.position.domain) := parseFields_tweakable _ _ _
+        some (hashDomainFields query.1.position.domain) :=
+      parseFields_tweakable _ _ _ (by simp [bytesLE_length])
     rw [sampleTargeting_kind parameterOutput fixed highs remaining results _ _ hf,
       kindAt_row parameterOutput fixed highs remaining results _ query.1 (rowAt_address query.1)]
     intro heq
@@ -432,7 +379,8 @@ theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
           (materialFts (splitMaterial parameterOutput highs remaining fixed)) position
           (labelsOf (splitMaterial parameterOutput highs remaining fixed) (splitAnswers highs remaining fixed))) =
         ∅ :=
-      canonical_input_excluded _ _ _ (hashDomainFields position.domain) _ ⟨_, rfl⟩ hentry
+      canonical_input_excluded _ _ _ (hashDomainFields position.domain) _
+        ⟨_, Graph.canonicalPayload_ne _ _ _ _, rfl⟩ hentry
         (congrArg some hinput)
     rw [hempty]
     exact Finset.notMem_empty _

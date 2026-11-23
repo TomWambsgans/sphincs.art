@@ -24,9 +24,9 @@ impl OtsKey {
         Self { layer, tree: (e >> height) as u32, leaf: (e & ((1 << height) - 1)) as u32 }
     }
 
-    /// An address of this key with type `t` and field `hi`; `lo` is the leaf.
-    pub fn tweak(&self, t: u8, hi: u32) -> Tweak {
-        tweak(t, hi, self.leaf).at(self.layer, self.tree)
+    /// An address of this key with type `t`: its layer, its tree, and its leaf as the key pair.
+    pub fn tweak(&self, t: u8) -> Tweak {
+        tweak(t).at(self.layer, self.tree).keypair(self.leaf)
     }
 }
 
@@ -42,15 +42,16 @@ pub fn wots_secrets(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> [Digest; V]
     secrets
 }
 
-/// The address of the hash that gives the starts of chains `2 t` and `2 t + 1`.
+/// The address of the hash that gives the starts of chains `2 t` and `2 t + 1`: the chain address of
+/// the first.
 pub fn wots_secret_tweak(key: &OtsKey, t: usize) -> Tweak {
-    key.tweak(TWEAK_PRF, t as u32)
+    key.tweak(WOTS_PRF).word2(2 * t as u32)
 }
 
 /// The tweak of the step of chain `i` that lands on position `to`, in `1..CHAIN_LEN`.
 pub fn chain_tweak(key: &OtsKey, i: usize, to: usize) -> Tweak {
     debug_assert!((1..CHAIN_LEN).contains(&to));
-    key.tweak(TWEAK_CHAIN, i as u32).step(to - 1)
+    key.tweak(WOTS_HASH).word2(i as u32).step(to - 1)
 }
 
 /// `steps` chain steps of chain `i` from position `start`.
@@ -61,30 +62,32 @@ pub fn chain(pp: &Pp, key: &OtsKey, i: usize, start: usize, steps: usize, value:
 
 /// The Merkle leaf of a one-time key: `Th` over its 64 chain ends.
 pub fn wots_leaf_hash(pp: &Pp, key: &OtsKey, ends: &[Digest; V]) -> Digest {
-    th_digests(pp, &key.tweak(TWEAK_LEAF, 0), ends)
+    th_digests(pp, &key.tweak(WOTS_PK), ends)
 }
 
-/// The encoding hash after its fixed part, `P | A(enc, 0, leaf) | message`. The counter falls in the
-/// last block, so each counter costs one compression.
+/// The encoding hash after its fixed part, `P | ADRSc(WOTS_ENC, key) | message` and the tail pad
+/// ([`HashFn::tail_pad`]: 10 zero bytes for a forest key of 7 coordinates with SHA-256, none
+/// otherwise). The counter falls in the last block, so each counter costs one compression.
 pub fn encoding_midstate(pp: &Pp, key: &OtsKey, message: &[u8]) -> Midstate {
-    Midstate::new(pp, &key.tweak(TWEAK_ENC, 0), &[message])
+    Midstate::new(pp, &key.tweak(WOTS_ENC), message, COUNTER_LEN)
 }
 
 /// The codeword of counter `c` from the encoding's midstate, or `None` if its digest is not one.
 pub fn encode_from(state: &Midstate, c: u32) -> Option<[u8; V]> {
-    codeword(state.finish(&c.to_le_bytes())[..N].try_into().unwrap())
+    codeword(state.finish(&c.to_be_bytes())[..N].try_into().unwrap())
 }
 
-/// `Enc(P, key, message, c)`: `Th(P, A(enc, 0, leaf), message | c)` decoded, or `None` if it is not a
+/// `Enc(P, key, message, c)`: `Th(P, ADRSc(WOTS_ENC, key), message | BE32(c))` decoded, or `None` if it is not a
 /// codeword.
 pub fn encode(pp: &Pp, key: &OtsKey, message: &[u8], c: u32) -> Option<[u8; V]> {
     encode_from(&encoding_midstate(pp, key, message), c)
 }
 
-/// The 128 digest bits as 64 chunks of 2 bits, little endian; a codeword if they sum to `T`.
+/// The 128 digest bits as 64 chunks of 2 bits, most significant first (FIPS 205's `base_2b`): chunk
+/// `i` is bits `6 - 2 (i mod 4)` and up of byte `i / 4`; a codeword if they sum to `T`.
 pub fn codeword(digest: &Digest) -> Option<[u8; V]> {
-    let d = u128::from_le_bytes(*digest);
-    let x: [u8; V] = std::array::from_fn(|i| ((d >> (W * i)) & (CHAIN_LEN as u128 - 1)) as u8);
+    let d = u128::from_be_bytes(*digest);
+    let x: [u8; V] = std::array::from_fn(|i| ((d >> (W * (V - 1 - i))) & (CHAIN_LEN as u128 - 1)) as u8);
     (x.iter().map(|&c| c as usize).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
@@ -122,4 +125,23 @@ pub fn wots_ends(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
 /// The leaf of a one-time key, from the master secret.
 pub fn wots_leaf(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> Digest {
     wots_leaf_hash(pp, key, &wots_ends(pp, master, key))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The chunks are read most significant first (FIPS 205's `base_2b`): byte 0 holds chunks 0 to 3,
+    /// chunk 0 in its top two bits.
+    #[test]
+    fn codeword_reads_the_most_significant_chunk_first() {
+        let mut digest = [0xaa; N]; // every chunk 2
+        digest[0] = 0b11_10_01_00;
+        digest[1] = 0b11_11_10_10;
+        let x = codeword(&digest).expect("sum 128");
+        assert_eq!(x[..8], [3, 2, 1, 0, 3, 3, 2, 2]);
+        assert!(x[8..].iter().all(|&c| c == 2));
+        digest[1] = 0b11_11_10_11;
+        assert_eq!(codeword(&digest), None, "sum 129");
+    }
 }

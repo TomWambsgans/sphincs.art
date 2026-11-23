@@ -41,7 +41,7 @@ theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
   exact fun hm => absurd hm h
 
 theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hdomain : (hashDomainFields domain).tag ≠ 12) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+    (hdomain : (hashDomainFields domain).type ≠ 10) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
   rintro ⟨parameter', payload', heq⟩
   have h := (tweakableInput_injective heq).1
   apply hdomain
@@ -49,7 +49,7 @@ theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (p
   rfl
 
 theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hdomain : (hashDomainFields domain).tag ≠ 12) :
+    (hdomain : (hashDomainFields domain).type ≠ 10) :
     NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hdomain)) fun _ => NoMsg.pure' _

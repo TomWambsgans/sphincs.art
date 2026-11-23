@@ -38,14 +38,14 @@ theorem secondOrder_tweakable {parameter : PublicParameter} {results : OtsKey �
     refine ⟨lay, tree, leaf, chain, step, ?_, hnot⟩
     cases domain with
     | chain => exact hashFields_injective trivial trivial hf
-    | _ => simp [hashDomainFields, tweakFields, treeFields] at hf
+    | _ => simp [hashDomainFields, globalFields, instanceFields, treeFields] at hf
   · unfold fchainInput at heq
     have hf := (tweakableInput_injective heq).1
     right
     refine ⟨index, c, s, j, a, i, t, ?_⟩
     cases domain with
     | fchain => exact hashFields_injective trivial trivial hf
-    | _ => simp [hashDomainFields, tweakFields, treeFields] at hf
+    | _ => simp [hashDomainFields, globalFields, instanceFields, treeFields] at hf
 
 /-- A tweakable input outside the chain and forest chain domains is first order. -/
 theorem not_secondOrder (parameter : PublicParameter) (results : OtsKey → Option (Counter × Encoding))

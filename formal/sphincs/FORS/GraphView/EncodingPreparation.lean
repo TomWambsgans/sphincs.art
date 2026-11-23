@@ -82,7 +82,10 @@ theorem search_targets_empty_or_miss (f : QueryImpl HashSpec Id) (parameter : Pu
     truncateHash (f input) ∉ targets parameter table input := by
   obtain ⟨counter, rfl, hcase⟩ := search_query_classification f parameter lay tree leaf message
     encodingAttemptLimit 0 input hinput
-  rw [Wots.encodingInput, targets_at_entry _ _ _ _ _ hentry]
+  by_cases hlen : (message ++ bytesBE 4 counter).length = 36
+  · rw [targets_length _ _ _ (by rw [Wots.encodingInput, tweakableHashInput_length', hlen])]
+    exact Finset.notMem_empty _
+  rw [Wots.encodingInput, targets_at_entry _ _ _ _ hlen _ hentry]
   rcases hcase with hrejected | hexempt
   · split_ifs with hexempt
     · exact Finset.notMem_empty _
@@ -96,7 +99,7 @@ theorem search_targets_empty_or_miss (f : QueryImpl HashSpec Id) (parameter : Pu
       cases hencode
   · have hexempt' : exemptInput f parameter lay tree leaf message =
         some (tweakableHashInput parameter (.encoding lay tree leaf)
-          (message ++ bytesLE 4 counter)) := hexempt
+          (message ++ bytesBE 4 counter)) := hexempt
     rw [if_pos hexempt']
     exact Finset.notMem_empty _
 

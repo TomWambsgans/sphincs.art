@@ -10,15 +10,12 @@ variable [Params]
 
 /-! ### Definitions of the proofs
 
-Values that the specification does not use but the proofs name: the codeword sum, the bottom layer,
-the order of the layers in a signature, the key on the path of an index, the kept leaves, the start
-and the values of a single chain, and the end of a signature once a randomizer lands. -/
+Values that the specification does not use but the proofs name: the codeword sum, the order of the
+layers in a signature, the key on the path of an index, the kept leaves, the start and the values of
+a single chain, and the end of a signature once a randomizer lands. -/
 
 /-- The deficit sum of a codeword. -/
 def codewordSum : Nat := 5
-
-/-- The bottom layer, whose WOTS+C keys sign the forest keys. -/
-def bottomLayer : Layer := ⟨numLayers - 1, Nat.sub_lt Params.numLayers_pos Nat.one_pos⟩
 
 /-- The layer `k` steps above the bottom one (the top layer from `k = numLayers - 1` on): the
 signature lists the layers in that order. -/
@@ -156,9 +153,6 @@ theorem indexOffset_add_le_digest : Concrete.indexOffset + totalHeight ≤ messa
 theorem two_pow_totalHeight_le : 2 ^ totalHeight ≤ 2 ^ 28 :=
   Nat.pow_le_pow_right (by decide) totalHeight_le_28
 
-theorem index_lt_two_pow_32 (index : Index) : index.val < 2 ^ 32 :=
-  lt_of_lt_of_le index.isLt (two_pow_totalHeight_le.trans (by decide))
-
 theorem maxLayerHeight_le : maxLayerHeight ≤ totalHeight := Nat.sub_le _ _
 
 /-- The top layer is at least as tall as a lower one. -/
@@ -195,20 +189,51 @@ theorem leaf_lt_two_pow_32 (leaf : LeafIndex) : leaf.val < 2 ^ 32 :=
   lt_of_lt_of_le leaf.isLt ((Nat.pow_le_pow_right (by decide) maxLayerHeight_le).trans
     (two_pow_totalHeight_le.trans (by decide)))
 
-/-- The layer byte names the layer. -/
-theorem layerByte_lt (lay : Layer) : layerByte lay < 2 ^ 8 := by
+/-- The layer address names the layer. -/
+theorem layerAddress_lt (lay : Layer) : layerAddress lay < 2 ^ 32 := by
   have := numLayers_le
-  unfold layerByte
+  unfold layerAddress
   omega
 
-theorem layerByte_injective {lay lay' : Layer} (h : layerByte lay = layerByte lay') : lay = lay' := by
+theorem layerAddress_injective {lay lay' : Layer} (h : layerAddress lay = layerAddress lay') : lay = lay' := by
   have := lay.isLt; have := lay'.isLt
-  unfold layerByte at h
+  unfold layerAddress at h
   exact Fin.ext (by omega)
 
-/-- The layer byte, as encoded, names the layer. -/
-theorem layerByte_ofNat_injective {lay lay' : Layer}
-    (h : BitVec.ofNat 8 (layerByte lay) = BitVec.ofNat 8 (layerByte lay')) : lay = lay' :=
-  layerByte_injective (ofNat_inj_of_lt' (layerByte_lt lay) (layerByte_lt lay') h)
+/-- The layer address, as encoded, names the layer. -/
+theorem layerAddress_ofNat_injective {lay lay' : Layer}
+    (h : BitVec.ofNat 32 (layerAddress lay) = BitVec.ofNat 32 (layerAddress lay')) : lay = lay' :=
+  layerAddress_injective (ofNat_inj_of_lt' (layerAddress_lt lay) (layerAddress_lt lay') h)
+
+/-- The tree address, as encoded, names the tree. -/
+theorem tree_ofNat_injective {tree tree' : TreeIndex}
+    (h : BitVec.ofNat 96 tree.val = BitVec.ofNat 96 tree'.val) : tree = tree' :=
+  Fin.ext (ofNat_inj_of_lt' ((tree_lt_two_pow_32 tree).trans (by decide))
+    ((tree_lt_two_pow_32 tree').trans (by decide)) h)
+
+/-- The key pair address, as encoded, names the leaf. -/
+theorem leaf_ofNat_injective {leaf leaf' : LeafIndex}
+    (h : BitVec.ofNat 32 leaf.val = BitVec.ofNat 32 leaf'.val) : leaf = leaf' :=
+  Fin.ext (ofNat_inj_of_lt' (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') h)
+
+/-- The forest instance is the bottom layer's key on the path of its index: `tau_0` is the tree and
+`e_0` the leaf of the bottom layer. -/
+theorem instanceTree_eq (index : Index) : instanceTree index = Concrete.treeIndexAt index bottomLayer := by
+  apply Fin.ext
+  simp [instanceTree, Concrete.treeIndexAt, heightBelow, bottomLayer]
+
+theorem instanceKeypair_eq (index : Index) : instanceKeypair index = Concrete.leafIndexAt index bottomLayer := by
+  apply Fin.ext
+  simp [instanceKeypair, Concrete.leafIndexAt, heightBelow, bottomLayer]
+
+/-- FIPS 205's split of the index at the bottom layer, `(tau_0, e_0)`, determines the index. -/
+theorem instance_injective {index index' : Index} (htree : instanceTree index = instanceTree index')
+    (hkeypair : instanceKeypair index = instanceKeypair index') : index = index' := by
+  have ht := congrArg Fin.val htree
+  have hk := congrArg Fin.val hkeypair
+  simp only [instanceTree, instanceKeypair] at ht hk
+  apply Fin.ext
+  rw [← Nat.div_add_mod index.val (2 ^ layerHeight bottomLayer),
+    ← Nat.div_add_mod index'.val (2 ^ layerHeight bottomLayer), ht, hk]
 
 end LeanForest

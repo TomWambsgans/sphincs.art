@@ -3,13 +3,13 @@ import FORS.Classification.Chain
 /-!
 Deterministic extraction for the FORS opening. An opening that recovers the canonical FORS key either
 opens every tree at its canonical secret with the canonical path, or one of the verifier's actual
-queries uses a different input producing a canonical value: a leaf (`LeafMatch`) or a node
-(`NodeMatch`). No collision-freeness or security assumption is used.
+queries uses a different input producing a canonical value: `T_k` (`RootsMatch`), a leaf
+(`LeafMatch`) or a node (`NodeMatch`). No collision-freeness or security assumption is used.
 
-A tree has no root hash and the key is not hashed: the key is the two level-`(a - 1)` nodes of every
-tree, which the WOTS+C encoding absorbs. The opening gives one of the two by folding and the other as
-its last path element, so an opening that recovers the canonical key has, in every tree, the
-canonical last path element and a fold of `a - 1` levels that reaches a canonical node.
+The FORS key is `T_k` of the `k` roots. A recovered key equal to the canonical one has the canonical
+`T_k` input, hence the `k` canonical roots, or its `T_k` query is a different input with the
+canonical output. A canonical root is reached by folding the leaf through all `a` levels, as a root
+of a layer's tree is (`merkleFold_same_index`).
 -/
 
 open OracleComp OracleSpec
@@ -21,12 +21,12 @@ open Concrete
 
 namespace Fors
 
-/-- The node domain of a FORS tree, read off its level and node index (outside the hashed levels, the
-address of the root, which no algorithm uses). -/
+/-- The node domain of a FORS tree, read off its level and node index (outside the tree's levels,
+the root's address). -/
 def forsDomain (index : Index) (κ : FTree) (height position : Nat) : HashDomain :=
   if hheight : 0 < height ∧ height ≤ forsHeight then
     .forsNode index κ ⟨height - 1, by omega⟩ ⟨position % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-  else .forsNode index κ topLevel 0
+  else .forsNode index κ rootLevel 0
 
 /-- A FORS path, extended by zero. -/
 def extendPath (path : Fin forsHeight → Digest) (level : Nat) : Digest :=
@@ -66,13 +66,10 @@ def canonicalPath (leaf : FLeaf) (level : Fin forsHeight) : Digest :=
 def leafValue (leaf : FLeaf) (secret : Digest) : Digest :=
   evalWithAnswerFn f (forsLeafHash parameter index κ leaf secret : OracleComp HashSpec Digest)
 
-/-- The top node (level `a - 1`) an opening reaches on the side of its leaf. -/
-def topValue (leaf : FLeaf) (secret : Digest) (path : Fin forsHeight → Digest) : Digest :=
-  evalWithAnswerFn f (forsFold parameter index κ leaf path (forsHeight - 1)
+/-- The root an opening reaches: its leaf folded through all `a` levels. -/
+def rootReached (leaf : FLeaf) (secret : Digest) (path : Fin forsHeight → Digest) : Digest :=
+  evalWithAnswerFn f (forsFold parameter index κ leaf path forsHeight
     (leafValue f parameter index κ leaf secret) : OracleComp HashSpec Digest)
-
-/-- The last path element: the top node on the other side, an input of the encoding. -/
-def topSibling (path : Fin forsHeight → Digest) : Digest := path topLevel
 
 theorem leafValue_canonical (leaf : FLeaf) :
     leafValue f parameter index κ leaf (Completeness.forsSecretValue f parameter index κ seed leaf) =
@@ -80,13 +77,14 @@ theorem leafValue_canonical (leaf : FLeaf) :
   rw [Completeness.forsNodeValue_zero, leafValue, forsLeafHash, Completeness.eval_tweakableHash]
   rfl
 
-theorem canonical_top (leaf : FLeaf) :
-    topValue f parameter index κ leaf (Completeness.forsSecretValue f parameter index κ seed leaf)
+theorem canonical_root (leaf : FLeaf) :
+    rootReached f parameter index κ leaf (Completeness.forsSecretValue f parameter index κ seed leaf)
       (canonicalPath f parameter index κ seed leaf) =
-        Completeness.forsNodeValue f parameter index κ seed (forsHeight - 1) (leaf.val / 2 ^ (forsHeight - 1)) := by
-  rw [topValue, leafValue_canonical]
-  exact Completeness.eval_forsFold_path f parameter index κ seed leaf _ _ (Nat.sub_le _ _)
-    (fun _ _ _ => rfl)
+        Completeness.rootValue f parameter index seed κ := by
+  rw [rootReached, leafValue_canonical,
+    Completeness.eval_forsFold_path f parameter index κ seed leaf _ _ le_rfl (fun _ _ _ => rfl),
+    Nat.div_eq_of_lt leaf.isLt]
+  rfl
 
 /-- A selected secret differs but its leaf query produces the canonical leaf. -/
 def LeafMatch (leaf : FLeaf) (secret : Digest) : Prop :=
@@ -101,50 +99,34 @@ def NodeMatch (leaf : FLeaf) (secret : Digest) (path : Fin forsHeight → Digest
     (leafValue f parameter index κ leaf secret)
     (leafValue f parameter index κ leaf (Completeness.forsSecretValue f parameter index κ seed leaf)) level
 
-/-- One tree of an opening whose two top nodes, in node order, are the canonical ones: the opening
-is canonical, or its leaf query or one of its `a - 1` node queries hits a canonical value from
-another input. The last path element is not hashed here; it is read off the pair. -/
-theorem tree_classification (leaf : FLeaf) (secret : Digest) (path : Fin forsHeight → Digest)
-    (htops : orderTops (leaf.val.testBit (forsHeight - 1)) (topValue f parameter index κ leaf secret path)
-      (topSibling path) = Completeness.topsValue f parameter index seed κ) :
-    (secret = Completeness.forsSecretValue f parameter index κ seed leaf ∧
-      path = canonicalPath f parameter index κ seed leaf) ∨
-    LeafMatch f parameter index κ seed leaf secret ∨
-    ∃ level, level < forsHeight - 1 ∧ NodeMatch f parameter index κ seed leaf secret path level := by
-  have ha := Params.forsHeight_ge
-  have hhalf : leaf.val / 2 ^ (forsHeight - 1) < 2 := by
-    have hl := leaf.isLt
-    have : 2 ^ forsHeight = 2 * 2 ^ (forsHeight - 1) := by
-      rw [← Nat.pow_succ']; congr 1; omega
-    exact Nat.div_lt_of_lt_mul (by omega)
-  obtain ⟨htop, hsibling⟩ := (Completeness.orderTops_eq_iff
-    (Completeness.forsNodeValue f parameter index κ seed (forsHeight - 1)) leaf.val (forsHeight - 1)
-      hhalf _ _).mp htops
+/-- One tree of an opening that reaches the canonical root: the path is canonical and the secret is
+canonical or a leaf match, or one of its `a` node queries (the root's included) hits a canonical
+value from another input. -/
+theorem tree_refined (leaf : FLeaf) (secret : Digest) (path : Fin forsHeight → Digest)
+    (hroot : rootReached f parameter index κ leaf secret path =
+      Completeness.rootValue f parameter index seed κ) :
+    (path = canonicalPath f parameter index κ seed leaf ∧
+      (secret = Completeness.forsSecretValue f parameter index κ seed leaf ∨
+        LeafMatch f parameter index κ seed leaf secret)) ∨
+    ∃ level, level < forsHeight ∧ NodeMatch f parameter index κ seed leaf secret path level := by
   have hfold : merkleValue f parameter (forsDomain index κ) leaf.val (extendPath path)
-      (leafValue f parameter index κ leaf secret) (forsHeight - 1) =
+      (leafValue f parameter index κ leaf secret) forsHeight =
     merkleValue f parameter (forsDomain index κ) leaf.val
       (extendPath (canonicalPath f parameter index κ seed leaf))
       (leafValue f parameter index κ leaf (Completeness.forsSecretValue f parameter index κ seed leaf))
-      (forsHeight - 1) := by
-    simp only [merkleValue, merkleFold_forsFold _ _ _ _ _ _ (Nat.sub_le _ _)]
-    exact htop.trans (canonical_top f parameter index κ seed leaf).symm
-  rcases merkleFold_same_index f parameter _ leaf.val _ _ _ _ (forsHeight - 1) hfold with
+      forsHeight := by
+    simp only [merkleValue, merkleFold_forsFold _ _ _ _ _ _ le_rfl]
+    exact hroot.trans (canonical_root f parameter index κ seed leaf).symm
+  rcases merkleFold_same_index f parameter _ leaf.val _ _ _ _ forsHeight hfold with
     ⟨hleaf, hpath⟩ | hmatch
-  · by_cases hsecret : secret = Completeness.forsSecretValue f parameter index κ seed leaf
-    · refine Or.inl ⟨hsecret, ?_⟩
-      funext level
-      by_cases hlevel : level.val < forsHeight - 1
-      · have hp := hpath level.val hlevel
-        simpa only [extendPath, dif_pos level.isLt] using hp
-      · have hlast : level = topLevel := by
-          apply Fin.ext
-          have := level.isLt
-          simp only [topLevel]
-          omega
-        rw [hlast]
-        exact hsibling
-    · exact Or.inr (Or.inl ⟨hsecret, hleaf⟩)
-  · exact Or.inr (Or.inr hmatch)
+  · refine Or.inl ⟨?_, ?_⟩
+    · funext level
+      have hp := hpath level.val level.isLt
+      simpa only [extendPath, dif_pos level.isLt] using hp
+    · by_cases hsecret : secret = Completeness.forsSecretValue f parameter index κ seed leaf
+      · exact Or.inl hsecret
+      · exact Or.inr ⟨hsecret, hleaf⟩
+  · exact Or.inr hmatch
 
 end Tree
 
@@ -152,29 +134,53 @@ section Key
 
 variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter) (index : Index) (seed : MasterSeed)
 
-/-- The `2k` top nodes an opening reaches, in node order: what the encoding absorbs. -/
-def tops (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : ForsKey :=
-  fun κ => orderTops ((leaves κ).val.testBit (forsHeight - 1))
-    (topValue f parameter index κ (leaves κ) (opening κ).secret (opening κ).path)
-    (topSibling (opening κ).path)
+/-- The `k` roots an opening reaches: what `T_k` hashes. -/
+def roots (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : FTree → Digest :=
+  fun κ => rootReached f parameter index κ (leaves κ) (opening κ).secret (opening κ).path
+
+/-- The `T_k` input of an opening. -/
+def rootsInput (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : HashInput :=
+  tweakableHashInput parameter (.forsRoots index) (rootsPayload (roots f parameter index leaves opening))
+
+/-- The `T_k` query of an opening hits the canonical FORS key from other roots. -/
+def RootsMatch (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : Prop :=
+  roots f parameter index leaves opening ≠ Completeness.rootValue f parameter index seed ∧
+  truncateHash (f (rootsInput f parameter index leaves opening)) =
+    Completeness.forsKeyValue f parameter index seed
 
 /-- Every selected secret and path is canonical. -/
 def Opening (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : Prop :=
   ∀ κ, (opening κ).secret = Completeness.forsSecretValue f parameter index κ seed (leaves κ) ∧
     (opening κ).path = canonicalPath f parameter index κ seed (leaves κ)
 
-/-- The exceptional branches: a leaf match, or a node match at a hashed level. -/
+/-- The exceptional branches: a leaf match, a node match at a level of a tree, or a `T_k` match. -/
 def Exception (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) : Prop :=
   (∃ κ, LeafMatch f parameter index κ seed (leaves κ) (opening κ).secret) ∨
-  (∃ κ level, level < forsHeight - 1 ∧
-    NodeMatch f parameter index κ seed (leaves κ) (opening κ).secret (opening κ).path level)
+  (∃ κ level, level < forsHeight ∧
+    NodeMatch f parameter index κ seed (leaves κ) (opening κ).secret (opening κ).path level) ∨
+  RootsMatch f parameter index seed leaves opening
+
+theorem eval_roots (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) :
+    evalWithAnswerFn f (sequenceFin fun κ => treeRecover parameter index κ (leaves κ) (opening κ) :
+      OracleComp HashSpec (FTree → Digest)) = roots f parameter index leaves opening := by
+  simp only [treeRecover, evalWithAnswerFn_bind, Completeness.eval_sequenceFin]
+  rfl
 
 theorem eval_forsRecover (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) :
     evalWithAnswerFn f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) =
-      tops f parameter index leaves opening := by
-  simp only [forsRecover, treeRecover, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
-    Completeness.eval_sequenceFin]
+      truncateHash (f (rootsInput f parameter index leaves opening)) := by
+  simp only [forsRecover, forsRootsHash, evalWithAnswerFn_bind, eval_roots,
+    Completeness.eval_tweakableHash]
   rfl
+
+/-- A recovered canonical FORS key reaches the canonical roots, or its `T_k` query is a match. -/
+theorem roots_classification (leaves : FTree → FLeaf) (opening : FTree → TreeOpening)
+    (hrecover : evalWithAnswerFn f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) =
+      evalWithAnswerFn f (Seeded.forsKey parameter index seed : OracleComp HashSpec ForsKey)) :
+    roots f parameter index leaves opening = Completeness.rootValue f parameter index seed ∨
+      RootsMatch f parameter index seed leaves opening := by
+  rw [eval_forsRecover, Completeness.forsKey_eq] at hrecover
+  exact or_iff_not_imp_left.mpr fun hroots => ⟨hroots, hrecover⟩
 
 /-- **Classification of a recovered FORS key.** -/
 theorem recover_classification (leaves : FTree → FLeaf) (opening : FTree → TreeOpening)
@@ -182,41 +188,69 @@ theorem recover_classification (leaves : FTree → FLeaf) (opening : FTree → T
       evalWithAnswerFn f (Seeded.forsKey parameter index seed : OracleComp HashSpec ForsKey)) :
     Opening f parameter index seed leaves opening ∨ Exception f parameter index seed leaves opening := by
   classical
-  have htops : tops f parameter index leaves opening = fun κ => Completeness.topsValue f parameter index seed κ := by
-    rw [← eval_forsRecover, hrecover, Completeness.forsKey_eq]
-  by_cases hopening : Opening f parameter index seed leaves opening
-  · exact Or.inl hopening
-  · unfold Opening at hopening
-    push Not at hopening
-    obtain ⟨κ, hκ⟩ := hopening
-    rcases tree_classification f parameter index κ seed (leaves κ) (opening κ).secret (opening κ).path
-      (congrFun htops κ) with hopen | hleaf | ⟨level, hlevel, hnode⟩
-    · exact False.elim (hκ hopen.1 hopen.2)
-    · exact Or.inr (Or.inl ⟨κ, hleaf⟩)
-    · exact Or.inr (Or.inr ⟨κ, level, hlevel, hnode⟩)
+  rcases roots_classification f parameter index seed leaves opening hrecover with hroots | hmatch
+  · by_cases hopening : Opening f parameter index seed leaves opening
+    · exact Or.inl hopening
+    · unfold Opening at hopening
+      push Not at hopening
+      obtain ⟨κ, hκ⟩ := hopening
+      rcases tree_refined f parameter index κ seed (leaves κ) (opening κ).secret (opening κ).path
+        (congrFun hroots κ) with ⟨hpath, hsecret | hleaf⟩ | ⟨level, hlevel, hnode⟩
+      · exact False.elim (hκ hsecret hpath)
+      · exact Or.inr (Or.inl ⟨κ, hleaf⟩)
+      · exact Or.inr (Or.inr (Or.inl ⟨κ, level, hlevel, hnode⟩))
+  · exact Or.inr (Or.inr (Or.inr hmatch))
+
+/-- The queries of one tree's recovery are queries of the FORS recovery. -/
+theorem treeInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) (κ : FTree)
+    {input : HashInput}
+    (hinput : input ∈ queriedInputs f (treeRecover parameter index κ (leaves κ) (opening κ) :
+      OracleComp HashSpec Digest)) :
+    input ∈ queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
+  rw [forsRecover]
+  apply queriedInputs_mono_bind_left
+  exact queriedInputs_sequenceFin_component f _ κ hinput
 
 /-- Every selected secret is explicitly hashed during recovery. -/
 theorem leafInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) (κ : FTree) :
     tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret) ∈
       queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
-  rw [forsRecover]
-  apply queriedInputs_sequenceFin_component f _ κ
+  apply treeInput_mem f parameter index leaves opening κ
   rw [treeRecover]
   apply queriedInputs_mono_bind_left
   simp only [forsLeafHash, queriedInputs_tweakableHash, List.mem_singleton]
 
 theorem nodeInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) (κ : FTree) (level : Nat)
-    (hlevel : level < forsHeight - 1) :
+    (hlevel : level < forsHeight) :
     merkleInput f parameter (forsDomain index κ) (leaves κ).val (extendPath (opening κ).path)
       (leafValue f parameter index κ (leaves κ) (opening κ).secret) level ∈
         queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
-  rw [forsRecover]
-  apply queriedInputs_sequenceFin_component f _ κ
+  apply treeInput_mem f parameter index leaves opening κ
   rw [treeRecover]
   apply queriedInputs_mono_bind_right
-  apply queriedInputs_mono_bind_left
-  rw [← merkleFold_forsFold _ _ _ _ _ _ (Nat.sub_le _ _)]
+  rw [← merkleFold_forsFold _ _ _ _ _ _ le_rfl]
   exact merkleInput_mem f parameter _ _ _ _ _ _ hlevel
+
+/-- The `T_k` input is hashed during recovery. -/
+theorem rootsInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) :
+    rootsInput f parameter index leaves opening ∈
+      queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
+  rw [forsRecover]
+  apply queriedInputs_mono_bind_right
+  rw [eval_roots]
+  simp only [forsRootsHash, queriedInputs_tweakableHash, List.mem_singleton]
+  rfl
+
+/-- The canonical `T_k` input: the canonical roots. -/
+def canonicalRootsInput : HashInput :=
+  tweakableHashInput parameter (.forsRoots index) (rootsPayload (Completeness.rootValue f parameter index seed))
+
+/-- A `T_k` match is a queried input other than the canonical one with the canonical output. -/
+theorem RootsMatch.input_ne {leaves : FTree → FLeaf} {opening : FTree → TreeOpening}
+    (h : RootsMatch f parameter index seed leaves opening) :
+    rootsInput f parameter index leaves opening ≠ canonicalRootsInput f parameter index seed := by
+  intro heq
+  exact h.1 (rootsPayload_injective (List.append_cancel_left heq))
 
 /-- Every exceptional branch supplies an actual queried input and a distinct canonical input with the
 same truncated output. -/
@@ -225,7 +259,7 @@ theorem Exception.queried_output_match (leaves : FTree → FLeaf) (opening : FTr
     ∃ input canonicalInput : HashInput,
       input ∈ queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) ∧
       input ≠ canonicalInput ∧ truncateHash (f input) = truncateHash (f canonicalInput) := by
-  rcases hexception with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, hnode⟩
+  rcases hexception with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, hnode⟩ | hroots
   · refine ⟨tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret),
       tweakableHashInput parameter (.forsLeaf index κ (leaves κ))
         (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed (leaves κ))),
@@ -235,6 +269,7 @@ theorem Exception.queried_output_match (leaves : FTree → FLeaf) (opening : FTr
     · simpa only [leafValue, forsLeafHash, Completeness.eval_tweakableHash] using heq
   · refine ⟨_, _, nodeInput_mem f parameter index leaves opening κ level hlevel, hnode.2.1, ?_⟩
     exact hnode.2.2.trans (merkleValue_succ f parameter _ _ _ _ level)
+  · exact ⟨_, _, rootsInput_mem f parameter index leaves opening, hroots.input_ne, hroots.2⟩
 
 end Key
 

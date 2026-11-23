@@ -61,7 +61,7 @@ def chainSW (b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (nopts : List O
 
 /-- A SW cover of every budget `qstart ≤ q ≤ qtop`. -/
 def checkCoverSW (H b k a K N qstart : ℕ) (c : CoverSW) : Bool :=
-  decide (H = b) && decide (31 ≤ b + a) && decide ((H + k * a + 255) / 256 = 1) && checkRate H b N c.qtop c.tab && checkPT c.tab &&
+  decide (H = b) && decide (31 ≤ b + a) && decide ((k * a + 7) / 8 + (H + 7) / 8 + 1 ≤ 32) && checkRate H b N c.qtop c.tab && checkPT c.tab &&
     c.opts.all (checkOpt H b k a c.tab) && c.nopts.all (checkOptNB H b k a c.tab) &&
     chainSW b k a K N c.qtop c.tab c.opts c.nopts c.tails qstart c.entries
 
@@ -123,11 +123,12 @@ theorem det_of_coverSW (hSW : DetSW) (hb0 : 0 < keptHeight topLayer) (H b k a K 
   simp only [checkCoverSW, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hcov
   obtain ⟨⟨⟨⟨⟨⟨⟨hHb, hba⟩, hdc⟩, hr⟩, ht⟩, hopts⟩, hnopts⟩, hchain⟩ := hcov
   have hdc' : digestCalls = 1 := by
-    have e : digestCalls = (H + k * a + 256 - 1) / 256 := by
-      unfold digestCalls messageDigestBits hashOutputBits
-      rw [hH, hk, ha]
-    rw [e]
-    generalize k * a = m at hdc ⊢
+    have hB := bottomHeight_le
+    have hpos := forsMessageBytes_pos
+    unfold forsMessageBytes at hpos
+    unfold digestCalls digestBytes forsMessageBytes treeIndexBytes leafIndexBytes
+    rw [hH, hk, ha] at *
+    generalize k * a = m at hdc hpos ⊢
     omega
   set q' := q - keygenCost with hq'def
   obtain ⟨⟨qa, qb, ρ, β, δ, m, Pb, ic, inr, itl⟩, -, hqa, hqb, he⟩ :=

@@ -33,6 +33,22 @@ def canonicalGraphInput (parameter : PublicParameter)
   tweakableHashInput parameter position.domain
     ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE 16))
 
+theorem flatMap_digests_length (values : List Digest) :
+    (values.flatMap (bytesLE 16)).length = 16 * values.length := by
+  induction values with
+  | nil => simp
+  | cons value values ih =>
+      simp only [List.flatMap_cons, List.length_append, bytesLE_length, ih, List.length_cons]
+      ring
+
+/-- A canonical input's payload is a whole number of 16-byte values: never the 36 bytes after the
+prefix of a digest call. -/
+theorem canonicalPayload_ne (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
+    (ftsSecret : ForsSecrets) (labels : CanonicalGraphLabels) (position : Position) :
+    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE 16)).length ≠ 36 := by
+  rw [flatMap_digests_length]
+  omega
+
 variable (parameter : PublicParameter)
   (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
   (ftsSecret : ForsSecrets)

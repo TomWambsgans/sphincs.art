@@ -9,16 +9,16 @@ namespace LeanForest.Completeness
 
 variable [Params]
 
-/-- Domain separation is independent of the public parameter and payload: the type byte is at
-offset 23 of every input. -/
+/-- Domain separation is independent of the public parameter and payload: the type word is at
+bytes 32 to 35 of every input (bytes 16 to 19 of the address). -/
 theorem fieldInput_ne_of_tag_ne_across (parameter parameter' : PublicParameter)
-    {fields1 fields2 : TweakFields} (htag : fields1.tag ≠ fields2.tag)
+    {fields1 fields2 : TweakFields} (htag : fields1.type ≠ fields2.type)
     (payload1 payload2 : HashInput) :
     bytesLE 16 parameter ++ fieldBytes fields1 ++ payload1 ≠
       bytesLE 16 parameter' ++ fieldBytes fields2 ++ payload2 := by
   intro h
   apply htag
-  obtain ⟨hprefix, _⟩ := List.append_inj h (by simp [fieldBytes, bytesLE_length])
+  obtain ⟨hprefix, _⟩ := List.append_inj h (by simp [fieldBytes_length, bytesLE_length])
   obtain ⟨_, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
   rw [LeanForest.fieldBytes_injective hfields]
 
@@ -35,9 +35,26 @@ theorem fieldInput_injective {fields fields' : TweakFields}
     (h : bytesLE 16 parameter ++ fieldBytes fields ++ payload =
       bytesLE 16 parameter' ++ fieldBytes fields' ++ payload') :
     fields = fields' ∧ parameter = parameter' ∧ payload = payload' := by
-  obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [fieldBytes, bytesLE_length])
+  obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [fieldBytes_length, bytesLE_length])
   obtain ⟨hparameter, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
   exact ⟨fieldBytes_injective hfields, bytesLE_injective hparameter, hpayload⟩
+
+/-- An address in the hypertree determines its layer, its tree and its three words. -/
+theorem treeFields_inj {type type' : Nat} {lay lay' : Layer} {tree tree' : TreeIndex}
+    {keypair keypair' word2 word2' word3 word3' : Nat}
+    (h : treeFields type lay tree keypair word2 word3 = treeFields type' lay' tree' keypair' word2' word3') :
+    lay = lay' ∧ tree = tree' ∧ BitVec.ofNat 32 keypair = BitVec.ofNat 32 keypair' ∧
+      BitVec.ofNat 32 word2 = BitVec.ofNat 32 word2' ∧ BitVec.ofNat 32 word3 = BitVec.ofNat 32 word3' :=
+  ⟨layerAddress_ofNat_injective (congrArg TweakFields.layer h), tree_ofNat_injective (congrArg TweakFields.tree h),
+    congrArg TweakFields.keypair h, congrArg TweakFields.word2 h, congrArg TweakFields.word3 h⟩
+
+/-- A forest address determines its instance (`instance_injective`) and its two words. -/
+theorem instanceFields_inj {type type' : Nat} {index index' : Index} {word2 word2' word3 word3' : Nat}
+    (h : instanceFields type index word2 word3 = instanceFields type' index' word2' word3') :
+    index = index' ∧ BitVec.ofNat 32 word2 = BitVec.ofNat 32 word2' ∧
+      BitVec.ofNat 32 word3 = BitVec.ofNat 32 word3' :=
+  have ⟨_, htree, hkeypair, h2, h3⟩ := treeFields_inj h
+  ⟨instance_injective htree (leaf_ofNat_injective hkeypair), h2, h3⟩
 
 theorem tweakableInput_injective {parameter parameter' : PublicParameter}
     {domain domain' : HashDomain} {payload payload' : HashInput}
@@ -116,38 +133,23 @@ theorem pairSlot_injective {c c' : Coord} {s s' : SuperIdx} {j j' : SubIdx} {a a
 
 theorem deriveFields_injective : Function.Injective keygenDomainFields := by
   intro left right h
-  cases left <;> cases right <;>
-    simp only [keygenDomainFields, tweakFields, treeFields, TweakFields.mk.injEq] at h
-  all_goals try { simp at h; done }
+  cases left <;> cases right <;> simp only [keygenDomainFields] at h
+  all_goals try { have htype := congrArg TweakFields.type h
+                  simp [globalFields, instanceFields, treeFields] at htype; done }
   · rfl
-  · rename_i lay tree leaf chain lay' tree' leaf' chain'
-    obtain ⟨_, _, hlayer, htree, hchain, hleaf⟩ := h
-    have hl : lay = lay' := layerByte_ofNat_injective hlayer
-    have ht : tree = tree' :=
-      Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 tree) (tree_lt_two_pow_32 tree') htree)
-    have hc : chain = chain' := by
-      apply Fin.ext
-      exact ofNat_inj_of_lt (chain.isLt.trans_le (by decide))
-        (chain'.isLt.trans_le (by decide)) hchain
-    have he : leaf = leaf' :=
-      Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') hleaf)
-    cases hl; cases ht; cases he; cases hc; rfl
-  · rename_i index c s j a i index' c' s' j' a' i'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := h
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 index) (index_lt_two_pow_32 index') hindex)
-    have hp := ofNat_inj_of_lt ((pairSlot_lt c s j a i).trans_le (by decide))
-      ((pairSlot_lt c' s' j' a' i').trans_le (by decide)) hpos
-    obtain ⟨hc, hs, hj, ha, hi⟩ := pairSlot_injective hp
-    subst hidx hc hs hj ha hi; rfl
+  · rename_i pair _ _ _ pair'
+    obtain ⟨rfl, rfl, hleaf, hpair, _⟩ := treeFields_inj h
+    have := pair.isLt; have := pair'.isLt
+    have := ofNat_inj_of_lt (w := 32) (by omega) (by omega) hpair
+    rw [leaf_ofNat_injective hleaf, Fin.ext (show pair.val = pair'.val by omega)]
+  · rename_i c s j a pair _ c' s' j' a' pair'
+    obtain ⟨rfl, hslot, _⟩ := instanceFields_inj h
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := pairSlot_injective (ofNat_inj_of_lt
+      ((pairSlot_lt c s j a pair).trans_le (by decide)) ((pairSlot_lt c' s' j' a' pair').trans_le (by decide)) hslot)
+    rfl
   · rename_i level level'
-    obtain ⟨_, _, _, _, hlevel, _⟩ := h
-    have hl : level = level' := by
-      apply Fin.ext
-      have := totalHeight_le_28; have := maxLayerHeight_le
-      exact ofNat_inj_of_lt (level.isLt.trans_le (by omega))
-        (level'.isLt.trans_le (by omega)) hlevel
-    cases hl; rfl
+    have := totalHeight_le_28; have := maxLayerHeight_le; have := level.isLt; have := level'.isLt
+    rw [Fin.ext (ofNat_inj_of_lt (by omega) (by omega) (congrArg TweakFields.word2 h))]
 
 /-- No two seed-derivation queries have the same input unless their full arguments agree. -/
 theorem keygenInput_injective {parameter parameter' : PublicParameter}
@@ -157,10 +159,11 @@ theorem keygenInput_injective {parameter parameter' : PublicParameter}
   obtain ⟨hfields, hp, hs⟩ := fieldInput_injective h
   exact ⟨hp, deriveFields_injective hfields, bytesLE_injective hs⟩
 
-/-- Every verification-domain tag is distinct from every seed-derivation tag. -/
+/-- Every verification-domain type is distinct from every seed-derivation type. -/
 theorem derive_tag_ne_hash_tag (derive : KeygenDomain) (hash : HashDomain) :
-    (keygenDomainFields derive).tag ≠ (hashDomainFields hash).tag := by
-  cases derive <;> cases hash <;> simp [keygenDomainFields, hashDomainFields, tweakFields, treeFields]
+    (keygenDomainFields derive).type ≠ (hashDomainFields hash).type := by
+  cases derive <;> cases hash <;>
+    simp [keygenDomainFields, hashDomainFields, globalFields, instanceFields, treeFields]
 
 /-- Seed derivation cannot be confused with any verifier hash input, even across parameters. -/
 theorem keygenInput_ne_hashInput (parameter parameter' : PublicParameter)

@@ -8,9 +8,11 @@
 
 //! The leanSphincs candidate.
 //!
-//! `Th(P, tw, M)` is the hash of `P | tw | M` truncated to `n = 16` bytes, with a 16-byte address
-//! `tw`; each hash has its own layout ([`hash`]). Every hash call goes through [`hash`], which also
-//! counts compressions (thread-local) so tests can check the note's costs.
+//! `Th(P, ADRS, M)` is the hash of `P | ADRSc | M` truncated to `n = 16` bytes, after FIPS 205
+//! (SLH-DSA): FIPS 205's address in its 22-byte compressed form `ADRSc`, after a cached block of `P`
+//! with SHA-256 and BLAKE2s (its SHA2 instance) and after `P` inline with Keccak-256 (module `hash`).
+//! Every hash call goes through that module, which also counts compressions (thread-local) so tests
+//! can check the note's costs.
 
 mod hash;
 pub use hash::*;
@@ -190,12 +192,12 @@ impl Config {
     }
 
     /// Compressions of one verification of an accepted signature: the cached block of `P`
-    /// (SHA-256), the digest, the forest, and per layer the encoding, the chain steps that complete
+    /// (SHA-256, BLAKE2s), the digest, the forest, and per layer the encoding, the chain steps that complete
     /// the 128 signed positions, the one-time leaf and the path.
     pub fn verify_compressions(&self) -> u64 {
         let c = |payload: usize| self.hash.call(payload);
-        let pp = (self.hash == HashFn::Sha256) as u64;
-        let digest = c(MESSAGE_LEN + self.hash.digest_pad() + RANDOMIZER_LEN);
+        let pp = self.hash.caches_p() as u64;
+        let digest = self.hash.call_with_tail(MESSAGE_LEN, RANDOMIZER_LEN);
         let sub = CODEWORD_SUM as u64 * c(N) + c(CHILD_CHAINS * N) + (SUB_HEIGHT as u64 - 1) * c(2 * N);
         let coord = SUBS as u64 * sub + c(SUBS * 2 * N) + (TOP_HEIGHT as u64 - 1) * c(2 * N);
         let layers: u64 = self
@@ -204,7 +206,7 @@ impl Config {
             .enumerate()
             .map(|(layer, &height)| {
                 let message = if layer == 0 { self.coords * 2 * N } else { N };
-                c(message + COUNTER_LEN)
+                self.hash.call_with_tail(message, COUNTER_LEN)
                     + (V * (CHAIN_LEN - 1) - TARGET_SUM) as u64 * c(N)
                     + c(V * N)
                     + height as u64 * c(2 * N)

@@ -167,9 +167,9 @@ theorem landing_one (hH : totalHeight = subtreeHeight) : landing = 1 := by
 theorem stOf_ne_miss (hH : totalHeight = subtreeHeight) (parameter : PublicParameter) (data : PublicData)
     (m : Message) (s : State) (ρ : Randomness) : stOf parameter data m s ρ ≠ .miss := by
   unfold stOf
-  cases s.cache (blk parameter data m ρ) with
+  cases pcache parameter data m s ρ with
   | none => simp
-  | some u0 => simp [landed_all hH]
+  | some u => simp [landed_all hH]
 
 theorem walk_one {α : Type} (σ : Equiv.Perm α) (st : α → St) (hst : ∀ r, st r ≠ .miss)
     (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) (r : α) :

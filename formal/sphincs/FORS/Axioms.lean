@@ -276,15 +276,15 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Security.ForsPotential.det_largeW
 
-/-- info: 'FORS.Concrete.fullDigestView_bijective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FORS.Concrete.digestSplit_bijective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms FORS.Concrete.fullDigestView_bijective
+#print axioms FORS.Concrete.digestSplit_bijective
 
-/-- info: 'FORS.Security.fieldInput_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FORS.Security.fieldInput_injective' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Security.fieldInput_injective
 
-/-- info: 'FORS.Security.hashFields_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FORS.Security.hashFields_injective' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Security.hashFields_injective
 

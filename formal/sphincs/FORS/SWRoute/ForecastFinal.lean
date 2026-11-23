@@ -37,6 +37,6 @@ theorem xs_bound_closed (K : Ctx) (data : PublicData) {A : Type} (model : Hidden
   xs_bound K data model wbar m Pb q' hFT hwbar hH hcalls hparse hkind hclean hfail hout hfair hQ hlam0 M hnr hsb
     known hknown
     (fun tp s P Ms L d k x hH' hw hP hM hL hk hθ hn0 hrate hcoin hkn =>
-      excPay_le_psi K data.root data wbar tp s P Ms L d k x hH' hw hP hM hL hk hθ hn0 hrate hcoin hkn)
+      excPay_le_psi K data.root data wbar tp s P Ms L d k x hH' hw hP hM hL hk hθ hn0 hrate hcoin hkn rfl)
 
 end FORS.Security.SWRoute

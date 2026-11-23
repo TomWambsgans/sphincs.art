@@ -72,7 +72,7 @@ figure svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* The FTS variant: FORS or the WOTS forest. Each figure is shown for the selected variant alone. */
 body:not([data-v="forest"]) .forest-only, body[data-v="forest"] .fors-only { display: none !important; }
-/* the versions, at the bottom: v1 (the old page, at /v1/), v2 (this page), v3? (a tip asking for feedback) */
+/* the versions, at the bottom: v1 (the old page, at /v1/), v2.1 (this page), v3? (a tip asking for feedback) */
 .versions { display: flex; gap: 0.4rem; font-size: 0.85rem; }
 .ver { border: 1px solid var(--tree); border-radius: 6px; padding: 0.05rem 0.55rem; line-height: 1.5; color: var(--muted); }
 a.ver { text-decoration: none; }
@@ -944,7 +944,7 @@ footer a + a { margin-left: 1.25rem; }
 <footer>
   <p><a href="https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf">Note</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main">Code</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs">Proofs</a></p>
   <div class="hashrow"><span class="sl" id="tl-hash">Hash</span><div class="seg" role="radiogroup" aria-labelledby="tl-hash" data-key="hash"><button type="button" role="radio" data-val="Keccak-256">Keccak-256</button><button type="button" role="radio" data-val="SHA-256">SHA-256</button><button type="button" role="radio" data-val="BLAKE2s">BLAKE2s</button></div></div>
-  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><span class="ver cur" aria-current="page">v2</span><span class="ver info" tabindex="0" role="button" aria-label="v3?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v3?</span></div>
+  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><span class="ver cur" aria-current="page">v2.1</span><span class="ver info" tabindex="0" role="button" aria-label="v3?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v3?</span></div>
 </footer>
 
 </main>
@@ -1035,10 +1035,9 @@ footer a + a { margin-left: 1.25rem; }
   function rate(dev) { return D.rates[dev][S.hash]; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
-  var NOTE = 'https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf';
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
   // the two FTS, for the tip of the FTS variant
-  function forestTip(T) { return '# WOTS forest\n' + T + ' trees of height 4. Each leaf hashes the top nodes of two subtrees of height 3 over WOTS keys of 6 chains of length 5, with target sum 5 ([paragraph 4](' + NOTE + '#page=8))\n(credit: Jonas Nick, [sig.golf](https://github.com/Layr-Labs/sig.golf/commit/3321b777a511a6b454aad7ab721e8ab1af21c4d0))'; }
+  function forestTip(T) { return '# WOTS forest\n' + T + ' trees of height 4. Each leaf hashes the top nodes of two subtrees of height 3 over WOTS keys of 6 chains of length 5, with target sum 5\n(credit: Jonas Nick, [sig.golf](https://github.com/Layr-Labs/sig.golf/commit/3321b777a511a6b454aad7ab721e8ab1af21c4d0))'; }
   function forsTip(v) {
     return '# FORS\nk = ' + v.k + ' trees of height a = ' + v.a;
   }
@@ -1515,7 +1514,7 @@ footer a + a { margin-left: 1.25rem; }
     fts.dot = el('g', { 'class': 'dot' }, fg);
     fts.on = el('g', { 'class': 'on' }, fg);
     // FORS: 4 of its k trees, the dots between the two pairs standing for the others; the opened leaf
-    // of each and its path, up to the two nodes below the root, which the WOTS+C key signs
+    // of each and its path up to the root; the k roots hash into the key the WOTS+C key signs
     var vg = el('g', { 'class': 'fors-only' }, fts), vt = el('g', { 'class': 'tree' }, vg);
     for (i = 0; i < VN; i++) edges(vt, vc(i), VY, VO);
     el('text', { x: FX, y: VY[4] + 5, 'class': 'pv', 'text-anchor': 'middle' }, vg).textContent = '…';

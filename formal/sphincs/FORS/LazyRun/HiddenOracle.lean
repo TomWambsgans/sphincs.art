@@ -202,6 +202,10 @@ theorem cellKnown_children (parameter : PublicParameter) (position : Position)
       simp only [Position.children] at hchild
       split_ifs at hchild <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hchild <;>
         rcases hchild with rfl | rfl <;> exact cellKnown_public parameter _ trivial
+  | froots index =>
+      simp only [Position.children, List.mem_ofFn] at hchild
+      obtain ⟨κ, rfl⟩ := hchild
+      exact cellKnown_public parameter _ trivial
 
 section Split
 
@@ -326,9 +330,9 @@ theorem publicData_congr (labels labels' : CanonicalGraphLabels) (steps : Messag
   unfold GraphView.publicData
   congr 1
   · rw [htree]
-  · funext index κ
+  · funext index
     unfold GraphCorrectness.keyLabels
-    rw [h (.fnode index κ _ _) trivial, h (.fnode index κ _ _) trivial]
+    rw [h (.froots index) trivial]
   · funext lay tree
     rw [htree]
   · funext lay tree leaf level

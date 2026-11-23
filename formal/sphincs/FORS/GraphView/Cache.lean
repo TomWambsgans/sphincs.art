@@ -127,9 +127,9 @@ theorem hash_cache_origin {α : Type} (oa : OracleComp HashSpec α)
       · exact Or.inr (List.mem_cons_of_mem _ htrace)
 
 /-- All programmed seed material is disjoint from structural graph addresses. -/
-theorem material_freshStructural (seed : MasterSeed) (material : SeedModel.Material) :
-    FreshStructural parameter (SeedModel.programCache ∅ seed material) := by
+theorem material_freshStructural (seed : MasterSeed) (material : SeedModel.Material) (prf : HashOutput) :
+    FreshStructural parameter (SeedModel.programCache ∅ seed material prf) := by
   intro position payload
-  exact SeedModel.programCache_verifier ∅ seed material parameter position.domain payload
+  exact SeedModel.programCache_verifier ∅ seed material prf parameter position.domain payload
 
 end FORS.Security.Graph

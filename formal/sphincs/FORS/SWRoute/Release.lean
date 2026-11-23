@@ -51,24 +51,21 @@ theorem loop_reveal_mem (hparse : ∀ ρ call, model.parse (GraphView.pblk param
       cases hsig
   | succ attempts ih =>
       intro budget s ρ out hout sig hsig
-      rw [signCostSourceLoop_succ, interp_ordinary] at hout
-      split_ifs at hout with h1
-      · rw [support_bind] at hout
-        obtain ⟨res, _, hout⟩ := Set.mem_iUnion₂.1 hout
-        rw [support_map] at hout
-        obtain ⟨o, ho, rfl⟩ := hout
-        simp only at hsig ho ⊢
-        split_ifs at ho with hl
-        · obtain ⟨u, hpc, hrev⟩ := finishCost_reveal_mem tg initial model parameter data message hparse ρ _ res.2 o ho
-            sig hsig
-          have hρ : sig.randomness = ρ := finish_randomness parameter data message ρ _
-            (interp_result_mem tg initial model _ _ res.2 o ho _ hsig) sig rfl
-          rw [hρ]
-          exact ⟨u, hpc, hrev⟩
-        · exact ih _ res.2 _ o ho sig hsig
-      · rw [support_pure, Set.mem_singleton_iff] at hout
-        rw [hout] at hsig
-        cases hsig
+      rw [signCostSourceLoop_succ, trialReads] at hout
+      obtain ⟨u, b, s', o, -, -, -, -, ho, hres, hrev, hst⟩ :=
+        all_read_support tg initial model _ (pblk_injective parameter data message ρ) (hparse ρ) s
+          _ budget out hout (by rw [hsig]; simp)
+      rw [hres] at hsig
+      rw [hst]
+      split_ifs at ho with hl
+      · obtain ⟨u', hpc, hrev'⟩ := finishCost_reveal_mem tg initial model parameter data message hparse ρ _ s' o ho
+          sig hsig
+        have hρ : sig.randomness = ρ := finish_randomness parameter data message ρ _
+          (interp_result_mem tg initial model _ _ s' o ho _ hsig) sig rfl
+        rw [hρ, hrev]
+        exact ⟨u', hpc, hrev'⟩
+      · rw [hrev]
+        exact ih _ s' _ o ho sig hsig
 
 /-- **A completed signature caches its pair and reveals every tree's secret at its leaf.** -/
 theorem sign_reveal_mem (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter data message ρ call) = none)
@@ -204,8 +201,7 @@ theorem release_coreG (hw : wbar ≤ 1) (s : State) (P : List Pair) (Ms : List M
       have hdig : truncateMessageDigest u = digest := by simpa using hcd
       subst hdig
       have hlanded : LandedIn K.p data s q :=
-        ⟨u firstCall, cached_of_pcache K.p data (p := q) h0 firstCall,
-          by rwa [Concrete.digestIndex_truncate] at hland⟩
+        ⟨u, h0, hland⟩
       have hqP := (hP.mem q).2 hlanded
       have hv : pview K.p data s q = Lifetime.localDigestView (truncateMessageDigest u) :=
         pview_of_pcache (q := q) h0

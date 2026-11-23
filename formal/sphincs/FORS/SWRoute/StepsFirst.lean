@@ -148,12 +148,12 @@ theorem step_other1 {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     (hx : s.cache x = none) (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x s)
     (hnF : ∀ f : FIn, x ≠ f.input K.p) (hM : ¬ForsSigner.IsMsgInput x)
     (hA : ∀ l i, Retained K.p l → ¬K.IsA l i x) (hB : ∀ l i v, Retained K.p l → ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hle : p + r0 + 1 ≤ total) :
     StepBound K root model ρ β δ cU (.inl (.inr (.inl x))) s flag p (r0 + 1) (p + 1) := by
   have hi : K.initial x = none := initial_none_of_fresh K.initial s hinv.sat.prepared x hx
   have hsame : ∀ u l, Retained K.p l → K.SameLeaf s (s.store x u) l := fun u l hl =>
-    K.sameLeaf_store u hx hi l (fun i => hA l i hl) (fun i v => hB l i v hl) (fun msg ctr => hE l msg ctr hl)
+    K.sameLeaf_store u hx hi l (fun i => hA l i hl) (fun i v => hB l i v hl) (fun msg ctr hm => hE l msg ctr hl hm)
   have hfck : ∀ u f, FCk K (s.store x u) f ↔ FCk K s f := fun u => fck_store_of_not K u hx hi hnF
   have hnear : ∀ u I κ L, NearLeaf K root (s.store x u) I κ L ↔ NearLeaf K root s I κ L :=
     fun u => nearLeaf_store_of_not K root u hM
@@ -170,7 +170,7 @@ theorem step_other1 {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
 /-- **A fresh encoding of a retained key.** -/
 theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
-    {l : OtsKey} (hl : Retained K.p l) (msg : HashInput) (ctr : Counter)
+    {l : OtsKey} (hl : Retained K.p l) (msg : HashInput) (ctr : Counter) (hm : msg.length = 16)
     (hx : s.cache (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) = none)
     (hcs : costStep model (.inl (.inr (.inl (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)))) s =
       readOutside (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) s)
@@ -180,7 +180,7 @@ theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128
   set x := Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr with hxdef
   have hi : K.initial x = none := initial_none_of_fresh K.initial s hinv.sat.prepared x hx
   have hnF : ∀ f : FIn, x ≠ f.input K.p := fun f => enc_ne_fleaf
-  have hM : ¬ForsSigner.IsMsgInput x := fun h => msg_ne_enc h rfl
+  have hM : ¬ForsSigner.IsMsgInput x := fun h => msg_ne_enc h hm rfl
   have hA : ∀ l i, Retained K.p l → ¬K.IsA l i x := fun l' i' _ hA' => Ctx.isA_ne_enc hA' l msg ctr rfl
   have hBn : ∀ l i v, ¬K.IsB l i v x := fun l' i' v' hB' => Ctx.isB_ne_enc hB' l msg ctr rfl
   have hc : ∀ u l' i', K.ContactB (s.store x u) l' i' = K.ContactB s l' i' := fun u l' i' =>
@@ -193,13 +193,13 @@ theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128
     intro u l' i
     rw [K.marker_store u hx hi]
     constructor
-    · rintro (h | ⟨⟨msg', ctr', he⟩, ht⟩)
+    · rintro (h | ⟨⟨msg', ctr', -, he⟩, ht⟩)
       · exact Or.inl h
       · obtain ⟨rfl, -, -⟩ := enc_inj he.symm
         exact Or.inr ⟨rfl, ht⟩
     · rintro (h | ⟨rfl, ht⟩)
       · exact Or.inl h
-      · exact Or.inr ⟨⟨msg, ctr, rfl⟩, ht⟩
+      · exact Or.inr ⟨⟨msg, ctr, hm, rfl⟩, ht⟩
   have hfck : ∀ u f, FCk K (s.store x u) f ↔ FCk K s f := fun u => fck_store_of_not K u hx hi hnF
   have hnear : ∀ u I κ L, NearLeaf K root (s.store x u) I κ L ↔ NearLeaf K root s I κ L :=
     fun u => nearLeaf_store_of_not K root u hM

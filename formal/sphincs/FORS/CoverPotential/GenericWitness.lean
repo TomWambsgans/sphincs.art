@@ -194,7 +194,7 @@ theorem coreG_newPair (hW : WitnessProps W) (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤)
     · exact termO_newPair hw (hW _) hM p hp0 L _ hrate d n k
     · simp only [pairE_const, le_refl]
   -- the candidate of the new pair
-  have hnew : ∀ u, Landed parameter (blockIndex (u firstCall)) →
+  have hnew : ∀ u, Landed parameter (pairIndex u) →
       candG parameter data W wbar Fail (withPair parameter data s p u) Ms' L d n k p ≤
         (if (viewOf u).1 ∈ Fail then 1 else 0) + Wp (viewOf u) := by
     intro u hl
@@ -211,7 +211,7 @@ theorem coreG_newPair (hW : WitnessProps W) (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤)
       exact bot_le
   have hpoint : ∀ u, coreG parameter data W wbar b0 Fail (withPair parameter data s p u)
       (addPair parameter P p u) Ms' L d n k ≤
-      ((if Landed parameter (blockIndex (u firstCall)) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
+      ((if Landed parameter (pairIndex u) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
           else 0) +
         (P.map fun q => candG parameter data W wbar Fail (withPair parameter data s p u) Ms' L d n k q).sum) +
       k * (hValueG parameter data W wbar b0 (withPair parameter data s p u) Ms' L d n k + φ) + n * φ := by
@@ -219,13 +219,13 @@ theorem coreG_newPair (hW : WitnessProps W) (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤)
     unfold coreG
     refine add_le_add (add_le_add ?_ le_rfl) le_rfl
     unfold addPair
-    by_cases hl : Landed parameter (blockIndex (u firstCall))
+    by_cases hl : Landed parameter (pairIndex u)
     · rw [if_pos hl, if_pos hl, List.map_cons, List.sum_cons]
       exact add_le_add (hnew u hl) le_rfl
     · rw [if_neg hl, if_neg hl, zero_add]
   refine le_trans (pairE_mono hpoint) ?_
   simp only [pairE_add, pairE_const_mul, pairE_const, pairE_list_sum]
-  have h1 : pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then
+  have h1 : pairE (fun u => if Landed parameter (pairIndex u) then
       (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u) else 0) =
       landing * (φ + freshAvg Finset.univ Wp) := by
     rw [pairE_landed parameter (fun v => (if v.1 ∈ Fail then 1 else 0) + Wp v) 0, mul_zero, add_zero, freshAvg_add]
@@ -262,13 +262,13 @@ variable {parameter : PublicParameter} {data : PublicData} {W : View → Multise
 /-- The potential sees the state only through the digest blocks. -/
 theorem coreG_congr {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) (n k : ℕ) :
     coreG parameter data W wbar b0 Fail s' P Ms L d n k = coreG parameter data W wbar b0 Fail s P Ms L d n k := by
   have hpv : ∀ q ∈ P, pview parameter data s' q = pview parameter data s q :=
-    fun q hq => pview_congr parameter data (hv q (hPl q hq))
+    fun q hq => pview_congr parameter data (hv q (first_of_landedIn (hPl q hq)))
   unfold coreG hValueG candG candValueG
   rw [termO_blocks wbar h hv, List.map_congr_left fun q hq => by rw [hpv q hq, termO_blocks wbar h hv]]
 
@@ -277,7 +277,7 @@ theorem potG_grow (hW : WitnessProps W) {gate : State → Prop}
     (hgate : ∀ s s' : State, Extends s s' → gate s → gate s') (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤) {s s' : State}
     (hext : Extends s s')
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) {k k' : ℕ} (hk : k ≤ k') :

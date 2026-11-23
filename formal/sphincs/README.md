@@ -22,11 +22,15 @@ message-digest call; and pruning of the top layer with surrogate siblings. A pru
 `b ≤ h` (`b = h` is the full key); a layered key keeps everything, `b = h`, `d ≥ 2`. No tree of the
 forest has a root hash and the forest key is not hashed: the WOTS+C encoding of the bottom layer
 absorbs its 2T nodes with the counter last, and the encoding of a higher layer the root of the
-tree below. Every hash input is the 16-byte public parameter P, a 16-byte address (4 bytes `lo`,
-3 bytes `hi`, one byte type + 32·step, one byte for the layer counted from the bottom, 4 bytes for
-the tree, then 3 zero bytes) and the payload. One hash of the seed gives two secrets, the two
-16-byte halves of its output. The signer derives R0 and the step δ from one hash
-H(P ‖ A(7, 0, 0) ‖ seed ‖ m) per message and tries R0, R0 + δ, R0 + 2δ, … until the digest index
+tree below. Every hash input is in the layout of FIPS 205: the 16-byte public parameter P (FIPS 205's
+PK.seed), FIPS 205's 32-byte address ADRS (big endian: the layer counted from the bottom, the tree,
+the type, the key pair, the chain address or tree height, the hash address or tree index) and the
+payload; types 0 to 6 are FIPS 205's, 7 is the WOTS+C encoding, 8 to 17 are this scheme's (18,
+`roots`, exists in the model and is never hashed). The forest,
+tuned for speed, hashes the address in FIPS 205's 22-byte compressed form ADRSc with every hash,
+Keccak-256 included; the FORS variant keeps FIPS 205's full ADRS with Keccak-256. In the forest, one hash
+of the seed gives two secrets, the two 16-byte halves of its output, and the signer derives R0 and the
+step δ from one hash H(P ‖ ADRS(9) ‖ seed ‖ m) per message and tries R0, R0 + δ, R0 + 2δ, … until the digest index
 lands in the kept subtree, as the Rust signer does, so a repeated request returns the same
 signature. δ is odd, so the walk does not come back within 2^128 attempts (`walk_iterate_ne`), and
 secret, so a signature does not tell which randomizers were rejected before it. The SUF-CMA game is
@@ -44,8 +48,10 @@ The scheme, the digest layout, the codeword table, the costs and the forest are 
 [FOREST.md](FOREST.md); the proof route and the modeling differences with the Rust code are in
 [PROOF.md](PROOF.md). `FORS/` is the same proof with FORS (24 trees of height 10; 19 and 23 trees of
 height 9 for the layered keys of 2^24 and 2^26) as the
-few-time signature: what FORS changes, and what that changes in the proof, is
-in [FORS.md](FORS.md).
+few-time signature, and with leanVM's leanSPHINCS derivations: from the same 32-byte seed, its
+default configuration (2^30, layered, Keccak-256) gives leanVM's public keys and signatures byte for
+byte (one PRF call per secret, PK.seed and SK.prf from the seed, FIPS 205's PRF_msg and H_msg). What
+FORS changes, and what that changes in the proof, is in [FORS.md](FORS.md).
 
 ## Proved lifetimes
 

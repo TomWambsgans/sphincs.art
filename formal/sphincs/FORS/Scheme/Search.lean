@@ -116,9 +116,9 @@ theorem bytesLE_inj {n : Nat} {x y : BitVec (8 * n)} (h : bytesLE n x = bytesLE 
 
 /-- Counter inputs below the wrap are distinct. -/
 theorem counter_bytes_inj {c c' : Nat} (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32)
-    (h : (bytesLE 4 (BitVec.ofNat counterBits c) : HashInput)
-        = bytesLE 4 (BitVec.ofNat counterBits c')) : c = c' := by
-  have hv := congrArg BitVec.toNat (bytesLE_inj h)
+    (h : (bytesBE 4 (BitVec.ofNat counterBits c) : HashInput)
+        = bytesBE 4 (BitVec.ofNat counterBits c')) : c = c' := by
+  have hv := congrArg BitVec.toNat (bytesLE_inj (List.reverse_injective h))
   simp only [BitVec.toNat_ofNat, counterBits] at hv
   rwa [Nat.mod_eq_of_lt hc, Nat.mod_eq_of_lt hc'] at hv
 

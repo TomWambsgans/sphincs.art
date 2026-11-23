@@ -25,7 +25,7 @@ theorem verify_eq_layers (pk : PublicKey) (message : Message) (signature : Signa
       let digest ← messageDigest pk.parameter pk.root message signature.randomness
       let index := digestIndex digest
       let fts ← forsRecover pk.parameter index (digestLeaves digest) signature.fors
-      let some root ← verifyLayers pk.parameter index signature numLayers (rootsPayload fts)
+      let some root ← verifyLayers pk.parameter index signature numLayers (rootPayload fts)
         | return false
       return decide (root = pk.root)) := rfl
 
@@ -62,7 +62,7 @@ def layerFold (lay : Layer) (value : Digest) : Digest :=
 /-- The message the verifier gives the key of the layer `k` steps above the bottom: the FORS key
 at the bottom, then the fold of the layer below. -/
 def walkMessage (key : ForsKey) : Nat → HashInput
-  | 0 => rootsPayload key
+  | 0 => rootPayload key
   | k + 1 => rootPayload (layerFold f parameter index signature (layerUp k)
       ((layerLeaf f parameter index signature (layerUp k) (walkMessage key k)).getD 0))
 
@@ -205,11 +205,11 @@ theorem verified_layers (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : 
   rw [verify_eq_layers] at hrun hverified
   simp only [evalWithAnswerFn_bind] at hverified
   have htail := hrun.bind_right.bind_right
-  have hstart : rootsPayload (verificationFors f pk message signature) =
+  have hstart : rootPayload (verificationFors f pk message signature) =
       walkMessage f pk.parameter (verificationIndex f pk message signature) signature
         (verificationFors f pk message signature) 0 := rfl
   change ContainsRun f _ (verifyLayers pk.parameter (verificationIndex f pk message signature) signature
-    numLayers (rootsPayload (verificationFors f pk message signature)) >>= _) at htail
+    numLayers (rootPayload (verificationFors f pk message signature)) >>= _) at htail
   rw [hstart] at htail
   have hwalkRun := htail.bind_left
   cases hwalk : evalWithAnswerFn f (verifyLayers pk.parameter (verificationIndex f pk message signature)

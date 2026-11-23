@@ -182,7 +182,7 @@ theorem shortMessage_keyMessage (data : PublicData) (lay : Layer) (tree : TreeIn
   unfold PublicData.keyMessage
   split
   · exact Short.shortMessage_root _
-  · exact Short.shortMessage_roots _
+  · exact Short.shortMessage_root _
 
 theorem OnlyC.layerCostSearch (parameter : PublicParameter) (data : PublicData) (index : Index)
     (lay : Layer) : OnlyC (GraphView.layerCostSearch parameter data index lay) := by
@@ -213,7 +213,7 @@ theorem OnlyC.signCostSourceLoop (parameter : PublicParameter) (data : PublicDat
   | 0, _ => OnlyC.pure' _
   | attempts + 1, randomness => by
       rw [GraphView.signCostSourceLoop]
-      refine OnlyC.bind (OnlyC.liftHash (Short.Only.messageDigestCall _ _ _ _ _)) (fun first => ?_)
+      refine OnlyC.bind (OnlyC.liftHash (Short.Only.messageDigest _ _ _ _)) (fun digest => ?_)
       split
       · exact OnlyC.finishCostSource _ _ _ _
       · exact OnlyC.signCostSourceLoop parameter data message step attempts (randomness + step)

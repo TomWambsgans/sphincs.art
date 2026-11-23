@@ -281,9 +281,9 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
 
 /-! ### One sample -/
 
-theorem hashDomain_tag_ne_seven (domain : HashDomain) :
-    (⟨7#5, 0#3, 0#8, 0#32, 0#24, 0#32⟩ : TweakFields).tag ≠ (hashDomainFields domain).tag := by
-  cases domain <;> simp [hashDomainFields, tweakFields, treeFields]
+theorem hashDomain_type_ne_randomizer (domain : HashDomain) :
+    randomizerFields.type ≠ (hashDomainFields domain).type := by
+  cases domain <;> simp [randomizerFields, hashDomainFields, globalFields, instanceFields, treeFields]
 
 
 noncomputable local instance detLabelsSampleable' : SampleableType CanonicalGraphLabels :=
@@ -302,8 +302,8 @@ theorem preparedCache_randomizer (material : Material) (seed : MasterSeed) (answ
   · simp only [canonicalGraphInput, tweakableHashInput, tweakBytes, randomizerHashInput] at h
     rw [List.append_assoc (bytesLE 16 parameter ++ fieldBytes _)] at h
     refine Completeness.fieldInput_ne_of_tag_ne_across parameter (SeedModel.parameter material)
-      (fields1 := ⟨7#5, 0#3, 0#8, 0#32, 0#24, 0#32⟩) (fields2 := hashDomainFields position.domain) ?_ _ _ h
-    exact hashDomain_tag_ne_seven position.domain
+      (fields1 := randomizerFields) (fields2 := hashDomainFields position.domain) ?_ _ _ h
+    exact hashDomain_type_ne_randomizer position.domain
 
 theorem sampleFn_randomizer (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels)
     (table : Eager.Table) (rnd : RTable) (message : Message) :

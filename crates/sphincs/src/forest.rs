@@ -7,6 +7,10 @@
 //! absorbs. A super-child hashes the two level-2 nodes of each of its two sub-trees; a sub-tree is a
 //! Merkle tree of height 3 over 8 children, also hashed up to its two top nodes only. A child is a
 //! small WOTS key: 6 chains of length 5 under a leaf hash, signed at a codeword of digit sum 5.
+//!
+//! Every hash of an instance carries the address of the bottom WOTS+C key that signs its key (its
+//! layer, tree and key pair, FIPS 205's split of the index), its type, the packed position below
+//! (`c + 8 s + 128 j + ...`) in the chain-address word, and a chain step in the hash-address word.
 
 use std::sync::OnceLock;
 
@@ -88,18 +92,18 @@ fn chain_slot(c: usize, s: usize, j: usize, a: usize, i: usize) -> u32 {
 }
 
 /// The address of the hash that gives the starts of chains `2 t` and `2 t + 1` of a child.
-pub fn forest_secret_tweak(idx: u64, c: usize, s: usize, j: usize, a: usize, t: usize) -> Tweak {
+pub fn forest_secret_tweak(inst: &OtsKey, c: usize, s: usize, j: usize, a: usize, t: usize) -> Tweak {
     debug_assert!(t < CHILD_CHAINS / 2);
-    tweak(TWEAK_FOREST_PRF, child_slot(c, s, j, a) + 2048 * t as u32, idx as u32)
+    inst.tweak(FOREST_PRF).word2(child_slot(c, s, j, a) + 2048 * t as u32)
 }
 
 /// The starts of the 6 chains of a child: one hash of the seed gives two of them.
 pub fn child_secrets(
-    pp: &Pp, master: &MasterSecret, idx: u64, c: usize, s: usize, j: usize, a: usize,
+    pp: &Pp, master: &MasterSecret, inst: &OtsKey, c: usize, s: usize, j: usize, a: usize,
 ) -> [Digest; CHILD_CHAINS] {
     let mut starts = [[0u8; N]; CHILD_CHAINS];
     for t in 0..CHILD_CHAINS / 2 {
-        let pair = th_pair(pp, &forest_secret_tweak(idx, c, s, j, a, t), master);
+        let pair = th_pair(pp, &forest_secret_tweak(inst, c, s, j, a, t), master);
         starts[2 * t] = pair[0];
         starts[2 * t + 1] = pair[1];
     }
@@ -107,52 +111,52 @@ pub fn child_secrets(
 }
 
 /// The tweak of the forest chain step that leaves position `from < 4`.
-fn fchain_tweak(idx: u64, c: usize, s: usize, j: usize, a: usize, i: usize, from: usize) -> Tweak {
+fn fchain_tweak(inst: &OtsKey, c: usize, s: usize, j: usize, a: usize, i: usize, from: usize) -> Tweak {
     debug_assert!(from < CHAIN_TOP);
-    tweak(TWEAK_FCHAIN, chain_slot(c, s, j, a, i), idx as u32).step(from)
+    inst.tweak(FCHAIN).word2(chain_slot(c, s, j, a, i)).step(from)
 }
 
 /// `steps` chain steps from position `start`.
 #[allow(clippy::too_many_arguments)]
 pub fn forest_chain(
-    pp: &Pp, idx: u64, c: usize, s: usize, j: usize, a: usize, i: usize,
+    pp: &Pp, inst: &OtsKey, c: usize, s: usize, j: usize, a: usize, i: usize,
     start: usize, steps: usize, value: Digest,
 ) -> Digest {
     debug_assert!(start + steps <= CHAIN_TOP);
-    (start..start + steps).fold(value, |current, from| th(pp, &fchain_tweak(idx, c, s, j, a, i, from), &current))
+    (start..start + steps).fold(value, |current, from| th(pp, &fchain_tweak(inst, c, s, j, a, i, from), &current))
 }
 
 /// The leaf of a child: the hash of its 6 chain tops.
 pub fn child_leaf(
-    pp: &Pp, idx: u64, c: usize, s: usize, j: usize, a: usize, tops: &[Digest; CHILD_CHAINS],
+    pp: &Pp, inst: &OtsKey, c: usize, s: usize, j: usize, a: usize, tops: &[Digest; CHILD_CHAINS],
 ) -> Digest {
-    th_digests(pp, &tweak(TWEAK_CHILD_LEAF, child_slot(c, s, j, a), idx as u32), tops)
+    th_digests(pp, &inst.tweak(CHILD_LEAF).word2(child_slot(c, s, j, a)), tops)
 }
 
 /// A node of a sub-tree: `level` counts from the leaves, so this is the node of level `level + 1`.
 fn sub_node(
-    pp: &Pp, idx: u64, c: usize, s: usize, j: usize, level: usize, node: usize,
+    pp: &Pp, inst: &OtsKey, c: usize, s: usize, j: usize, level: usize, node: usize,
     left: &Digest, right: &Digest,
 ) -> Digest {
-    let hi = sub_slot(c, s, j) + 256 * (level as u32 + 1) + 1024 * node as u32;
-    th_digests(pp, &tweak(TWEAK_SUB_NODE, hi, idx as u32), &[*left, *right])
+    let position = sub_slot(c, s, j) + 256 * (level as u32 + 1) + 1024 * node as u32;
+    th_digests(pp, &inst.tweak(SUB_NODE).word2(position), &[*left, *right])
 }
 
 /// A super-child: the hash of the two level-2 nodes of each of its two sub-trees.
-fn super_child(pp: &Pp, idx: u64, c: usize, s: usize, tops: &[[Digest; 2]; SUBS]) -> Digest {
+fn super_child(pp: &Pp, inst: &OtsKey, c: usize, s: usize, tops: &[[Digest; 2]; SUBS]) -> Digest {
     th_digests(
         pp,
-        &tweak(TWEAK_SUPER_CHILD, (c + 8 * s) as u32, idx as u32),
+        &inst.tweak(SUPER_CHILD).word2((c + 8 * s) as u32),
         &[tops[0][0], tops[0][1], tops[1][0], tops[1][1]],
     )
 }
 
 /// A node of a top tree, of level `level + 1`.
 fn top_node(
-    pp: &Pp, idx: u64, c: usize, level: usize, node: usize, left: &Digest, right: &Digest,
+    pp: &Pp, inst: &OtsKey, c: usize, level: usize, node: usize, left: &Digest, right: &Digest,
 ) -> Digest {
-    let hi = (c + 8 * (level + 1) + 64 * node) as u32;
-    th_digests(pp, &tweak(TWEAK_TOP_NODE, hi, idx as u32), &[*left, *right])
+    let position = (c + 8 * (level + 1) + 64 * node) as u32;
+    th_digests(pp, &inst.tweak(TOP_NODE).word2(position), &[*left, *right])
 }
 
 /// The two top nodes in index order, from the one a fold reached and the last path element.
@@ -181,8 +185,9 @@ fn sub_index(c: usize, s: usize, j: usize) -> usize {
 }
 
 impl Forest {
-    /// Builds the whole forest of instance `idx`, with `coords` coordinates, from the master secret.
-    pub fn new(pp: &Pp, master: &MasterSecret, idx: u64, coords: usize) -> Self {
+    /// Builds the whole forest of the instance signed by the bottom WOTS+C key `inst` (whose layer,
+    /// tree and key pair its addresses carry), with `coords` coordinates, from the master secret.
+    pub fn new(pp: &Pp, master: &MasterSecret, inst: &OtsKey, coords: usize) -> Self {
         assert!((1..=COORDS).contains(&coords));
         let mut starts = vec![[0u8; N]; coords * SUPERS * SUBS * CHILDREN * CHILD_CHAINS];
         let mut sub = vec![Vec::new(); coords * SUPERS * SUBS];
@@ -195,26 +200,26 @@ impl Forest {
                 for j in 0..SUBS {
                     let leaves: Vec<Digest> = (0..CHILDREN)
                         .map(|a| {
-                            let secrets = child_secrets(pp, master, idx, c, s, j, a);
+                            let secrets = child_secrets(pp, master, inst, c, s, j, a);
                             for (i, &start) in secrets.iter().enumerate() {
                                 starts[chain_index(c, s, j, a, i)] = start;
                             }
                             let ends = std::array::from_fn(|i| {
-                                forest_chain(pp, idx, c, s, j, a, i, 0, CHAIN_TOP, secrets[i])
+                                forest_chain(pp, inst, c, s, j, a, i, 0, CHAIN_TOP, secrets[i])
                             });
-                            child_leaf(pp, idx, c, s, j, a, &ends)
+                            child_leaf(pp, inst, c, s, j, a, &ends)
                         })
                         .collect();
                     let levels = fold_levels(SUB_HEIGHT, leaves, |level, node, left, right| {
-                        sub_node(pp, idx, c, s, j, level, node, left, right)
+                        sub_node(pp, inst, c, s, j, level, node, left, right)
                     });
                     tops[j] = [levels[SUB_HEIGHT - 1][0], levels[SUB_HEIGHT - 1][1]];
                     sub[sub_index(c, s, j)] = levels;
                 }
-                supers.push(super_child(pp, idx, c, s, &tops));
+                supers.push(super_child(pp, inst, c, s, &tops));
             }
             let levels = fold_levels(TOP_HEIGHT, supers, |level, node, left, right| {
-                top_node(pp, idx, c, level, node, left, right)
+                top_node(pp, inst, c, level, node, left, right)
             });
             key[c] = [levels[TOP_HEIGHT - 1][0], levels[TOP_HEIGHT - 1][1]];
             top[c] = levels;
@@ -227,7 +232,7 @@ impl Forest {
     }
 
     /// The opening of every coordinate at the digest's marks.
-    pub fn open(&self, pp: &Pp, idx: u64, marks: &[CoordMark]) -> ForestOpening {
+    pub fn open(&self, pp: &Pp, inst: &OtsKey, marks: &[CoordMark]) -> ForestOpening {
         assert_eq!(marks.len(), self.key.len());
         (0..marks.len()).map(|c| {
             let mark = marks[c];
@@ -237,7 +242,7 @@ impl Forest {
                     let (a, word) = (mark.child[j], lut(mark.word[j]));
                     let values = std::array::from_fn(|i| {
                         let start = self.starts[chain_index(c, s, j, a, i)];
-                        forest_chain(pp, idx, c, s, j, a, i, 0, CHAIN_TOP - word[i] as usize, start)
+                        forest_chain(pp, inst, c, s, j, a, i, 0, CHAIN_TOP - word[i] as usize, start)
                     });
                     let levels = &self.sub[sub_index(c, s, j)];
                     SubOpening { values, path: std::array::from_fn(|level| levels[level][(a >> level) ^ 1]) }
@@ -267,7 +272,7 @@ fn fold_levels(
 type Levels = Vec<Vec<Digest>>;
 
 /// `Fts.recover`: the forest key an opening reaches; one coordinate per mark.
-pub fn forest_recover(pp: &Pp, idx: u64, marks: &[CoordMark], opening: &[CoordOpening]) -> ForestKey {
+pub fn forest_recover(pp: &Pp, inst: &OtsKey, marks: &[CoordMark], opening: &[CoordOpening]) -> ForestKey {
     assert_eq!(marks.len(), opening.len());
     (0..marks.len()).map(|c| {
         let (mark, open) = (marks[c], &opening[c]);
@@ -276,22 +281,22 @@ pub fn forest_recover(pp: &Pp, idx: u64, marks: &[CoordMark], opening: &[CoordOp
             let (a, word) = (mark.child[j], lut(mark.word[j]));
             let ends = std::array::from_fn(|i| {
                 let deficit = word[i] as usize;
-                forest_chain(pp, idx, c, s, j, a, i, CHAIN_TOP - deficit, deficit, open.sub[j].values[i])
+                forest_chain(pp, inst, c, s, j, a, i, CHAIN_TOP - deficit, deficit, open.sub[j].values[i])
             });
-            let leaf = child_leaf(pp, idx, c, s, j, a, &ends);
+            let leaf = child_leaf(pp, inst, c, s, j, a, &ends);
             let node = (0..SUB_HEIGHT - 1).fold(leaf, |current, level| {
                 let sibling = open.sub[j].path[level];
                 let (left, right) =
                     if (a >> level) & 1 == 1 { (sibling, current) } else { (current, sibling) };
-                sub_node(pp, idx, c, s, j, level, a >> (level + 1), &left, &right)
+                sub_node(pp, inst, c, s, j, level, a >> (level + 1), &left, &right)
             });
             order_tops((a >> (SUB_HEIGHT - 1)) & 1 == 1, node, open.sub[j].path[SUB_HEIGHT - 1])
         });
-        let super_node = super_child(pp, idx, c, s, &tops);
+        let super_node = super_child(pp, inst, c, s, &tops);
         let node = (0..TOP_HEIGHT - 1).fold(super_node, |current, level| {
             let sibling = open.top[level];
             let (left, right) = if (s >> level) & 1 == 1 { (sibling, current) } else { (current, sibling) };
-            top_node(pp, idx, c, level, s >> (level + 1), &left, &right)
+            top_node(pp, inst, c, level, s >> (level + 1), &left, &right)
         });
         order_tops((s >> (TOP_HEIGHT - 1)) & 1 == 1, node, open.top[TOP_HEIGHT - 1])
     })
@@ -331,11 +336,12 @@ mod tests {
     #[test]
     fn forest_costs() {
         let master = [9u8; MASTER_SECRET_LEN];
+        let inst = OtsKey { layer: 0, tree: 0, leaf: 3 };
         for hash in HashFn::ALL {
             let pp = Pp::new(hash, [5u8; PUBLIC_PARAM_LEN]);
             let c = |payload: usize| hash.call(payload);
-            let before = compressions();
-            let forest = Forest::new(&pp, &master, 3, COORDS);
+            let before = Counted::start();
+            let forest = Forest::new(&pp, &master, &inst, COORDS);
             // per child 3 derivations, 24 chain steps and a leaf; per sub-tree 6 nodes; per
             // super-child 1 hash; per coordinate 14 top nodes.
             let child = (CHILD_CHAINS / 2) as u64 * c(MASTER_SECRET_LEN)
@@ -343,7 +349,7 @@ mod tests {
                 + c(CHILD_CHAINS * N);
             let expected = COORDS as u64
                 * (SUPERS as u64 * (SUBS as u64 * (CHILDREN as u64 * child + 6 * c(2 * N)) + c(4 * N)) + 14 * c(2 * N));
-            assert_eq!(compressions() - before, expected, "{hash:?}");
+            assert_eq!(before.spent(), expected, "{hash:?}");
             if hash == HashFn::Keccak256 {
                 assert_eq!(expected, 59_120);
             }
@@ -351,13 +357,13 @@ mod tests {
             let marks: Vec<CoordMark> = (0..COORDS)
                 .map(|c| CoordMark { super_child: c % SUPERS, child: [c % 8, (c + 3) % 8], word: [c as u8, 200] })
                 .collect();
-            let opening = forest.open(&pp, 3, &marks);
-            let before = compressions();
-            assert_eq!(forest_recover(&pp, 3, &marks, &opening), forest.key);
+            let opening = forest.open(&pp, &inst, &marks);
+            let before = Counted::start();
+            assert_eq!(forest_recover(&pp, &inst, &marks, &opening), forest.key);
             let per_coord = SUBS as u64 * (CODEWORD_SUM as u64 * c(N) + c(CHILD_CHAINS * N) + 2 * c(2 * N))
                 + c(4 * N)
                 + 3 * c(2 * N);
-            assert_eq!(compressions() - before, COORDS as u64 * per_coord, "{hash:?}");
+            assert_eq!(before.spent(), COORDS as u64 * per_coord, "{hash:?}");
             if hash == HashFn::Keccak256 {
                 assert_eq!(per_coord, 20);
             }
@@ -365,7 +371,21 @@ mod tests {
 
             let mut bad = opening;
             bad[2].sub[1].values[0][0] ^= 1;
-            assert_ne!(forest_recover(&pp, 3, &marks, &bad), forest.key);
+            assert_ne!(forest_recover(&pp, &inst, &marks, &bad), forest.key);
         }
+    }
+
+    /// Building an instance hashes every forest call once, each at its own address: the packed
+    /// positions do not collide (with the instance of a layered key, whose tree is not 0).
+    #[test]
+    fn forest_addresses_are_distinct() {
+        let pp = Pp::new(HashFn::Keccak256, [5u8; PUBLIC_PARAM_LEN]);
+        let inst = OtsKey { layer: 0, tree: 0x1234, leaf: 77 };
+        let addresses = addresses_of(|| {
+            Forest::new(&pp, &[9u8; MASTER_SECRET_LEN], &inst, COORDS);
+        });
+        let distinct: std::collections::BTreeSet<_> = addresses.iter().collect();
+        assert_eq!(addresses.len(), 59_120);
+        assert_eq!(distinct.len(), addresses.len());
     }
 }

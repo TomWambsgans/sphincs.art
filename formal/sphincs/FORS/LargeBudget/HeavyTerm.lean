@@ -445,19 +445,23 @@ theorem sgnM_congr (s : State) (excl : Pair → Prop) (m : Message) {F G : Multi
 message and the views of its landed pairs: the walk discloses at its hits alone. -/
 theorem sgnM_blocksOn {s s' : State} (excl : Pair → Prop) {m : Message}
     (h : ∀ ρ, s'.cache (blk parameter data m ρ) = s.cache (blk parameter data m ρ))
-    (hv : ∀ ρ, LandedIn parameter data s (m, ρ) → ∀ call,
+    (hv : ∀ ρ, s.cache (pblk parameter data (m, ρ) firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data (m, ρ) call) = s.cache (pblk parameter data (m, ρ) call))
     (F : Multiset View → ℝ≥0∞)
     (d : Multiset View) : sgnM parameter data s' excl m F d = sgnM parameter data s excl m F d := by
   have hst : stOf parameter data m s' = stOf parameter data m s := by
     funext ρ
     simp only [stOf]
-    rw [h ρ]
+    by_cases hn : s.cache (pblk parameter data (m, ρ) firstCall) = none
+    · rw [pcache_of_uncached (p := (m, ρ)) parameter data hn,
+        pcache_of_uncached (p := (m, ρ)) parameter data ((h ρ).trans hn)]
+    · rw [show pcache parameter data m s' ρ = pcache parameter data m s ρ from
+        pcache_congr (p := (m, ρ)) parameter data (hv ρ hn)]
   have hx : ∀ ρ, stOf parameter data m s ρ = .hit →
       extOf parameter data s' excl m ρ = extOf parameter data s excl m ρ := by
     intro ρ hρ
     unfold extOf
-    rw [pview_congr parameter data (hv ρ (landedIn_of_stOf_hit hρ))]
+    rw [pview_congr parameter data (hv ρ (first_of_landedIn (landedIn_of_stOf_hit hρ)))]
   unfold sgnM
   rw [hst]
   exact sgn_congr_ext _ hx F d
@@ -591,7 +595,7 @@ theorem innerH_excl_mono {f : Multiset View → ℝ≥0∞} (hf : Monotone' f) (
 /-- The inner function sees the state only through the digest blocks of the heavy message. -/
 theorem innerH_blocksOn {s s' : State} (excl : Pair → Prop) {hv : Option Message}
     (hb : ∀ h, hv = some h → ∀ ρ, s'.cache (blk parameter data h ρ) = s.cache (blk parameter data h ρ))
-    (hbv : ∀ h, hv = some h → ∀ ρ, LandedIn parameter data s (h, ρ) → ∀ call,
+    (hbv : ∀ h, hv = some h → ∀ ρ, s.cache (pblk parameter data (h, ρ) firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data (h, ρ) call) = s.cache (pblk parameter data (h, ρ) call))
     (f : Multiset View → ℝ≥0∞) (n : ℕ) (I : List View) (e : Multiset View) :
     innerH parameter data w s' excl hv f n I e = innerH parameter data w s excl hv f n I e := by
@@ -635,7 +639,7 @@ theorem valH_blocksOn {s s' : State} (excl : Pair → Prop) {Ls : List Message} 
 (`grpAll_blocks`). -/
 theorem valH_blocks {s s' : State} (excl : Pair → Prop) {Ls : List Message} {hv : Option Message}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hq : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hq : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     (f : Multiset View → ℝ≥0∞) (n : ℕ) (I : List View) (e : Multiset View) :
     valH parameter data w s' excl Ls hv f n I e = valH parameter data w s excl Ls hv f n I e := by
@@ -708,7 +712,7 @@ theorem fresh_forecastH (hw : w ≤ 1) (b0 : ℝ≥0∞) (s : State) (Ms : List 
 /-- The forecast sees the state only through the digest blocks. -/
 theorem termH_blocks {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     (Ms : List Message) (L : QueryLog SigningSpec) (excl : Pair → Prop) (f : Multiset View → ℝ≥0∞) (d : Multiset View)
     (n k : ℕ) : termH parameter data Qtot w s' Ms L excl f d n k = termH parameter data Qtot w s Ms L excl f d n k := by
@@ -801,21 +805,20 @@ theorem grpAll_probeG (hw : w ≤ 1) (s : State) (p : Pair) (hp0 : s.cache (pblk
   have hXmono : Monotone' X := grpAll_mono s excl (hG I) Ms'
   have hXfin : ∀ e, X e ≠ ⊤ := grpAll_ne_top s excl (hGfin I) Ms'
   have hst : stOf parameter data p.1 s p.2 = .fresh := by
-    have h : s.cache (blk parameter data p.1 p.2) = none := hp0
-    simp [stOf, h]
+    simp [stOf, pcache_of_uncached parameter data hp0]
   set Fh : View → ℝ≥0∞ := fun v => grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .hit)
     (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d with hFh
   set Cm : ℝ≥0∞ := grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with hCm
   have hleft : ∀ u, grpAll parameter data (withPair parameter data s p u) excl Ms (G I) d =
-      if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm := by
+      if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm := by
     intro u
     rw [grpAll_perm _ excl _ hperm d]
     simp only [grpAll]
     rw [grpM_withPair_self,
       grp_congr _ _ (fun e => grpAll_withPair_other s p u excl (G I) Ms' hnot e) d]
-    by_cases hl : Landed parameter (blockIndex (u firstCall))
+    by_cases hl : Landed parameter (pairIndex u)
     · simp only [hl, if_true]
       rfl
     · simp only [hl, if_false]
@@ -824,7 +827,7 @@ theorem grpAll_probeG (hw : w ≤ 1) (s : State) (p : Pair) (hp0 : s.cache (pblk
         · subst h; rw [Function.update_self] at hρ; cases hρ
         · rw [Function.update_of_ne h]) X d
   rw [show (fun u => grpAll parameter data (withPair parameter data s p u) excl Ms (G I) d) =
-      fun u => if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm
+      fun u => if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm
       from funext hleft, pairE_landed parameter Fh Cm]
   have hstep := probe_step (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hXmono hXfin d
@@ -853,7 +856,7 @@ theorem sgnM_withPair_self (s : State) (p : Pair) (u : DigestCall → HashOutput
     (F : Multiset View → ℝ≥0∞) (d : Multiset View) :
     sgnM parameter data (withPair parameter data s p u) excl p.1 F d =
       sgn (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
-        (Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (blockIndex (u firstCall)) then .hit else .miss))
+        (Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (pairIndex u) then .hit else .miss))
         (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {viewOf u})) F d := by
   have hext : extOf parameter data (withPair parameter data s p u) excl p.1 =
       Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {viewOf u}) := by
@@ -874,18 +877,17 @@ theorem sgnM_probe (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p 
     pairE (fun u => sgnM parameter data (withPair parameter data s p u) excl p.1 X d) ≤
       sgnM parameter data s excl p.1 X d := by
   have hst : stOf parameter data p.1 s p.2 = .fresh := by
-    have h : s.cache (blk parameter data p.1 p.2) = none := hp0
-    simp [stOf, h]
+    simp [stOf, pcache_of_uncached parameter data hp0]
   set Fh : View → ℝ≥0∞ := fun v => sgn (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .hit)
     (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d with hFh
   set Cm : ℝ≥0∞ := sgn (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with hCm
   have hleft : ∀ u, sgnM parameter data (withPair parameter data s p u) excl p.1 X d =
-      if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm := by
+      if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm := by
     intro u
     rw [sgnM_withPair_self]
-    by_cases hl : Landed parameter (blockIndex (u firstCall))
+    by_cases hl : Landed parameter (pairIndex u)
     · simp only [hl, if_true]
       rfl
     · simp only [hl, if_false]
@@ -894,7 +896,7 @@ theorem sgnM_probe (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p 
         · subst h; rw [Function.update_self] at hρ; cases hρ
         · rw [Function.update_of_ne h]) X d
   rw [show (fun u => sgnM parameter data (withPair parameter data s p u) excl p.1 X d) =
-      fun u => if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm
+      fun u => if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm
       from funext hleft, pairE_landed parameter Fh Cm]
   exact sgn_probe (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hX hXfin d
@@ -904,7 +906,7 @@ theorem sgnM_probe (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p 
 /-- **The new candidate, heavy message.** A new landed pair that is excluded stops the walks of its
 message without disclosing anything. -/
 theorem sgnM_stop (s : State) (p : Pair) (excl : Pair → Prop) (hx : excl p) (u : DigestCall → HashOutput)
-    (hl : Landed parameter (blockIndex (u firstCall))) {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) (d : Multiset View) :
+    (hl : Landed parameter (pairIndex u)) {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) (d : Multiset View) :
     sgnM parameter data (withPair parameter data s p u) excl p.1 X d ≤ sgnM parameter data s excl p.1 X d := by
   rw [sgnM_withPair_self, if_pos hl, if_pos hx]
   exact sgn_stop_le landing_le_one Finset.univ_nonempty _ _ hX d p.2
@@ -1141,7 +1143,7 @@ theorem termH_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : Stat
     (hM : MInv parameter data s Ms) {budget : ℕ} (hT : TotalInv parameter data Qtot s budget) (hb : 1 ≤ budget)
     (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none)
     (L : QueryLog SigningSpec) (excl : Pair → Prop) (hx : excl p) (u : DigestCall → HashOutput)
-    (hl : Landed parameter (blockIndex (u firstCall))) (d : Multiset View) (n k : ℕ) :
+    (hl : Landed parameter (pairIndex u)) (d : Multiset View) (n k : ℕ) :
     termH parameter data Qtot w (withPair parameter data s p u) (addMsg Ms p.1) L excl f d n k ≤
       termH parameter data Qtot w s Ms L excl f d n k := by
   rw [← termH_addMsg hM L excl p.1 f d n k]
@@ -1162,8 +1164,7 @@ theorem termH_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : Stat
       have hperm : Ls.Perm (p.1 :: rest) := List.perm_cons_erase hlight
       have hnot : p.1 ∉ rest := fun h => (List.Nodup.mem_erase_iff hLnd).1 h |>.1 rfl
       have hst : stOf parameter data p.1 s p.2 = .fresh := by
-        have h : s.cache (blk parameter data p.1 p.2) = none := hp0
-        simp [stOf, h]
+        simp [stOf, pcache_of_uncached parameter data hp0]
       have h1 : baseH parameter data Qtot w (withPair parameter data s p u) (addMsg Ms p.1) L excl f d n I =
           grpAll parameter data (withPair parameter data s p u) excl Ls G d :=
         (hsame u I).trans (grpAll_congr _ excl

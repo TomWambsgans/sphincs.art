@@ -313,7 +313,7 @@ theorem termO_newPair_inv {parameter : PublicParameter} {data : PublicData} {w :
     {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : State} {Ms : List Message}
     (hM : MInv parameter data s Ms) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none)
     (L : QueryLog SigningSpec) (u : DigestCall → HashOutput)
-    (hl : Landed parameter (blockIndex (u firstCall))) (hinv : ∀ D, f (D + {viewOf u}) = f D)
+    (hl : Landed parameter (pairIndex u)) (hinv : ∀ D, f (D + {viewOf u}) = f D)
     (d : Multiset View) (n k : ℕ) :
     termO parameter data w (withPair parameter data s p u) (addMsg Ms p.1) L (fun _ => False) f d n k ≤
       termO parameter data w s Ms L (fun _ => False) f d n k := by
@@ -329,8 +329,7 @@ theorem termO_newPair_inv {parameter : PublicParameter} {data : PublicData} {w :
     have hperm : (live L Ms').Perm (p.1 :: rest) := List.perm_cons_erase hmem
     have hnot : p.1 ∉ rest := fun h => (List.Nodup.mem_erase_iff hnd).1 h |>.1 rfl
     have hst : stOf parameter data p.1 s p.2 = .fresh := by
-      have h : s.cache (blk parameter data p.1 p.2) = none := hp0
-      simp [stOf, h]
+      simp [stOf, pcache_of_uncached parameter data hp0]
     rw [grpAll_perm _ _ _ hperm d, grpAll_perm _ _ _ hperm d]
     simp only [grpAll]
     rw [grpM_withPair_self, if_pos hl, if_neg (fun h => h),

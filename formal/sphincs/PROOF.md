@@ -206,19 +206,33 @@ coordinates, 60% and 86% for the layered keys with 6 and 7 coordinates, and 79.5
 
 ## Modeling differences and obligations
 
-- For SHA-256, Rust pads P with zeros to a full 64-byte block, so that its compression is computed once
-  per key: the input is P ‖ 0^48 ‖ A ‖ payload instead of P ‖ A ‖ payload, and the message digest also puts
-  16 zero bytes before the randomizer (P ‖ 0^48 ‖ A ‖ m ‖ 0^16 ‖ R), so that R is alone in the last block.
-  The map from model inputs is: pad P to a block, and, for a digest input (type 12) with a payload of at
-  least 32 bytes, insert 0^16 after its first 32 payload bytes. It is injective (it keeps the length
-  classes apart: below 32 payload bytes stays below, 32 or more becomes 48 or more), so distinct model
-  inputs stay distinct; real queries outside its image get fresh answers, which the model adversary can
-  sample itself. This is argued here, not proved in Lean.
+- The model input is P ‖ ADRS ‖ payload with FIPS 205's 32-byte address. Rust, with every hash, hashes the
+  22-byte compressed address ADRSc instead (the low byte of the layer, the low 8 bytes of the tree, the low
+  byte of the type, the three words): with Keccak-256 P ‖ ADRSc ‖ payload (FIPS 205's SHAKE instance would
+  hash ADRS; the forest takes ADRSc so that a forest WOTS-key leaf fits one Keccak-f block), with SHA-256 and
+  BLAKE2s FIPS 205's SHA2 instance, P padded with zeros to a 64-byte block (compressed once per key), then
+  ADRSc ‖ payload. A value that changes from one try to the next comes after zero bytes up to the end of its
+  block when it would straddle two blocks (the tail pad): 10 before the randomizer of the digest with SHA-256
+  and BLAKE2s (P ‖ 0^48 ‖ ADRSc ‖ m ‖ 0^10 ‖ R), 10 before the counter of the encoding of a 7-coordinate
+  forest key with SHA-256, none otherwise. The map from model inputs is: pad P to a block (SHA-256,
+  BLAKE2s), compress the address, and insert the tail pad, which the hash, the type and the payload length
+  determine. On the inputs of the scheme's own formats it is injective: their addresses are zero in the
+  bytes ADRSc drops (layer < 256, tree < 2^28, type < 256), and each padded type has one payload length per
+  configuration (the digest's 48 bytes become 58 with SHA-256 and BLAKE2s; the encoding's 228 bytes, a
+  7-coordinate key and its counter, become 238 with SHA-256, while its 196, 260 and 20 stay). Every query of the
+  key generation, the signer and the verifier has such a format, so distinct scheme inputs stay distinct;
+  real queries outside the image of these inputs get fresh answers, which the model adversary can sample
+  itself. This is argued here, not proved in Lean. It carries over to the FORS library (scripts/scheme.py
+  costs it; there is no Rust FORS): with Keccak-256 FORS hashes the model input itself (FIPS 205's SHAKE
+  instance), and with SHA-256 and BLAKE2s the same block of P, ADRSc and 10 zero bytes before the
+  digest's randomizer, its encoding inputs (always 20 bytes of payload) taking no pad.
 - Rust's key generation builds the key from one hash of a tag, the configuration and the seed
   (configured_seed in crates/sphincs), so that one seed never gives two configurations the same one-time keys. The model's seed
-  is that value, uniform in the random-oracle model; the extra hash is outside the hash-call counts. For
-  Keccak-256 and BLAKE2s its 52-byte input (53 with 6 or 7 trees) also parses as a model input (P = the tag), so the reduction
-  adds the chance of guessing the 32-byte seed, at most q / 2^256.
+  is that value, uniform in the random-oracle model; the extra hash is outside the hash-call counts. Its
+  input is 52 bytes (53 with 6 or 7 trees) and every input of the scheme is longer (at least 54 bytes with
+  Keccak-256, 102 with SHA-256 and BLAKE2s), so the two never meet; but it is itself outside the image of
+  the scheme's inputs, so the reduction adds the chance that an adversary query hits it, i.e. guesses the
+  32-byte seed: at most q / 2^256, with every hash.
 - Strong unforgeability carries over to byte strings because Rust's Signature::from_bytes and
   to_bytes are inverse bijections at the configuration's length: fixed widths, no padding, every
   counter value accepted (checked by inspection).
@@ -236,13 +250,16 @@ coordinates, 60% and 86% for the layered keys with 6 and 7 coordinates, and 79.5
   entering through a surrogate sibling.
 - The random oracle stands for the hash: its outputs are uniform 32-byte strings, of which the scheme
   keeps 16 bytes. `Scheme/VerificationCost.lean` counts compressions on the model inputs
-  `P ‖ A ‖ payload`: Keccak-256 `n / 136 + 1`, BLAKE2s `⌈n / 64⌉`, SHA-256 `⌈(n − 16 + 9) / 64⌉` plus
-  one block of P per key. Rust absorbs the fixed part of the digest input and of the encoding input
+  `P ‖ ADRS ‖ payload` of `n` bytes, hashed with ADRSc: Keccak-256 `(n − 10) / 136 + 1`, BLAKE2s
+  `⌈(n − 26) / 64⌉` and SHA-256 `⌈(n − 26 + 9) / 64⌉` (the `n − 16 − 10` bytes after the block of P)
+  plus one block of P per key. Rust absorbs the fixed part of the digest input and of the encoding input
   once and pays one compression per grinding attempt and per counter, as the cost model
   `scripts/scheme.py` does.
-- Every hash input is P ‖ A ‖ payload, with the 16-byte address
-  A = `lo` ‖ `hi` ‖ (type + 32·step) ‖ layer ‖ tree ‖ 0^3 (`fieldBytes`), the layer counted from the
-  bottom (`layerByte`). An input determines P, the address and the payload (`fieldInput_injective`,
+- Every hash input is P ‖ ADRS ‖ payload, with FIPS 205's 32-byte address
+  ADRS = layer ‖ tree ‖ type ‖ key pair ‖ chain address or tree height ‖ hash address or tree index, big
+  endian (`fieldBytes`), the layer counted from the bottom (`layerAddress`). The forest's addresses are
+  those of the bottom WOTS+C key that signs its key (FIPS 205's split of the index). An input
+  determines P, the address and the payload (`fieldInput_injective`,
   [Scheme/Domains](LeanForest/Scheme/Domains.lean)), and in-range domains have distinct addresses
   (`hashFields_injective`, [GraphView/Position](LeanForest/GraphView/Position.lean)), so separating
   inputs costs no probability term. The root is not hashed in the digest (P binds the key).

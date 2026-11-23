@@ -254,7 +254,7 @@ without disclosing anything: its forecast in the new state is at most its foreca
 theorem termO_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : State} {Ms : List Message}
     (hM : MInv parameter data s Ms) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none)
     (L : QueryLog SigningSpec) (excl : Pair → Prop) (hx : excl p) (u : DigestCall → HashOutput)
-    (hl : Landed parameter (blockIndex (u firstCall))) (d : Multiset View) (n k : ℕ) :
+    (hl : Landed parameter (pairIndex u)) (d : Multiset View) (n k : ℕ) :
     termO parameter data w (withPair parameter data s p u) (addMsg Ms p.1) L excl f d n k ≤
       termO parameter data w s Ms L excl f d n k := by
   rw [← termO_addMsg hM L excl p.1 f d n k]
@@ -268,8 +268,7 @@ theorem termO_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : Stat
     have hperm : (live L Ms').Perm (p.1 :: rest) := List.perm_cons_erase hmem
     have hnot : p.1 ∉ rest := fun h => (List.Nodup.mem_erase_iff hnd).1 h |>.1 rfl
     have hst : stOf parameter data p.1 s p.2 = .fresh := by
-      have h : s.cache (blk parameter data p.1 p.2) = none := hp0
-      simp [stOf, h]
+      simp [stOf, pcache_of_uncached parameter data hp0]
     rw [grpAll_perm _ excl _ hperm d, grpAll_perm _ excl _ hperm d]
     simp only [grpAll]
     rw [grpM_withPair_self, if_pos hl, if_pos hx,
@@ -372,7 +371,7 @@ theorem lam_mono {Lmax ℓ ℓ' k k' : ℕ} (hℓ : ℓ ≤ ℓ') (hk : k ≤ k'
 
 /-- **The cap term is a martingale under a new pair.** -/
 theorem lam_newPair (parameter : PublicParameter) (Lmax ℓ k : ℕ) :
-    pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) k else lam Lmax ℓ k) =
+    pairE (fun u => if Landed parameter (pairIndex u) then lam Lmax (ℓ + 1) k else lam Lmax ℓ k) =
       lam Lmax ℓ (k + 1) := by
   have h := pairE_landed parameter (fun _ => lam Lmax (ℓ + 1) k) (lam Lmax ℓ k)
   rw [freshAvg_const _ Finset.univ_nonempty] at h
@@ -416,21 +415,27 @@ theorem rate_of_fair {Cmax Lmax : ℕ} (hfair : FairS w Cmax Lmax) (s : State) (
   have hid := idMass_ge (σ := (nextRand (data.steps m))) (p := landing) (A := digestAttemptLimit) landing_le_one
     (stOf parameter data m s)
     (fun x j h0 hj => nextRand_pow_ne (data.steps m) x j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num)))
-  have hcc : (Finset.univ.filter fun r => stOf parameter data m s r ≠ .fresh).card = cachedCount parameter data m s := by
+  have hcc : (Finset.univ.filter fun r => stOf parameter data m s r ≠ .fresh).card ≤ cachedCount parameter data m s := by
     unfold cachedCount
-    refine congrArg Finset.card (Finset.filter_congr fun ρ _ => ?_)
-    simp only [stOf]
-    cases s.cache (blk parameter data m ρ) with
-    | none => simp
-    | some u0 => by_cases hl : Landed parameter (blockIndex u0) <;> simp [hl]
+    refine Finset.card_le_card fun ρ hρ => ?_
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hρ ⊢
+    intro h0
+    apply hρ
+    simp [stOf, pcache_of_uncached (p := (m, ρ)) parameter data h0]
   have hlc : (Finset.univ.filter fun r => stOf parameter data m s r = .hit).card = landedCount parameter data m s := by
     unfold landedCount
     refine congrArg Finset.card (Finset.filter_congr fun ρ _ => ?_)
     simp only [stOf]
-    cases s.cache (blk parameter data m ρ) with
+    cases pcache parameter data m s ρ with
     | none => simp
-    | some u0 => by_cases hl : Landed parameter (blockIndex u0) <;> simp [hl]
-  rw [hcc, hlc] at hid
+    | some u => by_cases hl : Landed parameter (pairIndex u) <;> simp [hl]
+  rw [hlc] at hid
+  replace hid : landing ≤ landing * idMass (nextRand (data.steps m)) landing digestAttemptLimit
+        (stOf parameter data m s) +
+      landing * ((cachedCount parameter data m s : ℝ≥0∞) * (Fintype.card Randomness : ℝ≥0∞)⁻¹) +
+      (landedCount parameter data m s : ℝ≥0∞) * (1 - landing) * (Fintype.card Randomness : ℝ≥0∞)⁻¹ := by
+    refine le_trans hid ?_
+    gcongr
   rw [tsub_le_iff_right]
   refine le_trans hid ?_
   unfold idMassM
@@ -494,7 +499,7 @@ theorem coreO_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
     · exact termO_newPair hw (witness_props _) hM p hp0 L _ hrate d n k
     · simp only [pairE_const, le_refl]
   -- the candidate of the new pair
-  have hnew : ∀ u, Landed parameter (blockIndex (u firstCall)) →
+  have hnew : ∀ u, Landed parameter (pairIndex u) →
       candO parameter data w Fail (withPair parameter data s p u) Ms' L d n k p ≤
         (if (viewOf u).1 ∈ Fail then 1 else 0) + Wp (viewOf u) := by
     intro u hl
@@ -511,7 +516,7 @@ theorem coreO_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
       exact bot_le
   have hpoint : ∀ u, coreO parameter data w b0 Fail (withPair parameter data s p u)
       (addPair parameter P p u) Ms' L d n k ≤
-      ((if Landed parameter (blockIndex (u firstCall)) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
+      ((if Landed parameter (pairIndex u) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
           else 0) +
         (P.map fun q => candO parameter data w Fail (withPair parameter data s p u) Ms' L d n k q).sum) +
       k * (hValueO parameter data w b0 (withPair parameter data s p u) Ms' L d n k + φ) + n * φ := by
@@ -519,13 +524,13 @@ theorem coreO_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
     unfold coreO
     refine add_le_add (add_le_add ?_ le_rfl) le_rfl
     unfold addPair
-    by_cases hl : Landed parameter (blockIndex (u firstCall))
+    by_cases hl : Landed parameter (pairIndex u)
     · rw [if_pos hl, if_pos hl, List.map_cons, List.sum_cons]
       exact add_le_add (hnew u hl) le_rfl
     · rw [if_neg hl, if_neg hl, zero_add]
   refine le_trans (pairE_mono hpoint) ?_
   simp only [pairE_add, pairE_const_mul, pairE_const, pairE_list_sum]
-  have h1 : pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then
+  have h1 : pairE (fun u => if Landed parameter (pairIndex u) then
       (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u) else 0) =
       landing * (φ + freshAvg Finset.univ Wp) := by
     rw [pairE_landed parameter (fun v => (if v.1 ∈ Fail then 1 else 0) + Wp v) 0, mul_zero, add_zero, freshAvg_add]
@@ -571,18 +576,42 @@ theorem same_blocks {x : HashInput} {s s' : State} (hext : Extends s s') (hother
       rw [hv]; exact hext.1 _ v hv
   · exact hother _ (Ne.symm hx)
 
-/-- A landed pair keeps every one of its blocks in a grown state. -/
-theorem landed_blocks {s s' : State} (hext : Extends s s') {P : List Pair}
-    (hP : PInv parameter data s P) {q : Pair} (hq : LandedIn parameter data s q) (call : DigestCall) :
+/-- Every block of every pair is kept when the step's input is no block of an uncached pair and the
+cached pairs are whole. -/
+theorem same_all_blocks {x : HashInput} {s s' : State} (hext : Extends s s')
+    (hother : ∀ y, y ≠ x → s'.cache y = s.cache y)
+    (hnot : ¬∃ (p : Pair) (call : DigestCall), x = pblk parameter data p call ∧
+      s.cache (pblk parameter data p firstCall) = none)
+    (hwhole : ∀ p, s.cache (pblk parameter data p firstCall) ≠ none →
+      ∀ call, s.cache (pblk parameter data p call) ≠ none) (q : Pair) (call : DigestCall) :
     s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) := by
-  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 (hP.all q hq call)
+  by_cases hx : x = pblk parameter data q call
+  · by_cases hn : s.cache (pblk parameter data q firstCall) = none
+    · exact absurd ⟨q, call, hx, hn⟩ hnot
+    · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 (hwhole q hn call)
+      rw [hv]; exact hext.1 _ v hv
+  · exact hother _ (Ne.symm hx)
+
+/-- A cached pair keeps every one of its blocks in a grown state: it is cached whole. -/
+theorem landed_blocks {s s' : State} (hext : Extends s s') {P : List Pair}
+    (hP : PInv parameter data s P) {q : Pair} (hq : s.cache (pblk parameter data q firstCall) ≠ none)
+    (call : DigestCall) :
+    s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) := by
+  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 (hP.whole q hq call)
   rw [hv]; exact hext.1 _ v hv
+
+/-- A landed pair's first block is cached. -/
+theorem first_of_landedIn {s : State} {q : Pair} (hq : LandedIn parameter data s q) :
+    s.cache (pblk parameter data q firstCall) ≠ none := by
+  obtain ⟨u, hu, -⟩ := hq
+  rw [pcache_cached hu firstCall]
+  exact Option.some_ne_none _
 
 /-- The groups see the state only through the index blocks and the views of the landed pairs: the
 disclosure of a group is read at its hits alone. -/
 theorem grpAll_blocks {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     (excl : Pair → Prop) (F : Multiset View → ℝ≥0∞) :
     ∀ (Ms : List Message) (d : Multiset View), grpAll parameter data s' excl Ms F d = grpAll parameter data s excl Ms F d
@@ -590,21 +619,24 @@ theorem grpAll_blocks {s s' : State}
   | m :: Ms, d => by
       have hst : stOf parameter data m s' = stOf parameter data m s := by
         funext ρ
-        have := h (m, ρ)
         simp only [stOf]
-        rw [show s'.cache (blk parameter data m ρ) = s.cache (blk parameter data m ρ) from this]
+        by_cases hn : s.cache (pblk parameter data (m, ρ) firstCall) = none
+        · rw [pcache_of_uncached (p := (m, ρ)) parameter data hn,
+            pcache_of_uncached (p := (m, ρ)) parameter data ((h (m, ρ)).trans hn)]
+        · rw [show pcache parameter data m s' ρ = pcache parameter data m s ρ from
+            pcache_congr (p := (m, ρ)) parameter data (hv (m, ρ) hn)]
       have hx : ∀ ρ, stOf parameter data m s ρ = .hit →
           extOf parameter data s' excl m ρ = extOf parameter data s excl m ρ := by
         intro ρ hρ
         unfold extOf
-        rw [pview_congr parameter data (hv (m, ρ) (landedIn_of_stOf_hit hρ))]
+        rw [pview_congr parameter data (hv (m, ρ) (first_of_landedIn (landedIn_of_stOf_hit hρ)))]
       simp only [grpAll, grpM]
       rw [grp_congr _ _ (fun e => grpAll_blocks h hv excl F Ms e) d, hst]
       exact grp_congr_ext _ hx _ d
 
 theorem termO_blocks {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     (Ms : List Message) (L : QueryLog SigningSpec) (excl : Pair → Prop) (f : Multiset View → ℝ≥0∞) (d : Multiset View)
     (n k : ℕ) : termO parameter data w s' Ms L excl f d n k = termO parameter data w s Ms L excl f d n k := by
@@ -615,13 +647,13 @@ theorem termO_blocks {s s' : State}
 
 theorem coreO_blocks {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) (n k : ℕ) :
     coreO parameter data w b0 Fail s' P Ms L d n k = coreO parameter data w b0 Fail s P Ms L d n k := by
   have hpv : ∀ q ∈ P, pview parameter data s' q = pview parameter data s q :=
-    fun q hq => pview_congr parameter data (hv q (hPl q hq))
+    fun q hq => pview_congr parameter data (hv q (first_of_landedIn (hPl q hq)))
   unfold coreO hValueO candO candValueO
   rw [termO_blocks w h hv, List.map_congr_left fun q hq => by rw [hpv q hq, termO_blocks w h hv]]
 
@@ -638,7 +670,7 @@ variable (tg : Targeting HashInput HashOutput Coordinate) (initial : HiddenOutsi
 /-- A grown state with the same digest blocks has no larger potential. -/
 theorem potO_grow (hw : w ≤ 1) (Lmax : ℕ) {s s' : State} (hext : Extends s s')
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
+    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) {k k' : ℕ} (hk : k ≤ k') :
@@ -713,8 +745,7 @@ theorem forsCover_mono (parameter : PublicParameter) (root : Digest) (outcome : 
   refine ⟨hvalid, digest, ?_, hrest⟩
   unfold HiddenBridge.cachedDigest at hdig ⊢
   cases hall : Completeness.allSome (α := fun _ => HashOutput) (fun call : DigestCall =>
-      cc (tweakableHashInput parameter (.message call)
-        (messageDigestPayload root outcome.1.message outcome.1.signature.randomness))) with
+      cc (messageDigestInput parameter root outcome.1.message outcome.1.signature.randomness call)) with
   | none => rw [hall] at hdig; cases hdig
   | some u =>
       rw [allSome_of_eq _ u fun call => hgrow _ _ (HiddenBridge.allSome_some hall call)]
@@ -813,7 +844,7 @@ theorem new_pair_boundO {Cmax : ℕ} (hfair : FairS w Cmax Lmax) (hQ : Qtot ≤ 
     by_cases hlive : MsgLive L p.1
     · have hl : ∀ u : DigestCall → HashOutput,
           lam Lmax (livePairs L (addPair parameter P p u)).length (budget - 1) =
-          if Landed parameter (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) (budget - 1)
+          if Landed parameter (pairIndex u) then lam Lmax (ℓ + 1) (budget - 1)
           else lam Lmax ℓ (budget - 1) := by
         intro u
         unfold addPair livePairs
@@ -899,7 +930,7 @@ theorem goodO_ordinary (hparse : ∀ p call, model.parse (pblk parameter data p 
             have hblocks := same_blocks (parameter := parameter) (data := data) hext
               (ordinaryStep_cache_ne model x s r hr) hnew
             obtain ⟨hP', -⟩ := same_items parameter data hext (ordinaryStep_cache_ne model x s r hr) hnew hP
-            have hland : ∀ q, LandedIn parameter data s q → ∀ call,
+            have hland : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
                 r.2.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) :=
               fun q hq call => landed_blocks hext hP hq call
             have hcnt : CountInv parameter data Qtot r.2 (budget - 1) := by
@@ -937,20 +968,17 @@ theorem goodO_pure (hw : w ≤ 1) (L : QueryLog SigningSpec) (forgery : Forgery)
   cases h0 : pcache parameter data q.1 s q.2 with
   | none =>
       have h0' : (Completeness.allSome (α := fun _ => HashOutput) fun call : DigestCall =>
-          s.cache (tweakableHashInput parameter (.message call)
-            (messageDigestPayload data.root forgery.message forgery.signature.randomness))) = none := h0
+          s.cache (messageDigestInput parameter data.root forgery.message forgery.signature.randomness call)) = none := h0
       rw [h0'] at hdig; cases hdig
   | some a =>
       have h0' : (Completeness.allSome (α := fun _ => HashOutput) fun call : DigestCall =>
-          s.cache (tweakableHashInput parameter (.message call)
-            (messageDigestPayload data.root forgery.message forgery.signature.randomness))) = some a := h0
+          s.cache (messageDigestInput parameter data.root forgery.message forgery.signature.randomness call)) = some a := h0
       rw [h0'] at hdig
       have hdig' : truncateMessageDigest a = digest := by
         simpa using hdig
       subst hdig'
       have hlanded : LandedIn parameter data s q :=
-        ⟨a firstCall, first_of_pcache parameter data h0,
-          by rwa [digestIndex_truncate] at hland⟩
+        ⟨a, h0, hland⟩
       have hqP := (hP.mem q).2 hlanded
       have hv : pview parameter data s q = Lifetime.localDigestView (truncateMessageDigest a) := by
         simp only [pview, h0, Option.elim, viewOf]
@@ -1042,42 +1070,37 @@ theorem sign_paramsS (hparse : ∀ p call, model.parse (pblk parameter data p ca
       s.cache (pblk parameter data q call) = some u →
       out.2.cache (pblk parameter data q call) = some u := fun q call u h => hext.1 _ u h
   refine ⟨fun x v hx => hext.1 x v (hprep x v hx),
-    ⟨?_, fun q => ?_, fun q hq call => ?_, fun q hq call => ?_⟩, ?_, ?_, ?_, ?_⟩
+    ⟨?_, fun q => ?_, fun q hq call => ?_, fun q hq call => ?_, fun q hq call => ?_⟩, ?_, ?_, ?_, ?_⟩
   · refine List.nodup_append.2 ⟨newPairs_nodup parameter data m s out.2, hP.nodup, fun a ha b hb hab => ?_⟩
     subst hab
     obtain ⟨_, h0, _⟩ := (mem_newPairs parameter data m s).1 ha
     obtain ⟨u, hu, _⟩ := (hP.mem a).1 hb
-    rw [h0] at hu; cases hu
+    rw [pcache_of_uncached parameter data h0] at hu; cases hu
   · rw [List.mem_append, mem_newPairs]
     constructor
     · rintro (⟨_, _, hl⟩ | hq)
       · exact hl
       · obtain ⟨u0, h0, hl⟩ := (hP.mem q).1 hq
-        exact ⟨u0, hgrow q firstCall u0 h0, hl⟩
+        exact ⟨u0, pcache_of_cached parameter data fun call =>
+          hgrow q call (u0 call) (cached_of_pcache parameter data h0 call), hl⟩
     · rintro ⟨u0, h0, hl⟩
-      cases hs0 : s.cache (pblk parameter data q firstCall) with
-      | none =>
-          left
-          refine ⟨?_, rfl, ⟨u0, h0, hl⟩⟩
-          by_contra hm
-          rw [hother q hm firstCall, hs0] at h0
-          cases h0
-      | some u =>
-          right
-          have := hgrow q firstCall u hs0
-          rw [h0] at this
-          cases this
-          exact (hP.mem q).2 ⟨u0, hs0, hl⟩
+      by_cases hs0 : s.cache (pblk parameter data q firstCall) = none
+      · left
+        refine ⟨?_, hs0, ⟨u0, h0, hl⟩⟩
+        by_contra hm
+        have h0' := cached_of_pcache parameter data h0 firstCall
+        rw [hother q hm firstCall, hs0] at h0'
+        cases h0'
+      · right
+        have hall : ∀ call, s.cache (pblk parameter data q call) = some (u0 call) := by
+          intro call
+          obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 (hP.whole q hs0 call)
+          have h1 := hgrow q call v hv
+          rw [cached_of_pcache parameter data h0 call] at h1
+          rw [hv, h1]
+        exact (hP.mem q).2 ⟨u0, pcache_of_cached parameter data hall, hl⟩
   · -- a landed pair of `out.2` has every block
-    obtain ⟨u0, h0, hl⟩ := hq
-    by_cases hm : q.1 = m
-    · obtain ⟨q1, q2⟩ := q
-      simp only at hm
-      subst hm
-      exact Option.ne_none_iff_isSome.2 ((hpinv q2).2 u0 h0 hl call)
-    · have hland : LandedIn parameter data s q := ⟨u0, by rw [← hother q hm firstCall]; exact h0, hl⟩
-      rw [hother q hm call]
-      exact hP.all q hland call
+    exact landedIn_all parameter data hq call
   · -- a pair of `out.2` without its index block has no block
     by_cases hm : q.1 = m
     · obtain ⟨q1, q2⟩ := q
@@ -1087,6 +1110,16 @@ theorem sign_paramsS (hparse : ∀ p call, model.parse (pblk parameter data p ca
     · rw [hother q hm call]
       rw [hother q hm firstCall] at hq
       exact hP.first q hq call
+  · -- a pair of `out.2` with its index block has every block
+    by_cases hm : q.1 = m
+    · obtain ⟨q1, q2⟩ := q
+      simp only at hm
+      subst hm
+      obtain ⟨u0, h0⟩ := Option.ne_none_iff_exists'.1 hq
+      exact Option.ne_none_iff_isSome.2 ((hpinv q2).2 u0 h0 call)
+    · rw [hother q hm call]
+      rw [hother q hm firstCall] at hq
+      exact hP.whole q hq call
   · refine ⟨addMsg_nodup hM.nodup _, fun m' ρ hne => ?_⟩
     by_cases hm' : m' = m
     · rw [hm']; exact mem_addMsg_self _ _
@@ -1110,8 +1143,7 @@ theorem sign_paramsS (hparse : ∀ p call, model.parse (pblk parameter data p ca
           rcases hsel.2.2.1 with hn | he
           · have hnew : (m, ρs) ∈ newPairs parameter data m s out.2 :=
               (mem_newPairs parameter data m s).2
-                ⟨rfl, hn, ⟨u firstCall, cached_of_pcache (p := (m, ρs)) parameter data hsel.1 firstCall,
-                  hsel.2.1⟩⟩
+                ⟨rfl, hn, ⟨u, hsel.1, hsel.2.1⟩⟩
             refine Multiset.mem_add.2 (Or.inl (Multiset.mem_add.2 (Or.inr ?_)))
             rw [Multiset.mem_coe, ← hv]
             exact List.mem_map_of_mem hnew
@@ -1233,7 +1265,8 @@ theorem grpAll_blocksOn {parameter : PublicParameter} {data : PublicData} {s s' 
       have hst : stOf parameter data m s' = stOf parameter data m s := by
         funext ρ
         simp only [stOf]
-        rw [show s'.cache (blk parameter data m ρ) = s.cache (blk parameter data m ρ) from hm ρ firstCall]
+        rw [show pcache parameter data m s' ρ = pcache parameter data m s ρ from
+          pcache_congr (p := (m, ρ)) parameter data (hm ρ)]
       have hext : extOf parameter data s' excl m = extOf parameter data s excl m := by
         funext ρ
         unfold extOf
@@ -1323,13 +1356,13 @@ variable {parameter data w b0 Fail m s P Ms L d}
 theorem freshNewWeight_ge {out : Run HashInput Coordinate (Option Signature) × State} {r : Option Signature}
     (hres : out.1.1 = some r) {ρ : Randomness} {u : DigestCall → HashOutput}
     (hs0 : s.cache (blk parameter data m ρ) = none) (h0 : pcache parameter data m out.2 ρ = some u)
-    (hl : Landed parameter (blockIndex (u firstCall))) (g : View → ℝ≥0∞) :
+    (hl : Landed parameter (pairIndex u)) (g : View → ℝ≥0∞) :
     g (viewOf u) ≤ freshNewWeight parameter data m s g out := by
   unfold freshNewWeight
   rw [if_pos (by rw [hres]; rfl)]
   refine le_trans (le_of_eq ?_) (Finset.single_le_sum (f := fun ρ' => if s.cache (blk parameter data m ρ') = none then
     (pcache parameter data m out.2 ρ').elim 0 (fun w =>
-      if Landed parameter (blockIndex (w firstCall)) then g (viewOf w) else 0) else 0)
+      if Landed parameter (pairIndex w) then g (viewOf w) else 0) else 0)
     (fun _ _ => bot_le) (Finset.mem_univ ρ))
   simp only [hs0, h0, Option.elim, if_true, if_pos hl]
 

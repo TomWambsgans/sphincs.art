@@ -93,12 +93,8 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
     targetingA_msgF parameterOutput fixed highs remaining prepared.1 x h
   have hparse : ∀ p call, model.parse (pblk param data p call) = none := fun p call => by
     rw [hmodel, sampleModel_parse]
-    cases h : HiddenGraph.parse param (candidateActive param) (pblk param data p call) with
-    | none => rfl
-    | some qq =>
-        exfalso
-        obtain ⟨hx, -⟩ := (parse_some_iff _ _ _ qq).1 h
-        exact msg_not_graph param qq.1.position _ _ (msgInput_digestInput param data.root p.1 p.2 call) hx
+    rw [show HiddenGraph.parse param (candidateActive param) (pblk param data p call) = none from
+      parse_digest_none _ _ _ _ _ _ _]
   have hdigest : ∀ p call, tgA.digest (pblk param data p call) := fun p call =>
     msgInput_digestInput param data.root p.1 p.2 call
   have hclean : ∀ p call, prepared.2 (pblk param data p call) = none := fun p call =>

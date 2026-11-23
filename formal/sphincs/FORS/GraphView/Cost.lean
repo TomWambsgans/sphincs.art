@@ -44,13 +44,13 @@ attribute [local irreducible] firstEncoding ReferenceChoice.search encodingAttem
   Seeded.forsKey Seeded.forsOpen Seeded.treePath Seeded.otsSignFrom Seeded.signLayer
   chainWalk sequenceFin encode Seeded.treeRoot Seeded.forsNode
 
-/-- The cost of the FORS key: the two top nodes of every tree. -/
-def forsKeyCost : Nat := forsTrees * (2 * (5 * 2 ^ (forsHeight - 2) - 1))
+/-- The cost of the FORS key: the root of every tree, then `T_k`. -/
+def forsKeyCost : Nat := forsTrees * (3 * 2 ^ forsHeight - 1) + 1
 
-/-- The cost of opening one tree: the derivation of the opened pair and the sibling leaf, then the
-path nodes above level 0. -/
+/-- The cost of opening one tree: the derivation of the opened secret, then the path nodes, a node
+at height `z` costing `3 · 2^z - 1`. -/
 def treeOpenCost : Nat :=
-  2 + ∑ level : Fin forsHeight, if level.val = 0 then 0 else 5 * 2 ^ (level.val - 1) - 1
+  1 + ∑ level : Fin forsHeight, (3 * 2 ^ level.val - 1)
 
 theorem hashCalls_forsKey_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (seed : MasterSeed) :
@@ -61,17 +61,11 @@ theorem hashCalls_treeOpen_exact (f : QueryImpl HashSpec Id) (parameter : Public
     (index : Index) (κ : FTree) (leaf : FLeaf) (seed : MasterSeed) :
     hashCalls f (Seeded.treeOpen parameter index κ leaf seed : OracleComp HashSpec TreeOpening) =
       treeOpenCost := by
-  rw [Seeded.treeOpen, hashCalls_bind, hashCalls_deriveOutput, hashCalls_bind, forsLeafHash,
-    hashCalls_tweakableHash, hashCalls_bind, hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero,
-    ← Nat.add_assoc, treeOpenCost]
+  rw [Seeded.treeOpen, hashCalls_bind, Seeded.forsSecret, hashCalls_deriveKey, hashCalls_bind,
+    hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero, treeOpenCost]
   congr 1
   refine Finset.sum_congr rfl fun level _ => ?_
-  by_cases h0 : level.val = 0
-  · rw [if_pos h0, if_pos h0, hashCalls_pure]
-  · rw [if_neg h0, if_neg h0]
-    obtain ⟨level', hl⟩ : ∃ level', level.val = level' + 1 := ⟨level.val - 1, by omega⟩
-    rw [hl, hashCalls_forsNode f parameter index κ seed _ _ (by have := level.isLt; omega),
-      Nat.add_sub_cancel]
+  exact hashCalls_forsNode f parameter index κ seed _ _ (Nat.le_of_lt level.isLt)
 
 /-- Opening FORS costs `k` tree openings. -/
 theorem hashCalls_forsOpen_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -81,14 +75,14 @@ theorem hashCalls_forsOpen_exact (f : QueryImpl HashSpec Id) (parameter : Public
   simp only [Seeded.forsOpen, hashCalls_sequenceFin, hashCalls_treeOpen_exact, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
-/-- The published values of a WOTS+C signature cost `32 + 128 = 160` calls: the 32 seed derivations
+/-- The published values of a WOTS+C signature cost `64 + 128 = 192` calls: the 64 seed derivations
 of the chain starts and the 128 chain steps of a codeword. -/
 theorem hashCalls_published_values (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) (word : Encoding)
     (hword : TargetSum.Valid word) :
     hashCalls f (do
       let secrets ← (Seeded.otsSecrets parameter lay tree leaf seed : OracleComp HashSpec (ChainIndex → Digest))
-      sequenceFin fun chain => chainWalk parameter lay tree leaf chain 0 (word chain).val (secrets chain)) = 160 := by
+      sequenceFin fun chain => chainWalk parameter lay tree leaf chain 0 (word chain).val (secrets chain)) = 192 := by
   simp only [hashCalls_sequenceFin, hashCalls_bind, hashCalls_otsSecrets]
   have hwalk (chain : ChainIndex) (value : Digest) :
       hashCalls f (chainWalk parameter lay tree leaf chain 0 (word chain).val value :
@@ -96,7 +90,7 @@ theorem hashCalls_published_values (f : QueryImpl HashSpec Id) (parameter : Publ
     hashCalls_chainWalk f parameter lay tree leaf chain 0 (word chain).val value
       (by have := (word chain).isLt; omega)
   simp only [hwalk]
-  change 32 + TargetSum.sum word = 160
+  change 64 + TargetSum.sum word = 192
   rw [show TargetSum.sum word = targetSum from hword]
   rfl
 
@@ -121,7 +115,7 @@ theorem hashCalls_otsSignFrom_search (f : QueryImpl HashSpec Id) (parameter : Pu
     hashCalls f (Seeded.otsSignFrom parameter lay tree leaf seed message attempts start :
       OracleComp HashSpec (Option (Counter × (ChainIndex → Digest)))) =
       hashCalls f (ReferenceChoice.search parameter lay tree leaf message attempts start) +
-        if (firstEncoding f parameter lay tree leaf message attempts start).isSome then 160 else 0 := by
+        if (firstEncoding f parameter lay tree leaf message attempts start).isSome then 192 else 0 := by
   induction attempts generalizing start with
   | zero => simp only [Seeded.otsSignFrom, ReferenceChoice.search, firstEncoding, hashCalls_pure,
       Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
@@ -145,7 +139,7 @@ theorem hashCalls_otsSignFrom_search (f : QueryImpl HashSpec Id) (parameter : Pu
 /-- The cost of the authentication path of a layer: kept nodes below `keptHeight`, one derivation
 per surrogate above. -/
 def treePathCost (lay : Layer) : Nat :=
-  ∑ level : Fin (layerHeight lay), if level.val < keptHeight lay then 226 * 2 ^ level.val - 1 else 1
+  ∑ level : Fin (layerHeight lay), if level.val < keptHeight lay then 258 * 2 ^ level.val - 1 else 1
 
 theorem hashCalls_treePath_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) :
@@ -159,10 +153,10 @@ theorem hashCalls_treePath_exact (f : QueryImpl HashSpec Id) (parameter : Public
   · have hlevel : level.val < maxLayerHeight := level.isLt.trans_le (layerHeight_le lay)
     simp only [Seeded.surrogate, dif_pos hlevel, hashCalls_deriveKey]
 
-/-- The cost of a key's message: the root of a whole tree of height 6 below it, or the FORS key
-of its instance at the bottom layer. -/
+/-- The cost of a key's message: the root of a whole tree of height `lowerHeight` below it, or the
+FORS key of its instance at the bottom layer. -/
 def keyMessageCost (lay : Layer) : Nat :=
-  if lay.val + 1 < numLayers then 226 * 2 ^ lowerHeight - 1 else forsKeyCost
+  if lay.val + 1 < numLayers then 258 * 2 ^ lowerHeight - 1 else forsKeyCost
 
 set_option maxRecDepth 100000 in
 theorem hashCalls_keyMessage (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -186,7 +180,7 @@ theorem hashCalls_signLayer_exact (f : QueryImpl HashSpec Id) (sk : Seeded.Secre
         (leafIndexAt index lay) (Completeness.layerMessageValue f sk index lay) encodingAttemptLimit 0) +
       if (firstEncoding f sk.parameter lay (treeIndexAt index lay) (leafIndexAt index lay)
         (Completeness.layerMessageValue f sk index lay) encodingAttemptLimit 0).isSome then
-          160 + treePathCost lay else 0 := by
+          192 + treePathCost lay else 0 := by
   unfold Completeness.layerMessageValue
   rw [Seeded.signLayer, hashCalls_bind, Seeded.layerMessage, hashCalls_keyMessage]
   simp only [Seeded.otsSign, hashCalls_bind, hashCalls_otsSignFrom_search,
@@ -206,7 +200,7 @@ noncomputable def layerHashCost (f : QueryImpl HashSpec Id) (parameter : PublicP
   keyMessageCost lay + hashCalls f (layerSearch parameter data index lay) +
     if (firstEncoding f parameter lay (treeIndexAt index lay) (leafIndexAt index lay)
       (data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay)) encodingAttemptLimit 0).isSome
-    then 160 + treePathCost lay else 0
+    then 192 + treePathCost lay else 0
 
 /-- Whether the counter search of the layer `lay` of a signature succeeds. -/
 noncomputable def layerFound (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -228,17 +222,18 @@ theorem hashCalls_finishSign_exact (f : QueryImpl HashSpec Id) (parameter : Publ
     (seed : MasterSeed) (data : PublicData) (hdata : DataCorrect f parameter seed data)
     (message : Message) (randomness : Randomness)
     (hland : Landed parameter (digestIndex (evalWithAnswerFn f
-      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest)))) :
-    hashCalls f (Seeded.finishSign ⟨seed, parameter, data.root⟩ message randomness) =
+      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest))))
+    {prf : HashOutput} :
+    hashCalls f (Seeded.finishSign ⟨seed, parameter, data.root, prf⟩ message randomness) =
       finishHashCost f parameter data message randomness := by
   simp only [Seeded.finishSign, hashCalls_bind, hashCalls_messageDigest, hashCalls_forsOpen_exact,
     finishHashCost]
   generalize digestIndex (evalWithAnswerFn f (messageDigest parameter data.root message randomness :
     OracleComp HashSpec MessageDigest)) = index at hland ⊢
-  have hmsg : ∀ lay : Layer, Completeness.layerMessageValue f ⟨seed, parameter, data.root⟩ index lay =
+  have hmsg : ∀ lay : Layer, Completeness.layerMessageValue f ⟨seed, parameter, data.root, prf⟩ index lay =
       data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay) := fun lay =>
     (hdata.keyMessage lay _ _ ⟨index, hland, rfl, rfl⟩).symm
-  have hlayers : hashCalls f (sequenceLayers fun lay => Seeded.signLayer ⟨seed, parameter, data.root⟩ index lay) =
+  have hlayers : hashCalls f (sequenceLayers fun lay => Seeded.signLayer ⟨seed, parameter, data.root, prf⟩ index lay) =
       seqCost (layerFound f parameter data index) (layerHashCost f parameter data index) := by
     rw [hashCalls_sequenceLayers]
     congr 1
@@ -249,7 +244,7 @@ theorem hashCalls_finishSign_exact (f : QueryImpl HashSpec Id) (parameter : Publ
       rw [hashCalls_signLayer_exact, hmsg lay]
       rfl
   rw [← hlayers]
-  cases evalWithAnswerFn f (sequenceLayers fun lay => Seeded.signLayer ⟨seed, parameter, data.root⟩
+  cases evalWithAnswerFn f (sequenceLayers fun lay => Seeded.signLayer ⟨seed, parameter, data.root, prf⟩
       index lay) <;> simp only [hashCalls_pure] <;> omega
 
 end FORS.Security.GraphView

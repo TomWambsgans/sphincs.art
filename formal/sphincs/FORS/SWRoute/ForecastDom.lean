@@ -216,7 +216,7 @@ theorem PiC_le_m (hH : totalHeight = subtreeHeight) (hw : wbar ≤ 1) (s : State
       (tp.q : ℝ) * (landing * wbar).toReal / 2 ^ subtreeHeight ≤ tp.μ)
     (hcoin : CoinCond subtreeHeight forsTrees forsHeight capFloor tp.q (tp.μ : ℝ) tp.n0)
     (hknown : KnownInv s d) (f : FIn) (hsurv : SurvivesAt K root s f) (hok : PatOK K.p data s tp.q L P)
-    (hD : (discAt d (localIdx f.index)).card < tp.n0) (hm1 : tp.m < 1)
+    (hroot : root = data.root) (hD : (discAt d (localIdx f.index)).card < tp.n0) (hm1 : tp.m < 1)
     (hX : ((P.filter fun p => decide (Unsigned L p)).map
       fun p => wQφ (cellOfF f) (discAt d (localIdx f.index)) tp.φ (pview K.p data s p)).sum ≤
         tp.thr (discAt d (localIdx f.index)).card) :
@@ -242,7 +242,7 @@ theorem PiC_le_m (hH : totalHeight = subtreeHeight) (hw : wbar ≤ 1) (s : State
     intro p hp
     have hpP : p ∈ P := (List.mem_filter.1 hp).1
     by_cases hop : Opens c' (pview K.p data s p)
-    · have hr : 1 ≤ missing c' Q (pview K.p data s p) := missing_pos K root data hH hP hknown hsurv hpP hop
+    · have hr : 1 ≤ missing c' Q (pview K.p data s p) := missing_pos K root data hH hP hknown hsurv hpP hop hroot
       have hnotQ : pview K.p data s p ∉ Q := fun h => by
         have h0 : missing c' Q (pview K.p data s p) = 0 := missing_zero_of_mem h
         omega
@@ -320,7 +320,7 @@ theorem PiC_le_m (hH : totalHeight = subtreeHeight) (hw : wbar ≤ 1) (s : State
     intro p hp
     by_cases hop : Opens c' (pview K.p data s p)
     · have hr : 1 ≤ missing c' Q (pview K.p data s p) :=
-        missing_pos K root data hH hP hknown hsurv (List.mem_filter.1 hp).1 hop
+        missing_pos K root data hH hP hknown hsurv (List.mem_filter.1 hp).1 hop hroot
       have hnotQ : pview K.p data s p ∉ Q := fun h => by
         have h0 : missing c' Q (pview K.p data s p) = 0 := missing_zero_of_mem h
         omega
@@ -406,7 +406,7 @@ theorem excPay_le_psi (s : State) (P : List Pair) (Ms : List Message) (L : Query
     (hrate : (signatureLimit : ℝ) / 2 ^ subtreeHeight +
       (tp.q : ℝ) * (landing * wbar).toReal / 2 ^ subtreeHeight ≤ tp.μ)
     (hcoin : CoinCond subtreeHeight forsTrees forsHeight capFloor tp.q (tp.μ : ℝ) tp.n0)
-    (hknown : KnownInv s d) :
+    (hknown : KnownInv s d) (hroot : root = data.root) :
     excPay K root data wbar ∅ (ENNReal.ofReal tp.m) s P Ms L d k x ≤
       ENNReal.ofReal (1 - tp.m) * psi K.p data wbar tp s P Ms L d k := by
   unfold excPay
@@ -441,7 +441,7 @@ theorem excPay_le_psi (s : State) (P : List Pair) (Ms : List Message) (L : Query
         by_cases hok : PatOK K.p data s tp.q L P
         · by_cases hXle : ((P.filter fun p => decide (Unsigned L p)).map
               fun p => wQφ (cellOfF f) (discAt d I) tp.φ (pview K.p data s p)).sum ≤ tp.thr (discAt d I).card
-          · exact PiC_le_m K root data wbar tp hH hw s P Ms L d k hP hM hL hk hrate hcoin hknown f hsurv hok
+          · exact PiC_le_m K root data wbar tp hH hw s P Ms L d k hP hM hL hk hrate hcoin hknown f hsurv hok hroot
               hDlt hm1' hXle
           · have hQ : discAt d I ∈ subsetsAt (cellOfF f).1 (discAt d I).card := by
               unfold subsetsAt

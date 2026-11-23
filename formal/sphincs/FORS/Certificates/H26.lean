@@ -249,14 +249,14 @@ def cover_h26_b26_0 : CoverW where
     (164701922398688774131956999752603664385, 168308424877071638260259310302929092608, 11),
     (168308424877071638260259310302929092609, 170141183460469231731687303715884105728, 12)]
 
-theorem cover_h26_b26_0_ok : checkCoverW 26 26 24 10 15166603264 1182000000 512487451133699472151040029945233409 cover_h26_b26_0 = true :=
+theorem cover_h26_b26_0_ok : checkCoverW 26 26 24 10 17314086913 1182000000 512487451133699472151040029945233409 cover_h26_b26_0 = true :=
   checkCoverW_of_pt [large_h26_b26_0_0_cB, large_h26_b26_0_1_cB, large_h26_b26_0_2_cB, large_h26_b26_0_3_cB, large_h26_b26_0_4_cB, large_h26_b26_0_5_cB, large_h26_b26_0_6_cB, large_h26_b26_0_7_cB, large_h26_b26_0_8_cB, large_h26_b26_0_9_cB, large_h26_b26_0_10_cB, large_h26_b26_0_11_cB, large_h26_b26_0_12_cB]
     (.cons large_h26_b26_0_0_ok <| .cons large_h26_b26_0_1_ok <| .cons large_h26_b26_0_2_ok <| .cons large_h26_b26_0_3_ok <| .cons large_h26_b26_0_4_ok <| .cons large_h26_b26_0_5_ok <| .cons large_h26_b26_0_6_ok <| .cons large_h26_b26_0_7_ok <| .cons large_h26_b26_0_8_ok <| .cons large_h26_b26_0_9_ok <| .cons large_h26_b26_0_10_ok <| .cons large_h26_b26_0_11_ok <| .cons large_h26_b26_0_12_ok <| .nil)
     tabc_h26_b26_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b26_ok : ForsPotential.checkCoversH 26 26 24 10 15166603264 1182000000 512487451133699472151040029945233409 [cover_h26_b26_0] [] = true := by
+theorem covers_h26_b26_ok : ForsPotential.checkCoversH 26 26 24 10 17314086913 1182000000 512487451133699472151040029945233409 [cover_h26_b26_0] [] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b26_0_ok, by decide +kernel⟩
 
@@ -422,7 +422,7 @@ def cover_h26_b20_0 : CoverW where
     (2946548645013550671827347269360812033, 9187364606181923482491917328193683456, 6),
     (9187364606181923482491917328193683457, 21267647932558653966460912964485513216, 7)]
 
-theorem cover_h26_b20_0_ok : checkCoverW 26 20 24 10 236978188 22750000 861897721041682210145346061961527297 cover_h26_b20_0 = true :=
+theorem cover_h26_b20_0_ok : checkCoverW 26 20 24 10 270532621 22750000 861897721041682210145346061961527297 cover_h26_b20_0 = true :=
   checkCoverW_of_pt [large_h26_b20_0_0_cB, large_h26_b20_0_1_cB, large_h26_b20_0_2_cB, large_h26_b20_0_3_cB, large_h26_b20_0_4_cB, large_h26_b20_0_5_cB, large_h26_b20_0_6_cB, large_h26_b20_0_7_cB]
     (.cons large_h26_b20_0_0_ok <| .cons large_h26_b20_0_1_ok <| .cons large_h26_b20_0_2_ok <| .cons large_h26_b20_0_3_ok <| .cons large_h26_b20_0_4_ok <| .cons large_h26_b20_0_5_ok <| .cons large_h26_b20_0_6_ok <| .cons large_h26_b20_0_7_ok <| .nil)
     tabc_h26_b20_0_ok
@@ -456,7 +456,7 @@ def cover_h26_b20_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b20_1_ok : checkCoverW 26 20 24 10 236978188 22750000 21267647932558653966460912964485513217 cover_h26_b20_1 = true :=
+theorem cover_h26_b20_1_ok : checkCoverW 26 20 24 10 270532621 22750000 21267647932558653966460912964485513217 cover_h26_b20_1 = true :=
   checkCoverW_of_pt [large_h26_b20_1_0_cB]
     (.cons large_h26_b20_1_0_ok <| .nil)
     tabc_h26_b20_1_ok
@@ -489,14 +489,14 @@ def coverh_h26_b20_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b20_0_ok : checkCoverH 26 20 24 10 236978188 22750000 84739577754630590123170513440188944305 coverh_h26_b20_0 = true :=
+theorem coverh_h26_b20_0_ok : checkCoverH 26 20 24 10 270532621 22750000 84739577754630590123170513440188944305 coverh_h26_b20_0 = true :=
   checkCoverH_of_pt [largeh_h26_b20_0_0_cB]
     (.cons largeh_h26_b20_0_0_ok <| .nil)
     tabch_h26_b20_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b20_ok : ForsPotential.checkCoversH 26 20 24 10 236978188 22750000 861897721041682210145346061961527297 [cover_h26_b20_0, cover_h26_b20_1] [coverh_h26_b20_0] = true := by
+theorem covers_h26_b20_ok : ForsPotential.checkCoversH 26 20 24 10 270532621 22750000 861897721041682210145346061961527297 [cover_h26_b20_0, cover_h26_b20_1] [coverh_h26_b20_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b20_0_ok, cover_h26_b20_1_ok, coverh_h26_b20_0_ok, by decide +kernel⟩
 
@@ -678,7 +678,7 @@ def cover_h26_b14_0 : CoverW where
     (3364593781579728988413369830571245569, 6461363250758993362377897545415262208, 7),
     (6461363250758993362377897545415262209, 21267647932558653966460912964485513216, 8)]
 
-theorem cover_h26_b14_0_ok : checkCoverW 26 14 24 10 3702808 419700 1723795442083364420290692123923054593 cover_h26_b14_0 = true :=
+theorem cover_h26_b14_0_ok : checkCoverW 26 14 24 10 4227097 419700 1723795442083364420290692123923054593 cover_h26_b14_0 = true :=
   checkCoverW_of_pt [large_h26_b14_0_0_cB, large_h26_b14_0_1_cB, large_h26_b14_0_2_cB, large_h26_b14_0_3_cB, large_h26_b14_0_4_cB, large_h26_b14_0_5_cB, large_h26_b14_0_6_cB, large_h26_b14_0_7_cB, large_h26_b14_0_8_cB]
     (.cons large_h26_b14_0_0_ok <| .cons large_h26_b14_0_1_ok <| .cons large_h26_b14_0_2_ok <| .cons large_h26_b14_0_3_ok <| .cons large_h26_b14_0_4_ok <| .cons large_h26_b14_0_5_ok <| .cons large_h26_b14_0_6_ok <| .cons large_h26_b14_0_7_ok <| .cons large_h26_b14_0_8_ok <| .nil)
     tabc_h26_b14_0_ok
@@ -712,7 +712,7 @@ def cover_h26_b14_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b14_1_ok : checkCoverW 26 14 24 10 3702808 419700 21267647932558653966460912964485513217 cover_h26_b14_1 = true :=
+theorem cover_h26_b14_1_ok : checkCoverW 26 14 24 10 4227097 419700 21267647932558653966460912964485513217 cover_h26_b14_1 = true :=
   checkCoverW_of_pt [large_h26_b14_1_0_cB]
     (.cons large_h26_b14_1_0_ok <| .nil)
     tabc_h26_b14_1_ok
@@ -745,14 +745,14 @@ def coverh_h26_b14_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b14_0_ok : checkCoverH 26 14 24 10 3702808 419700 84739577754630590123170513440188944305 coverh_h26_b14_0 = true :=
+theorem coverh_h26_b14_0_ok : checkCoverH 26 14 24 10 4227097 419700 84739577754630590123170513440188944305 coverh_h26_b14_0 = true :=
   checkCoverH_of_pt [largeh_h26_b14_0_0_cB]
     (.cons largeh_h26_b14_0_0_ok <| .nil)
     tabch_h26_b14_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b14_ok : ForsPotential.checkCoversH 26 14 24 10 3702808 419700 1723795442083364420290692123923054593 [cover_h26_b14_0, cover_h26_b14_1] [coverh_h26_b14_0] = true := by
+theorem covers_h26_b14_ok : ForsPotential.checkCoversH 26 14 24 10 4227097 419700 1723795442083364420290692123923054593 [cover_h26_b14_0, cover_h26_b14_1] [coverh_h26_b14_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b14_0_ok, cover_h26_b14_1_ok, coverh_h26_b14_0_ok, by decide +kernel⟩
 
@@ -888,7 +888,7 @@ def cover_h26_b13_0 : CoverW where
     (4928721913323320640877512806058950657, 12142510544295585058800494945125793792, 4),
     (12142510544295585058800494945125793793, 21267647932558653966460912964485513216, 5)]
 
-theorem cover_h26_b13_0_ok : checkCoverW 26 13 24 10 1851418 215400 2049949804534797888604160119780933633 cover_h26_b13_0 = true :=
+theorem cover_h26_b13_0_ok : checkCoverW 26 13 24 10 2113563 215400 2049949804534797888604160119780933633 cover_h26_b13_0 = true :=
   checkCoverW_of_pt [large_h26_b13_0_0_cB, large_h26_b13_0_1_cB, large_h26_b13_0_2_cB, large_h26_b13_0_3_cB, large_h26_b13_0_4_cB, large_h26_b13_0_5_cB]
     (.cons large_h26_b13_0_0_ok <| .cons large_h26_b13_0_1_ok <| .cons large_h26_b13_0_2_ok <| .cons large_h26_b13_0_3_ok <| .cons large_h26_b13_0_4_ok <| .cons large_h26_b13_0_5_ok <| .nil)
     tabc_h26_b13_0_ok
@@ -922,7 +922,7 @@ def cover_h26_b13_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b13_1_ok : checkCoverW 26 13 24 10 1851418 215400 21267647932558653966460912964485513217 cover_h26_b13_1 = true :=
+theorem cover_h26_b13_1_ok : checkCoverW 26 13 24 10 2113563 215400 21267647932558653966460912964485513217 cover_h26_b13_1 = true :=
   checkCoverW_of_pt [large_h26_b13_1_0_cB]
     (.cons large_h26_b13_1_0_ok <| .nil)
     tabc_h26_b13_1_ok
@@ -955,14 +955,14 @@ def coverh_h26_b13_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b13_0_ok : checkCoverH 26 13 24 10 1851418 215400 84739577754630590123170513440188944305 coverh_h26_b13_0 = true :=
+theorem coverh_h26_b13_0_ok : checkCoverH 26 13 24 10 2113563 215400 84739577754630590123170513440188944305 coverh_h26_b13_0 = true :=
   checkCoverH_of_pt [largeh_h26_b13_0_0_cB]
     (.cons largeh_h26_b13_0_0_ok <| .nil)
     tabch_h26_b13_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b13_ok : ForsPotential.checkCoversH 26 13 24 10 1851418 215400 2049949804534797888604160119780933633 [cover_h26_b13_0, cover_h26_b13_1] [coverh_h26_b13_0] = true := by
+theorem covers_h26_b13_ok : ForsPotential.checkCoversH 26 13 24 10 2113563 215400 2049949804534797888604160119780933633 [cover_h26_b13_0, cover_h26_b13_1] [coverh_h26_b13_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b13_0_ok, cover_h26_b13_1_ok, coverh_h26_b13_0_ok, by decide +kernel⟩
 
@@ -1098,7 +1098,7 @@ def cover_h26_b12_0 : CoverW where
     (4902103973502523388137034630578569217, 11014788085512397022601859407944876032, 4),
     (11014788085512397022601859407944876033, 21267647932558653966460912964485513216, 5)]
 
-theorem cover_h26_b12_0_ok : checkCoverW 26 12 24 10 925724 110500 2235486113420830575288774845660135425 cover_h26_b12_0 = true :=
+theorem cover_h26_b12_0_ok : checkCoverW 26 12 24 10 1056797 110500 2235486113420830575288774845660135425 cover_h26_b12_0 = true :=
   checkCoverW_of_pt [large_h26_b12_0_0_cB, large_h26_b12_0_1_cB, large_h26_b12_0_2_cB, large_h26_b12_0_3_cB, large_h26_b12_0_4_cB, large_h26_b12_0_5_cB]
     (.cons large_h26_b12_0_0_ok <| .cons large_h26_b12_0_1_ok <| .cons large_h26_b12_0_2_ok <| .cons large_h26_b12_0_3_ok <| .cons large_h26_b12_0_4_ok <| .cons large_h26_b12_0_5_ok <| .nil)
     tabc_h26_b12_0_ok
@@ -1131,7 +1131,7 @@ def cover_h26_b12_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b12_1_ok : checkCoverW 26 12 24 10 925724 110500 21267647932558653966460912964485513217 cover_h26_b12_1 = true :=
+theorem cover_h26_b12_1_ok : checkCoverW 26 12 24 10 1056797 110500 21267647932558653966460912964485513217 cover_h26_b12_1 = true :=
   checkCoverW_of_pt [large_h26_b12_1_0_cB]
     (.cons large_h26_b12_1_0_ok <| .nil)
     tabc_h26_b12_1_ok
@@ -1164,14 +1164,14 @@ def coverh_h26_b12_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b12_0_ok : checkCoverH 26 12 24 10 925724 110500 84739577754630590123170513440188944305 coverh_h26_b12_0 = true :=
+theorem coverh_h26_b12_0_ok : checkCoverH 26 12 24 10 1056797 110500 84739577754630590123170513440188944305 coverh_h26_b12_0 = true :=
   checkCoverH_of_pt [largeh_h26_b12_0_0_cB]
     (.cons largeh_h26_b12_0_0_ok <| .nil)
     tabch_h26_b12_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b12_ok : ForsPotential.checkCoversH 26 12 24 10 925724 110500 2235486113420830575288774845660135425 [cover_h26_b12_0, cover_h26_b12_1] [coverh_h26_b12_0] = true := by
+theorem covers_h26_b12_ok : ForsPotential.checkCoversH 26 12 24 10 1056797 110500 2235486113420830575288774845660135425 [cover_h26_b12_0, cover_h26_b12_1] [coverh_h26_b12_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b12_0_ok, cover_h26_b12_1_ok, coverh_h26_b12_0_ok, by decide +kernel⟩
 
@@ -1343,7 +1343,7 @@ def cover_h26_b10_0 : CoverW where
     (4810068148417059789901895631582003201, 9363155604521359137899926616830640128, 7),
     (9363155604521359137899926616830640129, 21267647932558653966460912964485513216, 8)]
 
-theorem cover_h26_b10_0_ok : checkCoverW 26 10 24 10 231456 29130 2437814892951219046425945785967312897 cover_h26_b10_0 = true :=
+theorem cover_h26_b10_0_ok : checkCoverW 26 10 24 10 264225 29130 2437814892951219046425945785967312897 cover_h26_b10_0 = true :=
   checkCoverW_of_pt [large_h26_b10_0_0_cB, large_h26_b10_0_1_cB, large_h26_b10_0_2_cB, large_h26_b10_0_3_cB, large_h26_b10_0_4_cB, large_h26_b10_0_5_cB, large_h26_b10_0_6_cB, large_h26_b10_0_7_cB, large_h26_b10_0_8_cB]
     (.cons large_h26_b10_0_0_ok <| .cons large_h26_b10_0_1_ok <| .cons large_h26_b10_0_2_ok <| .cons large_h26_b10_0_3_ok <| .cons large_h26_b10_0_4_ok <| .cons large_h26_b10_0_5_ok <| .cons large_h26_b10_0_6_ok <| .cons large_h26_b10_0_7_ok <| .cons large_h26_b10_0_8_ok <| .nil)
     tabc_h26_b10_0_ok
@@ -1376,7 +1376,7 @@ def cover_h26_b10_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b10_1_ok : checkCoverW 26 10 24 10 231456 29130 21267647932558653966460912964485513217 cover_h26_b10_1 = true :=
+theorem cover_h26_b10_1_ok : checkCoverW 26 10 24 10 264225 29130 21267647932558653966460912964485513217 cover_h26_b10_1 = true :=
   checkCoverW_of_pt [large_h26_b10_1_0_cB]
     (.cons large_h26_b10_1_0_ok <| .nil)
     tabc_h26_b10_1_ok
@@ -1409,14 +1409,14 @@ def coverh_h26_b10_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b10_0_ok : checkCoverH 26 10 24 10 231456 29130 84739577754630590123170513440188944305 coverh_h26_b10_0 = true :=
+theorem coverh_h26_b10_0_ok : checkCoverH 26 10 24 10 264225 29130 84739577754630590123170513440188944305 coverh_h26_b10_0 = true :=
   checkCoverH_of_pt [largeh_h26_b10_0_0_cB]
     (.cons largeh_h26_b10_0_0_ok <| .nil)
     tabch_h26_b10_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b10_ok : ForsPotential.checkCoversH 26 10 24 10 231456 29130 2437814892951219046425945785967312897 [cover_h26_b10_0, cover_h26_b10_1] [coverh_h26_b10_0] = true := by
+theorem covers_h26_b10_ok : ForsPotential.checkCoversH 26 10 24 10 264225 29130 2437814892951219046425945785967312897 [cover_h26_b10_0, cover_h26_b10_1] [coverh_h26_b10_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b10_0_ok, cover_h26_b10_1_ok, coverh_h26_b10_0_ok, by decide +kernel⟩
 
@@ -1589,7 +1589,7 @@ def cover_h26_b8_0 : CoverW where
     (5085196945587005829311650721232322561, 9608241409538537054927632128026869760, 7),
     (9608241409538537054927632128026869761, 21267647932558653966460912964485513216, 8)]
 
-theorem cover_h26_b8_0_ok : checkCoverW 26 8 24 10 57892 7677 2658455991569831745807614120560689153 cover_h26_b8_0 = true :=
+theorem cover_h26_b8_0_ok : checkCoverW 26 8 24 10 66085 7677 2658455991569831745807614120560689153 cover_h26_b8_0 = true :=
   checkCoverW_of_pt [large_h26_b8_0_0_cB, large_h26_b8_0_1_cB, large_h26_b8_0_2_cB, large_h26_b8_0_3_cB, large_h26_b8_0_4_cB, large_h26_b8_0_5_cB, large_h26_b8_0_6_cB, large_h26_b8_0_7_cB, large_h26_b8_0_8_cB]
     (.cons large_h26_b8_0_0_ok <| .cons large_h26_b8_0_1_ok <| .cons large_h26_b8_0_2_ok <| .cons large_h26_b8_0_3_ok <| .cons large_h26_b8_0_4_ok <| .cons large_h26_b8_0_5_ok <| .cons large_h26_b8_0_6_ok <| .cons large_h26_b8_0_7_ok <| .cons large_h26_b8_0_8_ok <| .nil)
     tabc_h26_b8_0_ok
@@ -1622,7 +1622,7 @@ def cover_h26_b8_1 : CoverW where
   entries := [
     (21267647932558653966460912964485513217, 84739577754630590123170513440188944304, 0)]
 
-theorem cover_h26_b8_1_ok : checkCoverW 26 8 24 10 57892 7677 21267647932558653966460912964485513217 cover_h26_b8_1 = true :=
+theorem cover_h26_b8_1_ok : checkCoverW 26 8 24 10 66085 7677 21267647932558653966460912964485513217 cover_h26_b8_1 = true :=
   checkCoverW_of_pt [large_h26_b8_1_0_cB]
     (.cons large_h26_b8_1_0_ok <| .nil)
     tabc_h26_b8_1_ok
@@ -1655,27 +1655,27 @@ def coverh_h26_b8_0 : CoverW where
   entries := [
     (84739577754630590123170513440188944305, 170141183460469231731687303715884105728, 0)]
 
-theorem coverh_h26_b8_0_ok : checkCoverH 26 8 24 10 57892 7677 84739577754630590123170513440188944305 coverh_h26_b8_0 = true :=
+theorem coverh_h26_b8_0_ok : checkCoverH 26 8 24 10 66085 7677 84739577754630590123170513440188944305 coverh_h26_b8_0 = true :=
   checkCoverH_of_pt [largeh_h26_b8_0_0_cB]
     (.cons largeh_h26_b8_0_0_ok <| .nil)
     tabch_h26_b8_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_b8_ok : ForsPotential.checkCoversH 26 8 24 10 57892 7677 2658455991569831745807614120560689153 [cover_h26_b8_0, cover_h26_b8_1] [coverh_h26_b8_0] = true := by
+theorem covers_h26_b8_ok : ForsPotential.checkCoversH 26 8 24 10 66085 7677 2658455991569831745807614120560689153 [cover_h26_b8_0, cover_h26_b8_1] [coverh_h26_b8_0] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_b8_0_ok, cover_h26_b8_1_ok, coverh_h26_b8_0_ok, by decide +kernel⟩
 
-/-! Height 26, layered (10 + 8 + 8), 1,182,000,000 signatures: the certificate of the height 26, full key, 1,182,000,000 signatures (table, small-route option, near certificate, cover tables and options), checked again only where the keygen credit `K = 231424` enters: the cover chains. -/
+/-! Height 26, layered (10 + 8 + 8), 1,182,000,000 signatures: the certificate of the height 26, full key, 1,182,000,000 signatures (table, small-route option, near certificate, cover tables and options), checked again only where the keygen credit `K = 264193` enters: the cover chains. -/
 
-theorem cover_h26_L_0_ok : checkCoverW 26 26 24 10 231424 1182000000 512487451133699472151040029945233409 cover_h26_b26_0 = true :=
+theorem cover_h26_L_0_ok : checkCoverW 26 26 24 10 264193 1182000000 512487451133699472151040029945233409 cover_h26_b26_0 = true :=
   checkCoverW_of_pt [large_h26_b26_0_0_cB, large_h26_b26_0_1_cB, large_h26_b26_0_2_cB, large_h26_b26_0_3_cB, large_h26_b26_0_4_cB, large_h26_b26_0_5_cB, large_h26_b26_0_6_cB, large_h26_b26_0_7_cB, large_h26_b26_0_8_cB, large_h26_b26_0_9_cB, large_h26_b26_0_10_cB, large_h26_b26_0_11_cB, large_h26_b26_0_12_cB]
     (.cons large_h26_b26_0_0_ok <| .cons large_h26_b26_0_1_ok <| .cons large_h26_b26_0_2_ok <| .cons large_h26_b26_0_3_ok <| .cons large_h26_b26_0_4_ok <| .cons large_h26_b26_0_5_ok <| .cons large_h26_b26_0_6_ok <| .cons large_h26_b26_0_7_ok <| .cons large_h26_b26_0_8_ok <| .cons large_h26_b26_0_9_ok <| .cons large_h26_b26_0_10_ok <| .cons large_h26_b26_0_11_ok <| .cons large_h26_b26_0_12_ok <| .nil)
     tabc_h26_b26_0_ok
     (by decide +kernel)
 
 /-- The covers reach every budget below `2^127`. -/
-theorem covers_h26_L_ok : ForsPotential.checkCoversH 26 26 24 10 231424 1182000000 512487451133699472151040029945233409 [cover_h26_b26_0] [] = true := by
+theorem covers_h26_L_ok : ForsPotential.checkCoversH 26 26 24 10 264193 1182000000 512487451133699472151040029945233409 [cover_h26_b26_0] [] = true := by
   simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]
   exact ⟨cover_h26_L_0_ok, by decide +kernel⟩
 

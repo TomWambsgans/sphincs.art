@@ -103,18 +103,18 @@ theorem contactB_store_of_notB (hx : s.cache x = none) (hi : K.initial x = none)
   exact Set.union_eq_left.2 fun v hv => absurd hv.1 (hB l i v)
 
 theorem marker_store_of_notE (hx : s.cache x = none) (hi : K.initial x = none)
-    (hE : ∀ (l : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) (l : OtsKey) (i : ChainIndex) :
+    (hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) (l : OtsKey) (i : ChainIndex) :
     K.Marker (s.store x u) l i ↔ K.Marker s l i := by
   rw [K.marker_store u hx hi]
-  exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, he⟩, _⟩ => hE l msg ctr he, Or.inl⟩
+  exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, hlen, he⟩, _⟩ => hE l msg ctr hlen he, Or.inl⟩
 
 /-- A store two steps below the word completes a WOTS event only against an existing contact. -/
 theorem badLeaf_store_A (hx : s.cache x = none) (hi : K.initial x = none) {l : OtsKey} {i : ChainIndex}
     (hA : K.IsA l i x) (l' : OtsKey) (hbad : K.BadLeaf (s.store x u) l') :
     K.BadLeaf s l' ∨ truncateHash u ∈ K.ContactB s l i := by
   have hB : ∀ l i v, ¬K.IsB l i v x := fun l' i' v' hB' => Ctx.isA_not_isB hA hB'
-  have hE : ∀ (l : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
-    fun l' msg ctr => Ctx.isA_ne_enc hA l' msg ctr
+  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+    fun l' msg ctr _ => Ctx.isA_ne_enc hA l' msg ctr
   have hc := contactB_store_of_notB K u hx hi hB
   have hm := marker_store_of_notE K u hx hi hE
   rcases hbad with ⟨i', v', hv1, hv2⟩ | ⟨i', hc', hm'⟩ | ⟨i', i'', hne, hc1, hc2⟩
@@ -162,8 +162,8 @@ theorem step_chainA {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     obtain ⟨f, hf⟩ := (isFLQ_ordinary_iff K x).1 h
     exact hnF f hf
   have hB : ∀ l i v, ¬K.IsB l i v x := fun l' i' v' hB' => Ctx.isA_not_isB hA hB'
-  have hE : ∀ (l : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
-    fun l' msg ctr => Ctx.isA_ne_enc hA l' msg ctr
+  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+    fun l' msg ctr _ => Ctx.isA_ne_enc hA l' msg ctr
   set W0 := weight K.tg K.initial s0 with hW0
   have hweight : ∀ u, weight K.tg K.initial (s0.store x u) = W0 := fun u =>
     weight_store_untargetedW K.tg K.initial s0 x u hkind
@@ -385,8 +385,8 @@ theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     obtain ⟨f, hf⟩ := (isFLQ_ordinary_iff K x).1 h
     exact hnF f hf
   have hA : ∀ l i, Retained K.p l → ¬K.IsA l i x := fun l' i' _ hA' => Ctx.isA_not_isB hA' hBx
-  have hE : ∀ (l : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
-    fun l' msg ctr => Ctx.isB_ne_enc hBx l' msg ctr
+  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+    fun l' msg ctr _ => Ctx.isB_ne_enc hBx l' msg ctr
   set W0 := weight K.tg K.initial s0 with hW0
   have hweight : ∀ u, weight K.tg K.initial (s0.store x u) = W0 := fun u =>
     weight_store_untargetedW K.tg K.initial s0 x u hkind
@@ -615,7 +615,7 @@ theorem step_noShape {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s) {x : HashInput}
     (hx : s.cache x = none) (hkind : K.tg.kind x = .none)
     (hA : ∀ l i, Retained K.p l → ¬K.IsA l i x) (hB : ∀ l i v, Retained K.p l → ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hnF : ∀ f : FIn, x ≠ f.input K.p) (hM : ¬ForsSigner.IsMsgInput x)
     (gs : List (Coordinate × Digest))
     (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x { s with guesses := gs })
@@ -633,7 +633,7 @@ theorem step_noShape {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^
   have hweight : ∀ u, weight K.tg K.initial (s0.store x u) = W0 := fun u =>
     weight_store_untargetedW K.tg K.initial s0 x u hkind
   have hsame : ∀ u l, Retained K.p l → K.SameLeaf s (s0.store x u) l := fun u l hl =>
-    K.sameLeaf_store u hx0 hi l (fun i => hA l i hl) (fun i v => hB l i v hl) (fun msg ctr => hE l msg ctr hl)
+    K.sameLeaf_store u hx0 hi l (fun i => hA l i hl) (fun i v => hB l i v hl) (fun msg ctr hm => hE l msg ctr hl hm)
   have hfck : ∀ u f, FCk K (s0.store x u) f ↔ FCk K s f := fun u => fck_store_of_not K u hx0 hi hnF
   have hnear : ∀ u I κ L, NearLeaf K root (s0.store x u) I κ L ↔ NearLeaf K root s I κ L :=
     fun u => nearLeaf_store_of_not K root u hM

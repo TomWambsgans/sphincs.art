@@ -55,8 +55,7 @@ theorem cachedDigest_mono {s s' : State} (hext : Extends s s') {parameter : Publ
     cachedDigest s'.cache parameter root message randomness = some digest := by
   unfold cachedDigest at h ⊢
   cases h0 : Completeness.allSome (α := fun _ => HashOutput) fun call : DigestCall =>
-      s.cache (tweakableHashInput parameter (.message call)
-        (messageDigestPayload root message randomness)) with
+      s.cache (messageDigestInput parameter root message randomness call) with
   | none =>
       rw [h0] at h
       cases h
@@ -118,8 +117,7 @@ theorem potNF_ge_of_near (hw : wbar ≤ 1) {budget : ℕ} {s : State} {P : List 
       have hdig' : truncateMessageDigest u = digest := by simpa using hdig
       subst hdig'
       have hlanded : LandedIn K.p data s q :=
-        ⟨u firstCall, cached_of_pcache K.p data (p := q) h0 firstCall,
-          by rwa [Concrete.digestIndex_truncate] at hland⟩
+        ⟨u, h0, hland⟩
       have hqP := (hB.pinv.mem q).2 hlanded
       have hv : pview K.p data s q = Lifetime.localDigestView (truncateMessageDigest u) :=
         pview_of_pcache (q := q) h0

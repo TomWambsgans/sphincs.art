@@ -187,7 +187,7 @@ theorem reveal_scan_all (hparse : ∀ p call, model.parse (pblk parameter data p
   have hVfin : ∀ (ρ : Randomness) (s' : State) (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data m s s' ρ →
       (∀ call, s'.cache (pblk parameter data (m, ρ) call) = some (u call)) →
-      Landed parameter (blockIndex (u firstCall)) →
+      Landed parameter (pairIndex u) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data m ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data m s g gp ρ u := by
     intro ρ s' u b _ hc hl out hout

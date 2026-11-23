@@ -11,9 +11,12 @@ No tree of the forest has a root hash. A subtree is hashed up to level 2 and a t
 level-2 nodes `m_0[0] ‖ m_0[1] ‖ m_1[0] ‖ m_1[1]` of its two subtrees; a tree is hashed up to level 3
 and the few-time key is the `2T` level-3 nodes `t_0[0] ‖ t_0[1] ‖ … ‖ t_{T-1}[0] ‖ t_{T-1}[1]` themselves:
 no hash folds them, and the WOTS+C encoding of the bottom layer absorbs them before its counter,
-`Th(P, A(4, 0, leaf; layer 0, tree), t_0[0] ‖ … ‖ t_{T-1}[1] ‖ ctr)` (`Concrete.encode`, `ForestKey`). A key of
+`Th(P, ADRS(WOTS_ENC; layer 0, tree, leaf), t_0[0] ‖ … ‖ t_{T-1}[1] ‖ ctr)` (`Concrete.encode`, `ForestKey`). A key of
 a higher layer signs the root of the tree below it (`rootPayload`, 16 bytes). The WOTS+C keys have 64
-chains of 4 positions and target sum 128 (`targetSum`).
+chains of 4 positions and target sum 128 (`targetSum`). The counter is 4 bytes, big endian, and the
+16-byte digest `d` is read as FIPS 205's `base_2b(d, 2, 64)`, most significant first: the digit of chain
+`i` is `(d[i / 4] >> (6 - 2 (i mod 4))) & 3` (`TargetSum.digitOffset`), as in leanVM. The signature
+writes each layer's counter big endian as well (`serializeLayer`).
 The signature is unchanged (3 path elements per subtree, 4 per tree): the last path element is the
 other top node of its tree. The verifier folds 2 levels in a subtree and 3 in a tree and puts the node
 it reached and the last path element in index order (`orderTops`: the reached node first when bit 2
@@ -114,42 +117,62 @@ The axiom guards (`LeanForest/Axioms.lean`) are part of the build.
 
 ## Hash inputs
 
-Every hash input is `P ‖ A ‖ payload` (`Scheme.lean`: `tweakableHashInput`, `keygenHashInput`,
-`randomizerHashInput`): the 16-byte public parameter, then the 16-byte address
-`A = lo (4 bytes) ‖ hi (3 bytes) ‖ (type + 32·step) ‖ layer ‖ tree (4 bytes) ‖ 0^3` with `lo`, `hi`
-and `tree` little endian (`fieldBytes`), then the payload, which starts at byte 32. The layer byte
-counts the layers from the bottom (`layerByte`); the forest calls, the digest and the derivations
-outside the trees have layer and tree 0, and so has every call of a one-layer key. There is no exception: the parameter
-derivation (under `P = 0`), the randomizer base, the seed derivations and the surrogates have the same
-address format. `Th` keeps the first 16 bytes of the hash. The public key is `root ‖ P`, 32 bytes.
-Forest positions: tree `c < T`, leaf `s < 16`, subtree `j < 2`, WOTS key `a < 8`, chain `i < 6`,
-`idx` the `h`-bit instance. A seed derivation of chain starts is addressed by a pair of chains `t`
-(chains `2t` and `2t + 1`): `t < 32` in a WOTS+C key, `t < 3` in a forest WOTS key.
+Every hash input has the FIPS 205 layout `PK.seed ‖ ADRS ‖ payload` (`Scheme.lean`:
+`tweakableHashInput`, `keygenHashInput`, `randomizerHashInput`): the 16-byte public parameter `P`,
+then the 32-byte address (`fieldBytes`, FIPS 205 §4.2, every word big endian)
+`ADRS = layer (4 bytes) ‖ tree (12) ‖ type (4) ‖ key pair (4) ‖ word2 (4) ‖ word3 (4)`, then the
+payload, which starts at byte 48; the type is at bytes 32 to 35 of the input. The layer counts the
+layers from the bottom (`layerAddress`). The types are FIPS 205's (0 to 6; `FORS_TREE`, `FORS_ROOTS`
+and `FORS_PRF` are not used here), leanVM's `WOTS_ENC = 7`, then ours. A forest call sits at its
+instance's address (`instanceFields`), FIPS 205's split of the index `idx` at the bottom layer: layer 0, tree
+`τ_0 = idx >> h_bottom` (`instanceTree`) and key pair `e_0 = idx mod 2^h_bottom` (`instanceKeypair`),
+`h_bottom` the height of the bottom layer (`h` for a one-layer key, so `τ_0 = 0` and `e_0 = idx`):
+the address of the bottom WOTS+C key that signs the instance's key (`instanceTree_eq`,
+`instanceKeypair_eq`). The digest and the derivations outside the trees have layer, tree and key pair
+0 (`globalFields`). There is no exception: the parameter derivation (under `P = 0`), the randomizer base, the seed
+derivations and the surrogates have the same address format. `Th` keeps the first 16 bytes of the
+hash. The public key is `P ‖ root`, 32 bytes (FIPS 205's `PK.seed ‖ PK.root`). Forest positions: tree `c < T`, leaf `s < 16`, subtree
+`j < 2`, WOTS key `a < 8`, chain `i < 6`. A seed derivation of chain starts is addressed by a pair of
+chains `t` (chains `2t` and `2t + 1`): `t < 32` in a WOTS+C key, `t < 3` in a forest WOTS key.
 
-| call | type | step | hi | lo | payload |
+| call | type | layer, tree, key pair | word2 | word3 | payload |
 | --- | ---: | --- | --- | --- | --- |
-| WOTS+C chain secrets `2t`, `2t + 1` (both halves of the hash) | 0 | 0 | `t` | leaf | seed |
-| WOTS+C chain step onto position `to` | 1 | `to − 1` | chain | leaf | value |
-| WOTS+C leaf | 2 | 0 | 0 | leaf | 64 chain ends |
-| tree node | 3 | 0 | level | node | left ‖ right |
-| WOTS+C encoding | 4 | 0 | 0 | leaf | bottom layer: `t_0[0] ‖ t_0[1] ‖ … ‖ t_{T-1}[0] ‖ t_{T-1}[1]` (the forest key, 32·T bytes) ‖ counter (4 bytes); above: the root of the tree below (16 bytes) ‖ counter |
-| parameter derivation, under `P = 0` | 5 | 0 | 0 | 0 | seed |
-| randomizer base `R0` and step `δ` (both halves of the hash) | 7 | 0 | 0 | 0 | seed ‖ message |
-| message digest | 12 | 0 | 0 | 0 | message ‖ randomizer |
-| surrogate sibling | 13 | 0 | level | 0 | seed |
-| forest chain secrets `2t`, `2t + 1` (both halves of the hash) | 14 | 0 | `c + 8s + 128j + 256a + 2048t` | `idx` | seed |
-| forest chain step from position `t` | 15 | `t` | `c + 8s + 128j + 256a + 2048i` | `idx` | value |
-| forest WOTS-key leaf | 16 | 0 | `c + 8s + 128j + 256a` | `idx` | 6 chain tops |
-| subtree node, level 1 and 2 | 17 | 0 | `c + 8s + 128j + 256·level + 1024·node` | `idx` | left ‖ right |
-| tree leaf | 18 | 0 | `c + 8s` | `idx` | `m_0[0] ‖ m_0[1] ‖ m_1[0] ‖ m_1[1]`, the level-2 nodes of the two subtrees (64 bytes) |
-| forest tree node, level 1 to 3 | 19 | 0 | `c + 8·level + 64·node` | `idx` | left ‖ right |
+| WOTS+C chain step from position `t` | 0 `WOTS_HASH` | layer, tree, leaf | chain | `t` | value |
+| WOTS+C leaf | 1 `WOTS_PK` | layer, tree, leaf | 0 | 0 | 64 chain ends |
+| tree node | 2 `TREE` | layer, tree, 0 | level | node | left ‖ right |
+| WOTS+C chain secrets `2t`, `2t + 1` (both halves of the hash) | 5 `WOTS_PRF` | layer, tree, leaf | `2t` | 0 | seed |
+| WOTS+C encoding | 7 `WOTS_ENC` | layer, tree, leaf | 0 | 0 | bottom layer: `t_0[0] ‖ t_0[1] ‖ … ‖ t_{T-1}[0] ‖ t_{T-1}[1]` (the forest key, 32·T bytes) ‖ counter (4 bytes, big endian); above: the root of the tree below (16 bytes) ‖ counter |
+| parameter derivation, under `P = 0` | 8 | 0 | 0 | 0 | seed |
+| randomizer base `R0` and step `δ` (both halves of the hash) | 9 | 0 | 0 | 0 | seed ‖ message |
+| message digest | 10 | 0 | 0 | 0 (the call) | message ‖ randomizer |
+| surrogate sibling | 11 | 0 | level | 0 | seed |
+| forest chain secrets `2t`, `2t + 1` (both halves of the hash) | 12 | 0, `τ_0`, `e_0` | `c + 8s + 128j + 256a + 2048t` | 0 | seed |
+| forest chain step from position `t` | 13 | 0, `τ_0`, `e_0` | `c + 8s + 128j + 256a + 2048i` | `t` | value |
+| forest WOTS-key leaf | 14 | 0, `τ_0`, `e_0` | `c + 8s + 128j + 256a` | 0 | 6 chain tops |
+| subtree node, level 1 and 2 | 15 | 0, `τ_0`, `e_0` | `c + 8s + 128j + 256·level + 1024·node` | 0 | left ‖ right |
+| tree leaf | 16 | 0, `τ_0`, `e_0` | `c + 8s` | 0 | `m_0[0] ‖ m_0[1] ‖ m_1[0] ‖ m_1[1]`, the level-2 nodes of the two subtrees (64 bytes) |
+| forest tree node, level 1 to 3 | 17 | 0, `τ_0`, `e_0` | `c + 8·level + 64·node` | 0 | left ‖ right |
 
-With Keccak-256 a call of `n` bytes costs `n / 136 + 1` Keccak-f permutations: a chain step is 48 bytes,
-a node 64, a forest WOTS-key leaf 128, a tree leaf 96 and the digest 80 (1 permutation each), the
-encoding 292 with 8 trees (3: the counter falls in the last block, so the signer absorbs the key once and pays
-one permutation per counter; 228 and 260 bytes, 2 permutations, with 6 and 7 trees), a one-time leaf 1,056 (8). The addresses of a subtree root (type 17,
-level 3), of a tree root (type 19, level 4) and of the former key hash (type 20, `roots`) exist in
-`HashDomain` and no algorithm uses them.
+The model is one random oracle on these inputs; the three hashes encode them injectively and differ
+only in cost (`Scheme/VerificationCost.lean`). Every hash of the forest variant hashes the address
+in FIPS 205's compressed form `ADRSc`, 22 bytes (layer 1 byte, the low 8 bytes of the tree, type 1
+byte, the three words). The forest is the variant tuned for speed, so Keccak-256 takes it too, unlike
+FIPS 205's SHAKE instance (and the FORS variant), which hash the full `ADRS`: Keccak-256 hashes
+`P ‖ ADRSc ‖ payload`, `n − 10` bytes for a model input of `n`, in `(n − 10) / 136 + 1` Keccak-f
+permutations: a chain step is 54 bytes, a node 70, a tree leaf 102, the digest 86 and a forest
+WOTS-key leaf 134 (1 permutation each; 144 with the full `ADRS`, 2), the encoding 298 with 8 trees
+(3: the counter falls in the last block, so the signer absorbs the key once and pays one permutation
+per counter; 234 and 266 bytes, 2 permutations, with 6 and 7 trees), a one-time leaf 1,062 (8).
+SHA-256 (FIPS 205's SHA2 instance) and BLAKE2s hash `P ‖ 0^48`, one block compressed once per key
+and verification, then `ADRSc` and the payload: `⌈(n − 26 + 9) / 64⌉` compressions for SHA-256 (its
+padding takes at least 9 bytes), `⌈(n − 26) / 64⌉` for BLAKE2s, plus the one block per key. A value
+that changes from one try to the next (the digest's randomizer, the encoding's counter) comes after
+zero bytes up to the end of its block when it would straddle two blocks: 10 before the randomizer
+with SHA-256 and BLAKE2s, 10 before the counter of a 7-coordinate key with SHA-256, none otherwise.
+The model omits them, which costs nothing (the pad only completes a block the input already spills
+out of: 70 or 80 bytes after the cached block are 2 compressions either way). The addresses
+of a subtree root (type 15, level 3), of a tree root (type 17, level 4) and of the former key hash
+(type 18, `roots`) exist in `HashDomain` and no algorithm uses them.
 
 One hash of the seed gives two chain starts: the hash output is 32 bytes, the start of chain `2t`
 is bytes 0 to 15 and the start of chain `2t + 1` is bytes 16 to 31 (`deriveOutput`, `hashHalf`,
@@ -162,14 +185,14 @@ derivation each), used in statements only: the signer's values are theirs
 (`Completeness.eval_otsSecrets`, `eval_forestSecrets`).
 
 The signer derives the base `R0` and the step `δ` of a message from one hash,
-`H(P ‖ A(7, 0, 0) ‖ seed ‖ message)` (one hash query), and attempt `i` uses the randomizer `R0 + i δ`
+`H(P ‖ ADRS(RANDOMIZER) ‖ seed ‖ message)` (one hash query, 112 bytes), and attempt `i` uses the randomizer `R0 + i δ`
 (arithmetic modulo `2^128`, `Seeded.signDigestLoop`); it keeps the first attempt whose digest index
 lands in the kept subtree. `δ` is odd, so the scan does not come back within `2^128` attempts
 (`walk_iterate_ne`, `GraphView.nextRand_pow_ne`), and secret, so a signature does not tell which
 randomizers were rejected before it.
 The randomizer comes last in the digest payload: a grinding attempt changes only the last block of
-the digest hash. The digest input is 80 bytes, `P ‖ A ‖ message ‖ randomizer`, within one 136-byte
-block. The root is not hashed (`P` binds the key); `messageDigestPayload` keeps its root argument for
+the digest hash. The digest's model input is 96 bytes, `P ‖ ADRS ‖ message ‖ randomizer`; Keccak-256
+hashes it as 86 bytes (`P ‖ ADRSc ‖ message ‖ randomizer`), within one 136-byte block. The root is not hashed (`P` binds the key); `messageDigestPayload` keeps its root argument for
 its callers and ignores it.
 
 ### Digest fields
@@ -200,21 +223,25 @@ uniform hash output is uniform (`evalDist_blockIndex_uniform`, from
 
 Separation is unconditional. An input determines its parameter, its address and its payload
 (`fieldBytes_injective` in `Scheme/Bytes.lean`, `fieldInput_injective` in `Scheme/Domains.lean`), two
-inputs of different types differ whatever their parameters (`fieldInput_ne_of_tag_ne_across` and
-`keygenInput_ne_hashInput`, same file), and an address determines the call:
-`hashFields_injective` and `Position.input_separated` (`GraphView/Position.lean`) for verification,
-`deriveFields_injective` and `keygenInput_injective` for the seed derivations,
-`randomizerHashInput_injective` (`Reduction/SeedElimination.lean`) for the randomizer base. The layer and the tree of a
-call are part of its address (`layerByte_injective`, `fieldBytes_injective`), so the calls of distinct
-trees of distinct layers are separated as well.
+inputs of different types differ whatever their parameters, the type word being at bytes 32 to 35
+of every input (`fieldInput_ne_of_tag_ne_across` and `keygenInput_ne_hashInput`, same file), and an
+address determines the call: `hashFields_injective` and `Position.input_separated`
+(`GraphView/Position.lean`) for verification, `deriveFields_injective` and `keygenInput_injective`
+for the seed derivations, `randomizerHashInput_injective` (`Reduction/SeedElimination.lean`) for the
+randomizer base. The layer and the tree of a call are part of its address (`layerAddress_injective`,
+`tree_ofNat_injective`, `fieldBytes_injective`), so the calls of distinct trees of distinct layers
+are separated as well, and a forest address determines its instance: `τ_0` and `e_0` give back
+`idx = τ_0 · 2^h_bottom + e_0` (`instance_injective`, `instanceFields_inj`).
 
 `Layout.signature_size`: a signature serializes to `16 + 352 T + 1028 d + 16 h` bytes (4,244 for one layer of
 height 24 and 8 coordinates). `Cost.verification_compressions`: an accepted signature costs exactly `verifyCost`
 compressions of the hash, and no signature costs more (`verification_compressions_le`). With
-Keccak-256 at `h = 24` and one layer that is 260 permutations: 1 for the 80-byte digest input, 160
+Keccak-256 at `h = 24` and one layer that is 260 permutations: 1 for the digest (86 bytes with `ADRSc`), 160
 for the forest, 99 for WOTS+C and the path (3 for the encoding of the key, 64 chain steps, 8 for the
 leaf and 24 nodes). The forest is 20 per tree (`compressions_coordRecover`: in each of the two
-subtrees 5 chain steps, 1 for the WOTS-key leaf and 2 folds; 1 for the tree leaf; 3 folds), times `T`.
+subtrees 5 chain steps, 1 for the 134-byte WOTS-key leaf and 2 folds; 1 for the tree leaf; 3 folds),
+times `T`. With BLAKE2s and SHA-256 that configuration costs 297 compressions, the cached block of
+`P` included.
 The key is not hashed. Each further layer adds 1 for the encoding of a root, 64 chain steps and 8 for
 the leaf; the path nodes of all layers are `h` in total. `Configurations.lean` states the size
 and the three costs of each of the 10 shapes.

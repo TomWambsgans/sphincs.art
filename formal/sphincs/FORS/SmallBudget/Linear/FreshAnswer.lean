@@ -93,7 +93,7 @@ theorem cw_of_not_fe {s : St} {f : FIn} (h : ¬K.FE s f) : K.cw s f = 0 := by
 /-- **Other inputs.** An input of no WOTS or FORS shape pays at most its first-order hazard. -/
 theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (hi : K.initial x = none)
     (hAB : ∀ l, Retained K.p l → (∀ i, ¬K.IsA l i x) ∧ ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hF : ∀ f : FIn, x ≠ f.input K.p) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y r.2 ≤ K.pot y s + ν * K.kindUnit x := by
   have h := K.mean_store y hx 0 (fun t => (if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) +
@@ -150,7 +150,7 @@ theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hsame : ∀ l, Retained K.p l → K.SameLeaf s s' l := fun l _ =>
-      K.sameLeaf_store u hx hi l (hnotA l) (hnotB l) (fun msg ctr he => enc_ne_fleaf (he.symm.trans hxF))
+      K.sameLeaf_store u hx hi l (hnotA l) (hnotB l) (fun msg ctr _ he => enc_ne_fleaf (he.symm.trans hxF))
     obtain ⟨hW, hA, hC⟩ := K.wots_of_allSame hsame
     have hRs : ∀ g, Recd s' g ↔ Recd s g := fun g => Iff.rfl
     have hfrg : ∀ (g : FIn) v, g ≠ f → (K.Fr s' (g.input K.p) v ↔ K.Fr s (g.input K.p) v) := fun g v hg => by
@@ -330,8 +330,8 @@ theorem step_A (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hnotB : ∀ l' i' v', ¬K.IsB l' i' v' x := fun l' i' v' hB => isA_not_isB hA hB
-    have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
-      fun l' msg ctr => isA_ne_enc hA l' msg ctr
+    have hnotE : ∀ (l' : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
+      fun l' msg ctr _ => isA_ne_enc hA l' msg ctr
     have hnotF : ∀ f : FIn, x ≠ f.input K.p := isA_ne_fleaf hA
     have hsame : ∀ l', Retained K.p l' → l' ≠ l → K.SameLeaf s s' l' := fun l' _ hne =>
       K.sameLeaf_store u hx hi l' (fun i' hA' => hne (isA_unique hA' hA).1) (hnotB l') (hnotE l')
@@ -340,7 +340,7 @@ theorem step_A (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
       exact Set.union_eq_left.2 fun v hv => absurd hv.1 (hnotB l i' v)
     have hMk : ∀ i', K.Marker s' l i' ↔ K.Marker s l i' := fun i' => by
       rw [K.marker_store u hx hi]
-      exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, he⟩, _⟩ => hnotE l msg ctr he, Or.inl⟩
+      exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, hlen, he⟩, _⟩ => hnotE l msg ctr hlen he, Or.inl⟩
     have hAA : ∀ i' w, w ∈ K.AAns s' l i' → w ∈ K.AAns s l i' ∨ (i' = i ∧ w = t) := fun i' w hw => by
       rw [K.aAns_store u hx hi] at hw
       split_ifs at hw with hA'
@@ -403,7 +403,7 @@ theorem ite_or_le (P : Prop) [Decidable P] (Q : ChainIndex → Prop) [DecidableP
 the arming by a new marker. -/
 theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none)
     (hi : K.initial x = none) {l : OtsKey} {msg : HashInput} {ctr : Counter} (hl : Retained K.p l)
-    (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
+    (hm : msg.length = 16) (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y r.2 ≤ K.pot y s + (ν * K.kindUnit x +
       ν * (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
       ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)))) := by
@@ -450,7 +450,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
       enc_ne_fleaf (hxE.symm.trans he)
     have hsame : ∀ l', Retained K.p l' → l' ≠ l → K.SameLeaf s s' l' := fun l' _ hne =>
       K.sameLeaf_store u hx hi l' (hnotA l') (hnotB l')
-        (fun msg' ctr' he => hne (enc_inj (hxE.symm.trans he)).1.symm)
+        (fun msg' ctr' _ he => hne (enc_inj (hxE.symm.trans he)).1.symm)
     have hCB : ∀ i', K.ContactB s' l i' = K.ContactB s l i' := fun i' => by
       rw [K.contactB_store u hx hi]
       exact Set.union_eq_left.2 fun v hv => absurd hv.1 (hnotB l i' v)
@@ -458,7 +458,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
       rw [K.aAns_store u hx hi, if_neg (hnotA l i')]
     have hMk : ∀ i', K.Marker s' l i' ↔ K.Marker s l i' ∨ t ∈ K.markSet l i' := fun i' => by
       rw [K.marker_store u hx hi]
-      exact ⟨fun h => h.imp_right fun h' => h'.2, fun h => h.imp_right fun h' => ⟨⟨msg, ctr, hxE⟩, h'⟩⟩
+      exact ⟨fun h => h.imp_right fun h' => h'.2, fun h => h.imp_right fun h' => ⟨⟨msg, ctr, hm, hxE⟩, h'⟩⟩
     have hmono : K.BadLeaf s l → K.BadLeaf s' l := K.badLeaf_store_of u hx hi
     have hbad : K.BadLeaf s' l → K.BadLeaf s l ∨ ∃ i, (K.ContactB s l i).Nonempty ∧ t ∈ K.markSet l i := by
       rintro (⟨i₀, hw⟩ | ⟨i₀, hne, hm⟩ | ⟨i₁, i₂, hne, h1, h2⟩)
@@ -543,8 +543,8 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_not_isB hA hB
-    have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
-      fun l' msg ctr => isB_ne_enc hB l' msg ctr
+    have hnotE : ∀ (l' : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
+      fun l' msg ctr _ => isB_ne_enc hB l' msg ctr
     have hnotF : ∀ f : FIn, x ≠ f.input K.p := isB_ne_fleaf hB
     have hsame : ∀ l', Retained K.p l' → l' ≠ l → K.SameLeaf s s' l' := fun l' _ hne =>
       K.sameLeaf_store u hx hi l' (hnotA l') (fun i' v' hB' => hne (isB_unique hB' hB).1) (hnotE l')
@@ -552,7 +552,7 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
       rw [K.aAns_store u hx hi, if_neg (hnotA l i')]
     have hMk : ∀ i', K.Marker s' l i' ↔ K.Marker s l i' := fun i' => by
       rw [K.marker_store u hx hi]
-      exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, he⟩, _⟩ => hnotE l msg ctr he, Or.inl⟩
+      exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, hlen, he⟩, _⟩ => hnotE l msg ctr hlen he, Or.inl⟩
     have hCBne : ∀ i', i' ≠ i → K.ContactB s' l i' = K.ContactB s l i' := fun i' hne => by
       rw [K.contactB_store u hx hi]
       exact Set.union_eq_left.2 fun w hw => absurd (isB_unique hw.1 hB).2.1 hne

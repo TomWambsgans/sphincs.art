@@ -172,7 +172,7 @@ theorem step_chain_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) /
   · rintro l' i' v' _ ⟨st, hst, heq⟩
     obtain ⟨rfl, rfl, rfl, -⟩ := chainInput_inj heq
     exact h1 hst
-  · intro l' msg ctr _ h
+  · intro l' msg ctr _ _ h
     exact chainInput_ne_enc h
   · intro f h
     exact chainInput_ne_fleaf h
@@ -265,12 +265,12 @@ theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) c
                 exact ⟨inv_readOutside K.tg K.initial x s probes hinv.sat r hr, (haux r (hcs ▸ hr)).1,
                   (haux r (hcs ▸ hr)).2, encard_le_succ_of_sub (uaSet_readOutside_sub K s x hi r hr) hinv.ua⟩
               · refine stepBound_or_bad K root model ρ β δ cU _ s flag _ _ _ fun hb => ?_
-                by_cases hE : ∃ (l : OtsKey) (msg : HashInput) (ctr : Counter), Retained K.p l ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
-                · obtain ⟨l, msg, ctr, hl, rfl⟩ := hE
-                  exact step_enc K root model ρ β δ cU hN hH s flag probes r0 hinv hb hl msg ctr hcx hcs hle
+                by_cases hE : ∃ (l : OtsKey) (msg : HashInput) (ctr : Counter), Retained K.p l ∧ msg.length = 16 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
+                · obtain ⟨l, msg, ctr, hl, hm, rfl⟩ := hE
+                  exact step_enc K root model ρ β δ cU hN hH s flag probes r0 hinv hb hl msg ctr hm hcx hcs hle
                 · push Not at hE
                   exact step_other1 K root model ρ β δ cU hN hH s flag probes r0 hinv hb hcx hcs hnF hd hnA hnB
-                    (fun l msg ctr hl => hE l msg ctr hl) hle
+                    (fun l msg ctr hl hm => hE l msg ctr hl hm) hle
     | some q =>
         have hpx' : HiddenGraph.parse K.p (candidateActive K.p) x = some q := by rw [← hH.parse]; exact hpx
         obtain ⟨hxq, hact⟩ := (parse_some_iff _ _ x q).1 hpx'
@@ -426,7 +426,7 @@ theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) c
                             rw [hxc] at heq'
                             obtain ⟨rfl, rfl, rfl, -⟩ := chainInput_inj heq'
                             omega
-                          · intro l' msg ctr _ h
+                          · intro l' msg ctr _ _ h
                             rw [hxc] at h
                             exact chainInput_ne_enc h
         | fleaf index κ leafF =>

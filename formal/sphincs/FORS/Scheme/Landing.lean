@@ -40,14 +40,4 @@ def keptLeafEquiv (parameter : PublicParameter) :
     change subtreePosition parameter * 2 ^ subtreeHeight + i.val.val % 2 ^ subtreeHeight = _
     rw [← i.property, Nat.mul_comm, Nat.div_add_mod]
 
-theorem evalDist_blockIndex_uniform :
-    𝒟[Concrete.blockIndex <$> ($ᵗ HashOutput : ProbComp HashOutput)] =
-    𝒟[($ᵗ Index : ProbComp Index)] := by
-  have heq : Concrete.blockIndex <$> ($ᵗ HashOutput : ProbComp HashOutput) =
-      BitVec.toFin <$> ((fun u : HashOutput => u.extractLsb' 0 totalHeight) <$>
-        ($ᵗ HashOutput : ProbComp HashOutput)) := by rw [Functor.map_map]; rfl
-  rw [heq, evalDist_map, evalDist_hashOutput_extract_uniform totalHeight_le_hashOutput, ← evalDist_map]
-  exact evalDist_map_bijective_uniform_cross (α := BitVec totalHeight) (β := Index) BitVec.toFin
-    ⟨fun _ _ h => congrArg BitVec.ofFin h, fun i => ⟨BitVec.ofFin i, rfl⟩⟩
-
 end FORS

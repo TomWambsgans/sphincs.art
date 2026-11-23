@@ -20,154 +20,154 @@ open Security ForsPotential
 
 /-- Height 20, full key, 17,650,000 signatures (93.9% of the cover attack's 1.88e+07). -/
 theorem h20_full_bits : SecurityBits (.pruned 20 20 24 10 17650000) 127 :=
-  @det_bitsFH (.pruned 20 20 24 10 17650000) (by decide) 20 20 24 10 236978176 17650000
+  @det_bitsFH (.pruned 20 20 24 10 17650000) (by decide) 20 20 24 10 270532609 17650000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 939906129562517687472972752270393344
     H0.rho_h20_b20 H0.tab_h20_b20 H0.small_h20_b20 H0.near_h20_b20 H0.tab_h20_b20_ok H0.rate_h20_b20_ok H0.small_h20_b20_ok
     H0.near_h20_b20_ok H0.check_h20_b20_ok [H0.cover_h20_b20_0] [] H0.covers_h20_b20_ok
 
 /-- Height 20, kept subtree height 14, 327,400 signatures (88.0% of the cover attack's 3.719e+05). -/
 theorem h20_pruned14_bits : SecurityBits (.pruned 20 14 24 10 327400) 127 :=
-  @det_bitsFH (.pruned 20 14 24 10 327400) (by decide) 20 14 24 10 3702796 327400
+  @det_bitsFH (.pruned 20 14 24 10 327400) (by decide) 20 14 24 10 4227085 327400
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2049949804534797888604160119780933632
     H0.rho_h20_b14 H0.tab_h20_b14 H0.small_h20_b14 H0.near_h20_b14 H0.tab_h20_b14_ok H0.rate_h20_b14_ok H0.small_h20_b14_ok
     H0.near_h20_b14_ok H0.check_h20_b14_ok [H0.cover_h20_b14_0, H0.cover_h20_b14_1] [H0.coverh_h20_b14_0] H0.covers_h20_b14_ok
 
 /-- Height 20, kept subtree height 13, 168,300 signatures (87.1% of the cover attack's 1.932e+05). -/
 theorem h20_pruned13_bits : SecurityBits (.pruned 20 13 24 10 168300) 127 :=
-  @det_bitsFH (.pruned 20 13 24 10 168300) (by decide) 20 13 24 10 1851406 168300
+  @det_bitsFH (.pruned 20 13 24 10 168300) (by decide) 20 13 24 10 2113551 168300
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2235486113420830575288774845660135424
     H0.rho_h20_b13 H0.tab_h20_b13 H0.small_h20_b13 H0.near_h20_b13 H0.tab_h20_b13_ok H0.rate_h20_b13_ok H0.small_h20_b13_ok
     H0.near_h20_b13_ok H0.check_h20_b13_ok [H0.cover_h20_b13_0, H0.cover_h20_b13_1] [H0.coverh_h20_b13_0] H0.covers_h20_b13_ok
 
 /-- Height 20, kept subtree height 12, 86,430 signatures (86.1% of the cover attack's 1.004e+05). -/
 theorem h20_pruned12_bits : SecurityBits (.pruned 20 12 24 10 86430) 127 :=
-  @det_bitsFH (.pruned 20 12 24 10 86430) (by decide) 20 12 24 10 925712 86430
+  @det_bitsFH (.pruned 20 12 24 10 86430) (by decide) 20 12 24 10 1056785 86430
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2437814892951219046425945785967312896
     H0.rho_h20_b12 H0.tab_h20_b12 H0.small_h20_b12 H0.near_h20_b12 H0.tab_h20_b12_ok H0.rate_h20_b12_ok H0.small_h20_b12_ok
     H0.near_h20_b12_ok H0.check_h20_b12_ok [H0.cover_h20_b12_0, H0.cover_h20_b12_1] [H0.coverh_h20_b12_0] H0.covers_h20_b12_ok
 
 /-- Height 20, kept subtree height 10, 22,850 signatures (84.4% of the cover attack's 2.708e+04). -/
 theorem h20_pruned10_bits : SecurityBits (.pruned 20 10 24 10 22850) 127 :=
-  @det_bitsFH (.pruned 20 10 24 10 22850) (by decide) 20 10 24 10 231444 22850
+  @det_bitsFH (.pruned 20 10 24 10 22850) (by decide) 20 10 24 10 264213 22850
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2658455991569831745807614120560689152
     H0.rho_h20_b10 H0.tab_h20_b10 H0.small_h20_b10 H0.near_h20_b10 H0.tab_h20_b10_ok H0.rate_h20_b10_ok H0.small_h20_b10_ok
     H0.near_h20_b10_ok H0.check_h20_b10_ok [H0.cover_h20_b10_0, H0.cover_h20_b10_1] [H0.coverh_h20_b10_0] H0.covers_h20_b10_ok
 
 /-- Height 20, kept subtree height 8, 6,036 signatures (82.7% of the cover attack's 7303). -/
 theorem h20_pruned8_bits : SecurityBits (.pruned 20 8 24 10 6036) 127 :=
-  @det_bitsFH (.pruned 20 8 24 10 6036) (by decide) 20 8 24 10 57880 6036
+  @det_bitsFH (.pruned 20 8 24 10 6036) (by decide) 20 8 24 10 66073 6036
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2899066815757186627796221254160089088
     H0.rho_h20_b8 H0.tab_h20_b8 H0.small_h20_b8 H0.near_h20_b8 H0.tab_h20_b8_ok H0.rate_h20_b8_ok H0.small_h20_b8_ok
     H0.near_h20_b8_ok H0.check_h20_b8_ok [H0.cover_h20_b8_0, H0.cover_h20_b8_1] [H0.coverh_h20_b8_0] H0.covers_h20_b8_ok
 
 /-- Height 22, full key, 72,220,000 signatures (96.0% of the cover attack's 7.52e+07). -/
 theorem h22_full_bits : SecurityBits (.pruned 22 22 24 10 72220000) 127 :=
-  @det_bitsFH (.pruned 22 22 24 10 72220000) (by decide) 22 22 24 10 947912704 72220000
+  @det_bitsFH (.pruned 22 22 24 10 72220000) (by decide) 22 22 24 10 1082130433 72220000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 724766703939296656949055313540022272
     H0.rho_h22_b22 H0.tab_h22_b22 H0.small_h22_b22 H0.near_h22_b22 H0.tab_h22_b22_ok H0.rate_h22_b22_ok H0.small_h22_b22_ok
     H0.near_h22_b22_ok H0.check_h22_b22_ok [H0.cover_h22_b22_0] [] H0.covers_h22_b22_ok
 
 /-- Height 22, kept subtree height 20, 19,240,000 signatures (94.5% of the cover attack's 2.036e+07). -/
 theorem h22_pruned20_bits : SecurityBits (.pruned 22 20 24 10 19240000) 127 :=
-  @det_bitsFH (.pruned 22 20 24 10 19240000) (by decide) 22 20 24 10 236978180 19240000
+  @det_bitsFH (.pruned 22 20 24 10 19240000) (by decide) 22 20 24 10 270532613 19240000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 939906129562517687472972752270393344
     H0.rho_h22_b20 H0.tab_h22_b20 H0.small_h22_b20 H0.near_h22_b20 H0.tab_h22_b20_ok H0.rate_h22_b20_ok H0.small_h22_b20_ok
     H0.near_h22_b20_ok H0.check_h22_b20_ok [H0.cover_h22_b20_0, H0.cover_h22_b20_1] [H0.coverh_h22_b20_0] H0.covers_h22_b20_ok
 
 /-- Height 22, kept subtree height 14, 356,000 signatures (88.7% of the cover attack's 4.015e+05). -/
 theorem h22_pruned14_bits : SecurityBits (.pruned 22 14 24 10 356000) 127 :=
-  @det_bitsFH (.pruned 22 14 24 10 356000) (by decide) 22 14 24 10 3702800 356000
+  @det_bitsFH (.pruned 22 14 24 10 356000) (by decide) 22 14 24 10 4227089 356000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1879812259125035374945945504540786688
     H0.rho_h22_b14 H0.tab_h22_b14 H0.small_h22_b14 H0.near_h22_b14 H0.tab_h22_b14_ok H0.rate_h22_b14_ok H0.small_h22_b14_ok
     H0.near_h22_b14_ok H0.check_h22_b14_ok [H0.cover_h22_b14_0, H0.cover_h22_b14_1] [H0.coverh_h22_b14_0] H0.covers_h22_b14_ok
 
 /-- Height 22, kept subtree height 13, 182,800 signatures (87.7% of the cover attack's 2.085e+05). -/
 theorem h22_pruned13_bits : SecurityBits (.pruned 22 13 24 10 182800) 127 :=
-  @det_bitsFH (.pruned 22 13 24 10 182800) (by decide) 22 13 24 10 1851410 182800
+  @det_bitsFH (.pruned 22 13 24 10 182800) (by decide) 22 13 24 10 2113555 182800
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2049949804534797888604160119780933632
     H0.rho_h22_b13 H0.tab_h22_b13 H0.small_h22_b13 H0.near_h22_b13 H0.tab_h22_b13_ok H0.rate_h22_b13_ok H0.small_h22_b13_ok
     H0.near_h22_b13_ok H0.check_h22_b13_ok [H0.cover_h22_b13_0, H0.cover_h22_b13_1] [H0.coverh_h22_b13_0] H0.covers_h22_b13_ok
 
 /-- Height 22, kept subtree height 12, 93,890 signatures (86.7% of the cover attack's 1.083e+05). -/
 theorem h22_pruned12_bits : SecurityBits (.pruned 22 12 24 10 93890) 127 :=
-  @det_bitsFH (.pruned 22 12 24 10 93890) (by decide) 22 12 24 10 925716 93890
+  @det_bitsFH (.pruned 22 12 24 10 93890) (by decide) 22 12 24 10 1056789 93890
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2235486113420830575288774845660135424
     H0.rho_h22_b12 H0.tab_h22_b12 H0.small_h22_b12 H0.near_h22_b12 H0.tab_h22_b12_ok H0.rate_h22_b12_ok H0.small_h22_b12_ok
     H0.near_h22_b12_ok H0.check_h22_b12_ok [H0.cover_h22_b12_0, H0.cover_h22_b12_1] [H0.coverh_h22_b12_0] H0.covers_h22_b12_ok
 
 /-- Height 22, kept subtree height 10, 24,790 signatures (84.9% of the cover attack's 2.919e+04). -/
 theorem h22_pruned10_bits : SecurityBits (.pruned 22 10 24 10 24790) 127 :=
-  @det_bitsFH (.pruned 22 10 24 10 24790) (by decide) 22 10 24 10 231448 24790
+  @det_bitsFH (.pruned 22 10 24 10 24790) (by decide) 22 10 24 10 264217 24790
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2658455991569831745807614120560689152
     H0.rho_h22_b10 H0.tab_h22_b10 H0.small_h22_b10 H0.near_h22_b10 H0.tab_h22_b10_ok H0.rate_h22_b10_ok H0.small_h22_b10_ok
     H0.near_h22_b10_ok H0.check_h22_b10_ok [H0.cover_h22_b10_0, H0.cover_h22_b10_1] [H0.coverh_h22_b10_0] H0.covers_h22_b10_ok
 
 /-- Height 22, kept subtree height 8, 6,547 signatures (83.2% of the cover attack's 7865). -/
 theorem h22_pruned8_bits : SecurityBits (.pruned 22 8 24 10 6547) 127 :=
-  @det_bitsFH (.pruned 22 8 24 10 6547) (by decide) 22 8 24 10 57884 6547
+  @det_bitsFH (.pruned 22 8 24 10 6547) (by decide) 22 8 24 10 66077 6547
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2899066815757186627796221254160089088
     H0.rho_h22_b8 H0.tab_h22_b8 H0.small_h22_b8 H0.near_h22_b8 H0.tab_h22_b8_ok H0.rate_h22_b8_ok H0.small_h22_b8_ok
     H0.near_h22_b8_ok H0.check_h22_b8_ok [H0.cover_h22_b8_0, H0.cover_h22_b8_1] [H0.coverh_h22_b8_0] H0.covers_h22_b8_ok
 
 /-- Height 24, full key, 293,000,000 signatures (97.4% of the cover attack's 3.008e+08). -/
 theorem h24_full_bits : SecurityBits (.pruned 24 24 24 10 293000000) 127 :=
-  @det_bitsFH (.pruned 24 24 24 10 293000000) (by decide) 24 24 24 10 3791650816 293000000
+  @det_bitsFH (.pruned 24 24 24 10 293000000) (by decide) 24 24 24 10 4328521729 293000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 609453723237804761606486446491828224
     H0.rho_h24_b24 H0.tab_h24_b24 H0.small_h24_b24 H0.near_h24_b24 H0.tab_h24_b24_ok H0.rate_h24_b24_ok H0.small_h24_b24_ok
     H0.near_h24_b24_ok H0.check_h24_b24_ok [H0.cover_h24_b24_0] [] H0.covers_h24_b24_ok
 
 /-- Height 24, kept subtree height 20, 20,920,000 signatures (95.0% of the cover attack's 2.202e+07). -/
 theorem h24_pruned20_bits : SecurityBits (.pruned 24 20 24 10 20920000) 127 :=
-  @det_bitsFH (.pruned 24 20 24 10 20920000) (by decide) 24 20 24 10 236978184 20920000
+  @det_bitsFH (.pruned 24 20 24 10 20920000) (by decide) 24 20 24 10 270532617 20920000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 861897721041682210145346061961527296
     H0.rho_h24_b20 H0.tab_h24_b20 H0.small_h24_b20 H0.near_h24_b20 H0.tab_h24_b20_ok H0.rate_h24_b20_ok H0.small_h24_b20_ok
     H0.near_h24_b20_ok H0.check_h24_b20_ok [H0.cover_h24_b20_0, H0.cover_h24_b20_1] [H0.coverh_h24_b20_0] H0.covers_h24_b20_ok
 
 /-- Height 24, kept subtree height 14, 387,200 signatures (89.4% of the cover attack's 4.331e+05). -/
 theorem h24_pruned14_bits : SecurityBits (.pruned 24 14 24 10 387200) 127 :=
-  @det_bitsFH (.pruned 24 14 24 10 387200) (by decide) 24 14 24 10 3702804 387200
+  @det_bitsFH (.pruned 24 14 24 10 387200) (by decide) 24 14 24 10 4227093 387200
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1879812259125035374945945504540786688
     H0.rho_h24_b14 H0.tab_h24_b14 H0.small_h24_b14 H0.near_h24_b14 H0.tab_h24_b14_ok H0.rate_h24_b14_ok H0.small_h24_b14_ok
     H0.near_h24_b14_ok H0.check_h24_b14_ok [H0.cover_h24_b14_0, H0.cover_h24_b14_1] [H0.coverh_h24_b14_0] H0.covers_h24_b14_ok
 
 /-- Height 24, kept subtree height 13, 198,700 signatures (88.4% of the cover attack's 2.249e+05). -/
 theorem h24_pruned13_bits : SecurityBits (.pruned 24 13 24 10 198700) 127 :=
-  @det_bitsFH (.pruned 24 13 24 10 198700) (by decide) 24 13 24 10 1851414 198700
+  @det_bitsFH (.pruned 24 13 24 10 198700) (by decide) 24 13 24 10 2113559 198700
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2049949804534797888604160119780933632
     H0.rho_h24_b13 H0.tab_h24_b13 H0.small_h24_b13 H0.near_h24_b13 H0.tab_h24_b13_ok H0.rate_h24_b13_ok H0.small_h24_b13_ok
     H0.near_h24_b13_ok H0.check_h24_b13_ok [H0.cover_h24_b13_0, H0.cover_h24_b13_1] [H0.coverh_h24_b13_0] H0.covers_h24_b13_ok
 
 /-- Height 24, kept subtree height 12, 101,900 signatures (87.3% of the cover attack's 1.167e+05). -/
 theorem h24_pruned12_bits : SecurityBits (.pruned 24 12 24 10 101900) 127 :=
-  @det_bitsFH (.pruned 24 12 24 10 101900) (by decide) 24 12 24 10 925720 101900
+  @det_bitsFH (.pruned 24 12 24 10 101900) (by decide) 24 12 24 10 1056793 101900
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2235486113420830575288774845660135424
     H0.rho_h24_b12 H0.tab_h24_b12 H0.small_h24_b12 H0.near_h24_b12 H0.tab_h24_b12_ok H0.rate_h24_b12_ok H0.small_h24_b12_ok
     H0.near_h24_b12_ok H0.check_h24_b12_ok [H0.cover_h24_b12_0, H0.cover_h24_b12_1] [H0.coverh_h24_b12_0] H0.covers_h24_b12_ok
 
 /-- Height 24, kept subtree height 10, 26,860 signatures (85.4% of the cover attack's 3.144e+04). -/
 theorem h24_pruned10_bits : SecurityBits (.pruned 24 10 24 10 26860) 127 :=
-  @det_bitsFH (.pruned 24 10 24 10 26860) (by decide) 24 10 24 10 231452 26860
+  @det_bitsFH (.pruned 24 10 24 10 26860) (by decide) 24 10 24 10 264221 26860
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2658455991569831745807614120560689152
     H0.rho_h24_b10 H0.tab_h24_b10 H0.small_h24_b10 H0.near_h24_b10 H0.tab_h24_b10_ok H0.rate_h24_b10_ok H0.small_h24_b10_ok
     H0.near_h24_b10_ok H0.check_h24_b10_ok [H0.cover_h24_b10_0, H0.cover_h24_b10_1] [H0.coverh_h24_b10_0] H0.covers_h24_b10_ok
 
 /-- Height 24, kept subtree height 8, 7,099 signatures (83.9% of the cover attack's 8465). -/
 theorem h24_pruned8_bits : SecurityBits (.pruned 24 8 24 10 7099) 127 :=
-  @det_bitsFH (.pruned 24 8 24 10 7099) (by decide) 24 8 24 10 57888 7099
+  @det_bitsFH (.pruned 24 8 24 10 7099) (by decide) 24 8 24 10 66081 7099
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2899066815757186627796221254160089088
     H0.rho_h24_b8 H0.tab_h24_b8 H0.small_h24_b8 H0.near_h24_b8 H0.tab_h24_b8_ok H0.rate_h24_b8_ok H0.small_h24_b8_ok
     H0.near_h24_b8_ok H0.check_h24_b8_ok [H0.cover_h24_b8_0, H0.cover_h24_b8_1] [H0.coverh_h24_b8_0] H0.covers_h24_b8_ok
 
 /-- Height 24, layered (10 + 7 + 7), 293,000,000 signatures (97.4% of the cover attack's 3.008e+08). -/
 theorem h24_layered_bits : SecurityBits (.layered 24 3 7 24 10 293000000) 127 :=
-  @det_bitsFH (.layered 24 3 7 24 10 293000000) (by decide) 24 24 24 10 231424 293000000
+  @det_bitsFH (.layered 24 3 7 24 10 293000000) (by decide) 24 24 24 10 264193 293000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 609453723237804761606486446491828224
     H0.rho_h24_b24 H0.tab_h24_b24 H0.small_h24_b24 H0.near_h24_b24 H0.tab_h24_b24_ok H0.rate_h24_b24_ok H0.small_h24_b24_ok
     H0.near_h24_b24_ok H0.check_h24_b24_ok [H0.cover_h24_b24_0] [] H0.covers_h24_L_ok
 
 /-- Height 24, layered (10 + 7 + 7), 23 FORS trees of height 9, 73,380,000 signatures (88.6% of the cover attack's 8.278e+07). -/
 theorem h24_layered_k23_bits : SecurityBits (.layered 24 3 7 23 9 73380000) 127 :=
-  @det_bitsFH (.layered 24 3 7 23 9 73380000) (by decide) 24 24 23 9 231424 73380000
+  @det_bitsFH (.layered 24 3 7 23 9 73380000) (by decide) 24 24 23 9 264193 73380000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1449533407878593313898110627080044544
     H0.rho_h24_Lk23 H0.tab_h24_Lk23 H0.small_h24_Lk23 H0.near_h24_Lk23 H0.tab_h24_Lk23_ok H0.rate_h24_Lk23_ok H0.small_h24_Lk23_ok
     H0.near_h24_Lk23_ok H0.check_h24_Lk23_ok [H0.cover_h24_Lk23_0] [] H0.covers_h24_Lk23_ok
@@ -175,7 +175,7 @@ theorem h24_layered_k23_bits : SecurityBits (.layered 24 3 7 23 9 73380000) 127 
 /-- Height 24, layered (10 + 7 + 7), 19 FORS trees of height 9, 16,777,216 signatures (85.5% of the cover attack's 1.963e+07). -/
 theorem h24_layered_k19_bits : SecurityBits (.layered 24 3 7 19 9 16777216) 127 :=
   @det_bitsF3 (.layered 24 3 7 19 9 16777216) (@SWRoute.detSW (.layered 24 3 7 19 9 16777216)) (by decide)
-    24 24 19 9 231424 16777216
+    24 24 19 9 264193 16777216
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 790363695024114415431440669675094016
     H0.rho_h24_Lk19 H0.tab_h24_Lk19 H0.small_h24_Lk19 H0.near_h24_Lk19 H0.tab_h24_Lk19_ok H0.rate_h24_Lk19_ok
     H0.small_h24_Lk19_ok H0.near_h24_Lk19_ok H0.check_h24_Lk19_ok
@@ -184,112 +184,112 @@ theorem h24_layered_k19_bits : SecurityBits (.layered 24 3 7 19 9 16777216) 127 
 
 /-- Height 26, full key, 1,182,000,000 signatures (98.2% of the cover attack's 1.203e+09). -/
 theorem h26_full_bits : SecurityBits (.pruned 26 26 24 10 1182000000) 127 :=
-  @det_bitsFH (.pruned 26 26 24 10 1182000000) (by decide) 26 26 24 10 15166603264 1182000000
+  @det_bitsFH (.pruned 26 26 24 10 1182000000) (by decide) 26 26 24 10 17314086913 1182000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 512487451133699472151040029945233408
     H0.rho_h26_b26 H0.tab_h26_b26 H0.small_h26_b26 H0.near_h26_b26 H0.tab_h26_b26_ok H0.rate_h26_b26_ok H0.small_h26_b26_ok
     H0.near_h26_b26_ok H0.check_h26_b26_ok [H0.cover_h26_b26_0] [] H0.covers_h26_b26_ok
 
 /-- Height 26, kept subtree height 20, 22,750,000 signatures (95.6% of the cover attack's 2.38e+07). -/
 theorem h26_pruned20_bits : SecurityBits (.pruned 26 20 24 10 22750000) 127 :=
-  @det_bitsFH (.pruned 26 20 24 10 22750000) (by decide) 26 20 24 10 236978188 22750000
+  @det_bitsFH (.pruned 26 20 24 10 22750000) (by decide) 26 20 24 10 270532621 22750000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 861897721041682210145346061961527296
     H0.rho_h26_b20 H0.tab_h26_b20 H0.small_h26_b20 H0.near_h26_b20 H0.tab_h26_b20_ok H0.rate_h26_b20_ok H0.small_h26_b20_ok
     H0.near_h26_b20_ok H0.check_h26_b20_ok [H0.cover_h26_b20_0, H0.cover_h26_b20_1] [H0.coverh_h26_b20_0] H0.covers_h26_b20_ok
 
 /-- Height 26, kept subtree height 14, 419,700 signatures (89.9% of the cover attack's 4.669e+05). -/
 theorem h26_pruned14_bits : SecurityBits (.pruned 26 14 24 10 419700) 127 :=
-  @det_bitsFH (.pruned 26 14 24 10 419700) (by decide) 26 14 24 10 3702808 419700
+  @det_bitsFH (.pruned 26 14 24 10 419700) (by decide) 26 14 24 10 4227097 419700
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1723795442083364420290692123923054592
     H0.rho_h26_b14 H0.tab_h26_b14 H0.small_h26_b14 H0.near_h26_b14 H0.tab_h26_b14_ok H0.rate_h26_b14_ok H0.small_h26_b14_ok
     H0.near_h26_b14_ok H0.check_h26_b14_ok [H0.cover_h26_b14_0, H0.cover_h26_b14_1] [H0.coverh_h26_b14_0] H0.covers_h26_b14_ok
 
 /-- Height 26, kept subtree height 13, 215,400 signatures (88.9% of the cover attack's 2.423e+05). -/
 theorem h26_pruned13_bits : SecurityBits (.pruned 26 13 24 10 215400) 127 :=
-  @det_bitsFH (.pruned 26 13 24 10 215400) (by decide) 26 13 24 10 1851418 215400
+  @det_bitsFH (.pruned 26 13 24 10 215400) (by decide) 26 13 24 10 2113563 215400
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2049949804534797888604160119780933632
     H0.rho_h26_b13 H0.tab_h26_b13 H0.small_h26_b13 H0.near_h26_b13 H0.tab_h26_b13_ok H0.rate_h26_b13_ok H0.small_h26_b13_ok
     H0.near_h26_b13_ok H0.check_h26_b13_ok [H0.cover_h26_b13_0, H0.cover_h26_b13_1] [H0.coverh_h26_b13_0] H0.covers_h26_b13_ok
 
 /-- Height 26, kept subtree height 12, 110,500 signatures (87.9% of the cover attack's 1.257e+05). -/
 theorem h26_pruned12_bits : SecurityBits (.pruned 26 12 24 10 110500) 127 :=
-  @det_bitsFH (.pruned 26 12 24 10 110500) (by decide) 26 12 24 10 925724 110500
+  @det_bitsFH (.pruned 26 12 24 10 110500) (by decide) 26 12 24 10 1056797 110500
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2235486113420830575288774845660135424
     H0.rho_h26_b12 H0.tab_h26_b12 H0.small_h26_b12 H0.near_h26_b12 H0.tab_h26_b12_ok H0.rate_h26_b12_ok H0.small_h26_b12_ok
     H0.near_h26_b12_ok H0.check_h26_b12_ok [H0.cover_h26_b12_0, H0.cover_h26_b12_1] [H0.coverh_h26_b12_0] H0.covers_h26_b12_ok
 
 /-- Height 26, kept subtree height 10, 29,130 signatures (86.1% of the cover attack's 3.384e+04). -/
 theorem h26_pruned10_bits : SecurityBits (.pruned 26 10 24 10 29130) 127 :=
-  @det_bitsFH (.pruned 26 10 24 10 29130) (by decide) 26 10 24 10 231456 29130
+  @det_bitsFH (.pruned 26 10 24 10 29130) (by decide) 26 10 24 10 264225 29130
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2437814892951219046425945785967312896
     H0.rho_h26_b10 H0.tab_h26_b10 H0.small_h26_b10 H0.near_h26_b10 H0.tab_h26_b10_ok H0.rate_h26_b10_ok H0.small_h26_b10_ok
     H0.near_h26_b10_ok H0.check_h26_b10_ok [H0.cover_h26_b10_0, H0.cover_h26_b10_1] [H0.coverh_h26_b10_0] H0.covers_h26_b10_ok
 
 /-- Height 26, kept subtree height 8, 7,677 signatures (84.3% of the cover attack's 9104). -/
 theorem h26_pruned8_bits : SecurityBits (.pruned 26 8 24 10 7677) 127 :=
-  @det_bitsFH (.pruned 26 8 24 10 7677) (by decide) 26 8 24 10 57892 7677
+  @det_bitsFH (.pruned 26 8 24 10 7677) (by decide) 26 8 24 10 66085 7677
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2658455991569831745807614120560689152
     H0.rho_h26_b8 H0.tab_h26_b8 H0.small_h26_b8 H0.near_h26_b8 H0.tab_h26_b8_ok H0.rate_h26_b8_ok H0.small_h26_b8_ok
     H0.near_h26_b8_ok H0.check_h26_b8_ok [H0.cover_h26_b8_0, H0.cover_h26_b8_1] [H0.coverh_h26_b8_0] H0.covers_h26_b8_ok
 
 /-- Height 26, layered (10 + 8 + 8), 1,182,000,000 signatures (98.2% of the cover attack's 1.203e+09). -/
 theorem h26_layered_bits : SecurityBits (.layered 26 3 8 24 10 1182000000) 127 :=
-  @det_bitsFH (.layered 26 3 8 24 10 1182000000) (by decide) 26 26 24 10 231424 1182000000
+  @det_bitsFH (.layered 26 3 8 24 10 1182000000) (by decide) 26 26 24 10 264193 1182000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 512487451133699472151040029945233408
     H0.rho_h26_b26 H0.tab_h26_b26 H0.small_h26_b26 H0.near_h26_b26 H0.tab_h26_b26_ok H0.rate_h26_b26_ok H0.small_h26_b26_ok
     H0.near_h26_b26_ok H0.check_h26_b26_ok [H0.cover_h26_b26_0] [] H0.covers_h26_L_ok
 
 /-- Height 28, full key, 4,731,000,000 signatures (98.3% of the cover attack's 4.813e+09). -/
 theorem h28_full_bits : SecurityBits (.pruned 28 28 24 10 4731000000) 127 :=
-  @det_bitsFH (.pruned 28 28 24 10 4731000000) (by decide) 28 28 24 10 60666413056 4731000000
+  @det_bitsFH (.pruned 28 28 24 10 4731000000) (by decide) 28 28 24 10 69256347649 4731000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 139717882088801910955548427853758464
     H0.rho_h28_b28 H0.tab_h28_b28 H0.small_h28_b28 H0.near_h28_b28 H0.tab_h28_b28_ok H0.rate_h28_b28_ok H0.small_h28_b28_ok
     H0.near_h28_b28_ok H0.check_h28_b28_ok [H0.cover_h28_b28_0] [] H0.covers_h28_b28_ok
 
 /-- Height 28, kept subtree height 20, 24,710,000 signatures (96.2% of the cover attack's 2.57e+07). -/
 theorem h28_pruned20_bits : SecurityBits (.pruned 28 20 24 10 24710000) 127 :=
-  @det_bitsFH (.pruned 28 20 24 10 24710000) (by decide) 28 20 24 10 236978192 24710000
+  @det_bitsFH (.pruned 28 20 24 10 24710000) (by decide) 28 20 24 10 270532625 24710000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 790363695024114415431440669675094016
     H0.rho_h28_b20 H0.tab_h28_b20 H0.small_h28_b20 H0.near_h28_b20 H0.tab_h28_b20_ok H0.rate_h28_b20_ok H0.small_h28_b20_ok
     H0.near_h28_b20_ok H0.check_h28_b20_ok [H0.cover_h28_b20_0, H0.cover_h28_b20_1] [H0.coverh_h28_b20_0] H0.covers_h28_b20_ok
 
 /-- Height 28, kept subtree height 14, 455,600 signatures (90.6% of the cover attack's 5.029e+05). -/
 theorem h28_pruned14_bits : SecurityBits (.pruned 28 14 24 10 455600) 127 :=
-  @det_bitsFH (.pruned 28 14 24 10 455600) (by decide) 28 14 24 10 3702812 455600
+  @det_bitsFH (.pruned 28 14 24 10 455600) (by decide) 28 14 24 10 4227101 455600
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1723795442083364420290692123923054592
     H0.rho_h28_b14 H0.tab_h28_b14 H0.small_h28_b14 H0.near_h28_b14 H0.tab_h28_b14_ok H0.rate_h28_b14_ok H0.small_h28_b14_ok
     H0.near_h28_b14_ok H0.check_h28_b14_ok [H0.cover_h28_b14_0, H0.cover_h28_b14_1] [H0.coverh_h28_b14_0] H0.covers_h28_b14_ok
 
 /-- Height 28, kept subtree height 13, 233,500 signatures (89.5% of the cover attack's 2.609e+05). -/
 theorem h28_pruned13_bits : SecurityBits (.pruned 28 13 24 10 233500) 127 :=
-  @det_bitsFH (.pruned 28 13 24 10 233500) (by decide) 28 13 24 10 1851422 233500
+  @det_bitsFH (.pruned 28 13 24 10 233500) (by decide) 28 13 24 10 2113567 233500
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 1879812259125035374945945504540786688
     H0.rho_h28_b13 H0.tab_h28_b13 H0.small_h28_b13 H0.near_h28_b13 H0.tab_h28_b13_ok H0.rate_h28_b13_ok H0.small_h28_b13_ok
     H0.near_h28_b13_ok H0.check_h28_b13_ok [H0.cover_h28_b13_0, H0.cover_h28_b13_1] [H0.coverh_h28_b13_0] H0.covers_h28_b13_ok
 
 /-- Height 28, kept subtree height 12, 119,800 signatures (88.5% of the cover attack's 1.353e+05). -/
 theorem h28_pruned12_bits : SecurityBits (.pruned 28 12 24 10 119800) 127 :=
-  @det_bitsFH (.pruned 28 12 24 10 119800) (by decide) 28 12 24 10 925728 119800
+  @det_bitsFH (.pruned 28 12 24 10 119800) (by decide) 28 12 24 10 1056801 119800
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2049949804534797888604160119780933632
     H0.rho_h28_b12 H0.tab_h28_b12 H0.small_h28_b12 H0.near_h28_b12 H0.tab_h28_b12_ok H0.rate_h28_b12_ok H0.small_h28_b12_ok
     H0.near_h28_b12_ok H0.check_h28_b12_ok [H0.cover_h28_b12_0, H0.cover_h28_b12_1] [H0.coverh_h28_b12_0] H0.covers_h28_b12_ok
 
 /-- Height 28, kept subtree height 10, 31,600 signatures (86.8% of the cover attack's 3.639e+04). -/
 theorem h28_pruned10_bits : SecurityBits (.pruned 28 10 24 10 31600) 127 :=
-  @det_bitsFH (.pruned 28 10 24 10 31600) (by decide) 28 10 24 10 231460 31600
+  @det_bitsFH (.pruned 28 10 24 10 31600) (by decide) 28 10 24 10 264229 31600
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2437814892951219046425945785967312896
     H0.rho_h28_b10 H0.tab_h28_b10 H0.small_h28_b10 H0.near_h28_b10 H0.tab_h28_b10_ok H0.rate_h28_b10_ok H0.small_h28_b10_ok
     H0.near_h28_b10_ok H0.check_h28_b10_ok [H0.cover_h28_b10_0, H0.cover_h28_b10_1] [H0.coverh_h28_b10_0] H0.covers_h28_b10_ok
 
 /-- Height 28, kept subtree height 8, 8,313 signatures (84.9% of the cover attack's 9786). -/
 theorem h28_pruned8_bits : SecurityBits (.pruned 28 8 24 10 8313) 127 :=
-  @det_bitsFH (.pruned 28 8 24 10 8313) (by decide) 28 8 24 10 57896 8313
+  @det_bitsFH (.pruned 28 8 24 10 8313) (by decide) 28 8 24 10 66089 8313
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 2658455991569831745807614120560689152
     H0.rho_h28_b8 H0.tab_h28_b8 H0.small_h28_b8 H0.near_h28_b8 H0.tab_h28_b8_ok H0.rate_h28_b8_ok H0.small_h28_b8_ok
     H0.near_h28_b8_ok H0.check_h28_b8_ok [H0.cover_h28_b8_0, H0.cover_h28_b8_1] [H0.coverh_h28_b8_0] H0.covers_h28_b8_ok
 
 /-- Height 28, layered (10 + 9 + 9), 4,731,000,000 signatures (98.3% of the cover attack's 4.813e+09). -/
 theorem h28_layered_bits : SecurityBits (.layered 28 3 9 24 10 4731000000) 127 :=
-  @det_bitsFH (.layered 28 3 9 24 10 4731000000) (by decide) 28 28 24 10 231424 4731000000
+  @det_bitsFH (.layered 28 3 9 24 10 4731000000) (by decide) 28 28 24 10 264193 4731000000
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 139717882088801910955548427853758464
     H0.rho_h28_b28 H0.tab_h28_b28 H0.small_h28_b28 H0.near_h28_b28 H0.tab_h28_b28_ok H0.rate_h28_b28_ok H0.small_h28_b28_ok
     H0.near_h28_b28_ok H0.check_h28_b28_ok [H0.cover_h28_b28_0] [] H0.covers_h28_L_ok

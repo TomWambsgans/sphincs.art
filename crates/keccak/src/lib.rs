@@ -51,6 +51,8 @@ pub const PI: [usize; 24] = [10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4, 15, 23, 
 /// Keccak-f[1600] on 25 lanes, lane `x + 5 y` being `A[x][y]`.
 #[inline]
 pub fn keccak_f(a: &mut [u64; 25]) {
+    #[cfg(feature = "count")]
+    COMPUTED.with(|c| c.set(c.get() + 1));
     for rc in RC {
         // theta
         let c: [u64; 5] = std::array::from_fn(|x| a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20]);
@@ -147,6 +149,20 @@ impl Default for Hasher {
 /// One-shot Keccak-256.
 pub fn hash(data: &[u8]) -> [u8; OUT_LEN] {
     Hasher::new().update(data).finalize()
+}
+
+/// Permutations this thread has computed, with the `count` feature (always 0 without it): the cost
+/// tests of `crates/sphincs` check their counts against the work actually done.
+pub fn computed() -> u64 {
+    #[cfg(feature = "count")]
+    return COMPUTED.with(std::cell::Cell::get);
+    #[cfg(not(feature = "count"))]
+    0
+}
+
+#[cfg(feature = "count")]
+thread_local! {
+    static COMPUTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

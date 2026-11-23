@@ -10,12 +10,9 @@ variable [Params]
 
 /-! ### Definitions of the proofs
 
-Values that the specification does not use but the proofs name: the bottom layer, the order of the
-layers in a signature, the key on the path of an index, the kept leaves, the start of a single
-chain, and the end of a signature once a randomizer lands. -/
-
-/-- The bottom layer, whose WOTS+C keys sign the FORS keys. -/
-def bottomLayer : Layer := ⟨numLayers - 1, Nat.sub_lt Params.numLayers_pos Nat.one_pos⟩
+Values that the specification does not use but the proofs name: the order of the layers in a
+signature, the key on the path of an index, the kept leaves, the start of a single chain, and the
+end of a signature once a randomizer lands. -/
 
 /-- The layer `k` steps above the bottom one (the top layer from `k = numLayers - 1` on): the
 signature lists the layers in that order. -/
@@ -45,9 +42,8 @@ variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 /-- The start of one chain of a one-time key, by its own derivation. The signer calls `otsSecrets`;
 this is the value of each of its entries (`Completeness.eval_otsSecrets`). -/
 def otsStart (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
-    (leaf : LeafIndex) (chainIdx : ChainIndex) (seed : MasterSeed) : m Digest := do
-  let output ← deriveOutput parameter (.ots lay tree leaf (chainPair chainIdx)) seed
-  return hashHalf chainIdx.val output
+    (leaf : LeafIndex) (chainIdx : ChainIndex) (seed : MasterSeed) : m Digest :=
+  deriveKey parameter (.ots lay tree leaf chainIdx) seed
 
 /-- Assemble the signature once a randomizer lands: the digest, the FORS opening and the layers. -/
 def finishSign (sk : SecretKey) (message : Message) (randomness : Randomness) :
@@ -109,22 +105,8 @@ theorem subtreeHeight_le_total : subtreeHeight ≤ totalHeight := Params.subtree
 
 theorem numLayers_pos : 0 < numLayers := Params.numLayers_pos
 
-/-- The index field lies inside the first digest call. -/
-theorem totalHeight_le_hashOutput : totalHeight ≤ hashOutputBits := by
-  have := totalHeight_le_28
-  unfold hashOutputBits
-  omega
-
-/-- The index field lies inside the truncated digest. -/
-theorem totalHeight_le_digest : totalHeight ≤ messageDigestBits := by
-  unfold messageDigestBits
-  omega
-
 theorem two_pow_totalHeight_le : 2 ^ totalHeight ≤ 2 ^ 28 :=
   Nat.pow_le_pow_right (by decide) totalHeight_le_28
-
-theorem index_lt_two_pow_32 (index : Index) : index.val < 2 ^ 32 :=
-  lt_of_lt_of_le index.isLt (two_pow_totalHeight_le.trans (by decide))
 
 theorem maxLayerHeight_le : maxLayerHeight ≤ totalHeight := Nat.sub_le _ _
 
@@ -144,21 +126,12 @@ theorem maxLayerHeight_pos : 0 < maxLayerHeight :=
 
 /-- The truncated digest lies inside the concatenated calls. -/
 theorem messageDigestBits_le : messageDigestBits ≤ hashOutputBits * digestCalls := by
-  unfold digestCalls hashOutputBits
-  have h := Nat.div_add_mod (messageDigestBits + 256 - 1) 256
-  have h2 := Nat.mod_lt (messageDigestBits + 256 - 1) (by decide : 0 < 256)
+  unfold digestCalls hashOutputBits messageDigestBits
+  have h := Nat.div_add_mod (digestBytes + 31) 32
+  have h2 := Nat.mod_lt (digestBytes + 31) (by decide : 0 < 32)
   omega
 
 theorem forsHeight_pos : 0 < forsHeight := lt_of_lt_of_le (by decide) Params.forsHeight_ge
-
-/-- A leaf index field lies inside the truncated digest. -/
-theorem leafOffset_add_le (κ : FTree) : Concrete.leafOffset κ + forsHeight ≤ messageDigestBits := by
-  unfold Concrete.leafOffset messageDigestBits
-  have h := κ.isLt
-  have : forsHeight * κ.val + forsHeight = forsHeight * (κ.val + 1) := by ring
-  have : forsHeight * (κ.val + 1) ≤ forsTrees * forsHeight := by
-    rw [mul_comm]; exact Nat.mul_le_mul_right _ h
-  omega
 
 /-- At most 4 layers: the layers below the top have height at least 6 and `h ≤ 28`. -/
 theorem numLayers_le : numLayers ≤ 4 := by
@@ -167,27 +140,46 @@ theorem numLayers_le : numLayers ≤ 4 := by
   have h2 : 6 * numLayers ≤ lowerHeight * numLayers := Nat.mul_le_mul_right numLayers Params.lowerHeight_ge
   omega
 
-theorem tree_lt_two_pow_32 (tree : TreeIndex) : tree.val < 2 ^ 32 :=
-  lt_of_lt_of_le tree.isLt (two_pow_totalHeight_le.trans (by decide))
-
 theorem leaf_lt_two_pow_32 (leaf : LeafIndex) : leaf.val < 2 ^ 32 :=
   lt_of_lt_of_le leaf.isLt ((Nat.pow_le_pow_right (by decide) maxLayerHeight_le).trans
     (two_pow_totalHeight_le.trans (by decide)))
 
-/-- The layer byte names the layer. -/
-theorem layerByte_lt (lay : Layer) : layerByte lay < 2 ^ 8 := by
+/-- The layer address names the layer. -/
+theorem layerAddress_lt (lay : Layer) : layerAddress lay < 2 ^ 32 := by
   have := numLayers_le
-  unfold layerByte
+  unfold layerAddress
   omega
 
-theorem layerByte_injective {lay lay' : Layer} (h : layerByte lay = layerByte lay') : lay = lay' := by
+theorem layerAddress_injective {lay lay' : Layer} (h : layerAddress lay = layerAddress lay') :
+    lay = lay' := by
   have := lay.isLt; have := lay'.isLt
-  unfold layerByte at h
+  unfold layerAddress at h
   exact Fin.ext (by omega)
 
-/-- The layer byte, as encoded, names the layer. -/
-theorem layerByte_ofNat_injective {lay lay' : Layer}
-    (h : BitVec.ofNat 8 (layerByte lay) = BitVec.ofNat 8 (layerByte lay')) : lay = lay' :=
-  layerByte_injective (ofNat_inj_of_lt' (layerByte_lt lay) (layerByte_lt lay') h)
+/-- The layer address, as encoded, names the layer. -/
+theorem layerAddress_ofNat_injective {lay lay' : Layer}
+    (h : BitVec.ofNat 32 (layerAddress lay) = BitVec.ofNat 32 (layerAddress lay')) : lay = lay' :=
+  layerAddress_injective (ofNat_inj_of_lt' (layerAddress_lt lay) (layerAddress_lt lay') h)
+
+/-- The tree address, as encoded, names the tree. -/
+theorem tree_ofNat_injective {tree tree' : TreeIndex}
+    (h : BitVec.ofNat 96 tree.val = BitVec.ofNat 96 tree'.val) : tree = tree' :=
+  Fin.ext (ofNat_inj_of_lt' (tree.isLt.trans_le (two_pow_totalHeight_le.trans (by decide)))
+    (tree'.isLt.trans_le (two_pow_totalHeight_le.trans (by decide))) h)
+
+/-- The key pair address, as encoded, names the leaf. -/
+theorem leaf_ofNat_injective {leaf leaf' : LeafIndex}
+    (h : BitVec.ofNat 32 leaf.val = BitVec.ofNat 32 leaf'.val) : leaf = leaf' :=
+  Fin.ext (ofNat_inj_of_lt' (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') h)
+
+/-- The split `(tau_0, e_0)` of the index at the bottom layer determines the index. -/
+theorem instance_injective {index index' : Index} (htree : instanceTree index = instanceTree index')
+    (hkeypair : instanceKeypair index = instanceKeypair index') : index = index' := by
+  have ht := congrArg Fin.val htree
+  have hk := congrArg Fin.val hkeypair
+  simp only [instanceTree, instanceKeypair] at ht hk
+  apply Fin.ext
+  rw [← Nat.div_add_mod index.val (2 ^ layerHeight bottomLayer),
+    ← Nat.div_add_mod index'.val (2 ^ layerHeight bottomLayer), ht, hk]
 
 end FORS

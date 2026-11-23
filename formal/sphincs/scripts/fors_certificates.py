@@ -91,11 +91,12 @@ def num_layers():
     return len(SPLITS[TOTAL]) if SHAPE == 'layered' else 1
 
 def kcredit(b):
-    """Key generation, in hash calls: 32 + 64 * 3 + 2 per leaf of the kept subtree and 2 per surrogate
-    (`keygenHashCost`); a layered key builds its top layer, with no surrogate."""
+    """Key generation, in hash calls: 64 + 64 * 3 + 1 per leaf of the kept subtree (its secrets, chains and
+    leaf hash), 2^b - 1 tree nodes, 2 per surrogate and 2 for P and SK.prf (`keygenHashCost`); a layered
+    key builds its top layer, with no surrogate."""
     if LAYERED_TOP is not None:
-        return 226 * 2 ** LAYERED_TOP
-    return 226 * 2 ** b + 2 * (TOTAL - b)
+        return 258 * 2 ** LAYERED_TOP + 1
+    return 258 * 2 ** b + 2 * (TOTAL - b) + 1
 def betaWQ(qb): return Fr(2 * (2 ** 128 - qb) + 1, 2 ** 256)
 
 # ---------------- the moment tables ----------------
@@ -1438,7 +1439,7 @@ def chainSW(b, k, a, K, N, qtop, t, opts, nopts, tails, last, entries, tail):
 def checkCoverSW(H, b, k, a, K, N, qstart, c, cover, near, tail):
     """checkCoverSW (SWRoute/Closing.lean), with the checkers of the option kinds and of the tails"""
     assert (H, k, a) == (TOTAL, FK, FA)
-    return (H == b and 31 <= b + a and (H + k * a + 255) // 256 == 1 and
+    return (H == b and 31 <= b + a and (k * a + 7) // 8 + (H + 7) // 8 + 1 <= 32 and
             checkRate(b, N, c.qtop, c.tab) and checkPT(c.tab) and
             all(cover.check(b, c.tab, o) for o in c.opts) and all(near.check(b, c.tab, n) for n in c.nopts) and
             chainSW(b, k, a, K, N, c.qtop, c.tab, c.opts, c.nopts, c.tails, qstart, c.entries, tail))

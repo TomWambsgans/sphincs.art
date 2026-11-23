@@ -8,3 +8,7 @@ description = "Keccak-256 (Ethereum's keccak256): Keccak-f[1600] and the sponge,
 
 [lints]
 workspace = true
+
+[features]
+# Count the permutations computed, per thread (`computed`), for the cost tests of crates/sphincs.
+count = []

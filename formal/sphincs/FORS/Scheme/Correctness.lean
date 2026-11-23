@@ -64,7 +64,7 @@ theorem layerMessageValue_above (secretKey : Seeded.SecretKey) (index : Index) (
 
 /-- The message of the bottom layer is the FORS key. -/
 theorem layerMessageValue_bottom (secretKey : Seeded.SecretKey) (index : Index) :
-    layerMessageValue f secretKey index bottomLayer = rootsPayload (evalWithAnswerFn f
+    layerMessageValue f secretKey index bottomLayer = rootPayload (evalWithAnswerFn f
       (Seeded.forsKey secretKey.parameter index secretKey.seed : OracleComp HashSpec ForsKey)) := by
   have h : ¬(bottomLayer.val + 1 < numLayers) := by
     change ¬(numLayers - 1 + 1 < numLayers); have := numLayers_pos; omega
@@ -76,14 +76,6 @@ def digestValue (secretKey : Seeded.SecretKey) (message : Message) (randomness :
   evalWithAnswerFn f (messageDigest secretKey.parameter secretKey.root message randomness
     : OracleComp HashSpec MessageDigest)
 
-theorem digestValue_index (secretKey : Seeded.SecretKey) (message : Message)
-    (randomness : Randomness) :
-    digestIndex (digestValue f secretKey message randomness) =
-      blockIndex (evalWithAnswerFn f (messageDigestCall secretKey.parameter secretKey.root
-        message randomness firstCall : OracleComp HashSpec HashOutput)) := by
-  simp only [digestValue, messageDigest, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
-    eval_sequenceFin, Concrete.digestIndex_truncate]
-
 theorem signDigestLoop_spec (secretKey : Seeded.SecretKey) (message : Message) (step : Randomness) :
     ∀ (attempts : Nat) (start : Randomness) {randomness : Randomness} {index : Index},
       evalWithAnswerFn f (Seeded.signDigestLoop secretKey message step attempts start
@@ -94,15 +86,20 @@ theorem signDigestLoop_spec (secretKey : Seeded.SecretKey) (message : Message) (
   | zero => intro start randomness index h; simp [Seeded.signDigestLoop] at h
   | succ attempts ih =>
       intro start randomness index h
-      simp only [Seeded.signDigestLoop, Seeded.signAttempt, evalWithAnswerFn_bind] at h
-      split at h
-      next hl =>
-        simp only [evalWithAnswerFn_pure, Option.some.injEq, Prod.mk.injEq] at h
-        rw [digestValue_index, ← h.1]
-        by_contra hh
-        simp only [if_neg hh, evalWithAnswerFn_pure] at hl
-        contradiction
-      next => exact ih (start + step) h
+      simp only [Seeded.signDigestLoop, evalWithAnswerFn_bind] at h
+      cases hatt : evalWithAnswerFn f (Seeded.signAttempt secretKey message start
+          : OracleComp HashSpec (Option Index)) with
+      | none =>
+          rw [hatt] at h
+          exact ih (start + step) h
+      | some found =>
+          rw [hatt] at h
+          simp only [evalWithAnswerFn_pure, Option.some.injEq, Prod.mk.injEq] at h
+          rw [← h.1]
+          simp only [Seeded.signAttempt, evalWithAnswerFn_bind] at hatt
+          split at hatt
+          next hl => exact hl
+          next => simp at hatt
 
 theorem sequenceDep_spec : ∀ {n : Nat} {α : Fin n → Type}
     (computation : (i : Fin n) → OracleComp HashSpec (Option (α i))) {results : (i : Fin n) → α i},
@@ -289,7 +286,7 @@ theorem verify_of_parts (secretKey : Seeded.SecretKey) (message : Message) {sign
   obtain ⟨hland, hfors, hlayers⟩ := hparts
   set digest := digestValue f secretKey message signature.randomness
   set index := digestIndex digest with hindex
-  have hkey : rootsPayload (evalWithAnswerFn f (forsRecover secretKey.parameter index
+  have hkey : rootPayload (evalWithAnswerFn f (forsRecover secretKey.parameter index
       (digestLeaves digest) signature.fors : OracleComp HashSpec ForsKey)) =
       layerMessageValue f secretKey index bottomLayer := by
     rw [hfors, eval_forsRecover, layerMessageValue_bottom]
@@ -329,13 +326,14 @@ theorem correct (seed : MasterSeed) (publicKey : PublicKey) (secretKey : Seeded.
   simp only [Seeded.keygenFromSeed, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
     Prod.mk.injEq] at hkey
   generalize hparameter : evalWithAnswerFn f
-    (deriveKey 0 .parameter seed : OracleComp HashSpec Digest) = parameter at hkey
+    (deriveParameter seed : OracleComp HashSpec PublicParameter) = parameter at hkey
+  generalize hprf : evalWithAnswerFn f (derivePrf seed : OracleComp HashSpec HashOutput) = prf at hkey
   generalize hrootval : evalWithAnswerFn f
     (treeRoot parameter topLayer rootTree seed : OracleComp HashSpec Digest) = root at hkey
   obtain ⟨hpk, hsk⟩ := hkey
   subst publicKey
   subst secretKey
-  exact verify_of_sign f ⟨seed, parameter, root⟩ message hrootval.symm hsign
+  exact verify_of_sign f ⟨seed, parameter, root, prf⟩ message hrootval.symm hsign
 
 /-- Successful assembly has the same WOTS, FORS and path invariants as seeded signing. -/
 theorem finishSign_spec (secretKey : Seeded.SecretKey) (message : Message)

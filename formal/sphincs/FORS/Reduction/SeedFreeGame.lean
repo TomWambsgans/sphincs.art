@@ -59,18 +59,20 @@ noncomputable def graphCoordinates (material : Material) (answers : CanonicalGra
   HiddenGraph.coordinates (GraphCorrectness.materialOts material) (GraphCorrectness.materialFts material)
     (labelsOf material answers)
 
-theorem sampleFn_agree (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels)
+theorem sampleFn_agree (material : Material) (seed : MasterSeed) (prf : HashOutput)
+    (answers : CanonicalGraphLabels)
     (table : Eager.Table) (input : HashInput) (hnot : ¬SeedGuess.SeedHit input seed) :
-    sampleFn material seed answers table input = graphFn material answers table input := by
+    sampleFn material seed prf answers table input = graphFn material answers table input := by
   simp only [sampleFn, graphFn, extend, preparedCache, graphCache]
-  rw [programGraphCache_congr_base _ _ _ _ _ _ ∅ input (programCache_agreeOutside ∅ seed material input hnot)]
+  rw [programGraphCache_congr_base _ _ _ _ _ _ ∅ input
+    (programCache_agreeOutside ∅ seed material prf input hnot)]
 
-theorem sampleCoordinates_eq (material : Material) (seed : MasterSeed) (answers : CanonicalGraphLabels)
-    (table : Eager.Table) :
-    sampleCoordinates material seed answers table = graphCoordinates material answers := by
+theorem sampleCoordinates_eq (material : Material) (seed : MasterSeed) (prf : HashOutput)
+    (answers : CanonicalGraphLabels) (table : Eager.Table) :
+    sampleCoordinates material seed prf answers table = graphCoordinates material answers := by
   rw [sampleCoordinates, graphCoordinates,
-    ← GraphCorrectness.materialOts_eq _ seed material (sample_agreement material seed answers table),
-    ← GraphCorrectness.materialFts_eq _ seed material (sample_agreement material seed answers table)]
+    ← GraphCorrectness.materialOts_eq _ seed material (sample_agreement material seed prf answers table),
+    ← GraphCorrectness.materialFts_eq _ seed material (sample_agreement material seed prf answers table)]
 
 /-- Every realized capped trace respects the budget. -/
 theorem costRun_cap_cost_le {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)

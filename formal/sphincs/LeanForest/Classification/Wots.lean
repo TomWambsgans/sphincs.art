@@ -25,15 +25,15 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
 
 /-- The encoding's input: the message (the forest key's `2T` nodes, or a root), then the counter. -/
 def encodingInput (message : HashInput) (counter : Counter) : HashInput :=
-  tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesLE 4 counter)
+  tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)
 
 theorem encodingInput_injective {message message' : HashInput} {counter counter' : Counter}
     (h : encodingInput parameter lay tree leaf message counter =
       encodingInput parameter lay tree leaf message' counter') :
     message = message' ∧ counter = counter' := by
   have hpayload := List.append_cancel_left h
-  obtain ⟨hm, hc⟩ := List.append_inj' hpayload (by rw [bytesLE_length, bytesLE_length])
-  exact ⟨hm, bytesLE_injective hc⟩
+  obtain ⟨hm, hc⟩ := List.append_inj' hpayload (by rw [bytesBE_length, bytesBE_length])
+  exact ⟨hm, bytesBE_injective hc⟩
 
 theorem encode_query_mem (message : HashInput) (counter : Counter) :
     encodingInput parameter lay tree leaf message counter ∈

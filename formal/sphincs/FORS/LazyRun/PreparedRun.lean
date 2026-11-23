@@ -39,10 +39,10 @@ theorem start_pinv (hclean : ∀ p call, initial (pblk parameter data p call) = 
     exact hclean p call
   have hnot : ∀ p, ¬LandedIn parameter data (DebtState.start initial known) p := by
     rintro p ⟨u, hu, -⟩
-    rw [hnone p firstCall] at hu
+    rw [pcache_of_uncached parameter data (hnone p firstCall)] at hu
     cases hu
   exact ⟨List.nodup_nil, fun p => ⟨fun h => absurd h (by simp), fun h => absurd h (hnot p)⟩,
-    fun p h => absurd h (hnot p), fun p _ call => hnone p call⟩
+    fun p h => absurd h (hnot p), fun p _ call => hnone p call, fun p h => absurd (hnone p firstCall) h⟩
 
 theorem start_count (hclean : ∀ p call, initial (pblk parameter data p call) = none) (known : Knowledge Coordinate)
     (budget : ℕ) : CountInv parameter data budget (DebtState.start initial known) budget := by
@@ -261,7 +261,8 @@ theorem noQ_bind {bad : HashInput → Prop} [DecidablePred bad] {α β : Type} {
 /-- The encoding search queries only encoding inputs. -/
 theorem noQ_search {bad : HashInput → Prop} [DecidablePred bad]
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (message : HashInput)
-    (hbad : ∀ payload, ¬bad (tweakableHashInput parameter (.encoding lay tree leaf) payload)) :
+    (hbad : ∀ counter : Counter,
+      ¬bad (tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter))) :
     ∀ attempts start, (ReferenceChoice.search parameter lay tree leaf message attempts start :
       OracleComp HashSpec (Option (Counter × Encoding))).IsQueryBoundP bad 0
   | 0, _ => trivial
@@ -288,9 +289,9 @@ theorem not_row_encoding (parameterOutput : HashOutput) (highs : CoordinateHighs
   | some query =>
       obtain ⟨heq, _⟩ := (HiddenGraph.parse_some_iff _ _ _ query).1 h
       have hfields := (tweakableInput_injective heq).1
-      have htag := congrArg TweakFields.tag hfields
+      have htag := congrArg TweakFields.type hfields
       rcases query with ⟨address, value⟩
-      cases address <;> simp [Address.position, Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+      cases address <;> simp [Address.position, Position.domain, hashDomainFields, instanceFields, treeFields] at htag
 
 /-- Every prepared search result was recorded inside the prepared cache. -/
 theorem preparation_parts (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -386,7 +387,7 @@ theorem layerCostSearch_fail (parameterOutput : HashOutput) (fixed : HiddenGraph
     have hrow := noQ_search (bad := fun x => model.parse x ≠ none)
       (truncateHash parameterOutput) lay (treeIndexAt index lay) (leafIndexAt index lay)
       (keyMessages (sampleData parameterOutput fixed highs remaining) (keyAt index lay))
-      (fun payload h => h (not_row_encoding parameterOutput highs _ _ _ _ payload)) encodingAttemptLimit 0
+      (fun counter h => h (not_row_encoding parameterOutput highs _ _ _ _ _)) encodingAttemptLimit 0
     have hstep := interp_liftHash_replay (D := HashInput) (R := HashOutput) tg prepared.2 model
       (ReferenceChoice.search (truncateHash parameterOutput) lay (treeIndexAt index lay) (leafIndexAt index lay)
         (keyMessages (sampleData parameterOutput fixed highs remaining) (keyAt index lay)) encodingAttemptLimit 0 :
@@ -502,11 +503,10 @@ theorem noQ_sequenceFin {bad : HashInput → Prop} [DecidablePred bad] {α : Typ
         fun _ => trivial
 
 theorem msg_not_graph (parameter : PublicParameter) (position : Position) (payload x : HashInput)
-    (hx : IsMsgInput x) : x ≠ tweakableHashInput parameter position.domain payload := by
-  obtain ⟨p', call', payload', rfl⟩ := hx
-  intro heq
-  have htag := congrArg TweakFields.tag (tweakableInput_injective heq).1
-  cases position <;> simp [Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+    (hlen : payload.length ≠ 36) (hx : IsMsgInput x) :
+    x ≠ tweakableHashInput parameter position.domain payload := by
+  obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ hlen
 
 /-- **The prepared cache holds no message-digest input.** -/
 theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -523,11 +523,14 @@ theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
     unfold searchAll
     exact noQ_bind (noQ_sequenceFin _ fun lay => noQ_sequenceFin _ fun tree => noQ_sequenceFin _ fun leaf =>
       noQ_search (bad := IsMsgInput) _ _ _ _ _
-        (fun payload => not_msg_tweakable _ _ payload (by simp [hashDomainFields, treeFields])) _ _)
+        (fun counter => not_msg_tweakable _ _ _ (by
+          simp only [List.length_append, bytesBE_length, keyMessages, GraphView.PublicData.keyMessage]
+          split <;> simp [rootPayload, bytesLE_length])) _ _)
       fun _ => trivial
   rw [randomOracle_run_avoid (P := IsMsgInput) _ hnoQ _ prepared hrun x hx]
   unfold structCache
-  exact programGraphCache_empty_none _ _ _ _ _ x fun position _ => msg_not_graph _ position _ x hx
+  exact programGraphCache_empty_none _ _ _ _ _ x fun position _ =>
+    msg_not_graph _ position _ x (Graph.canonicalPayload_ne _ _ _ _) hx
 
 end Clean
 
@@ -544,7 +547,7 @@ theorem search_eq_searchLoop (parameter : PublicParameter) (lay : Layer) (tree :
     (message : HashInput) : ∀ (n t : ℕ),
     (ReferenceChoice.search parameter lay tree leaf message n t : OracleComp HashSpec (Option (Counter × Encoding))) =
       searchLoop (fun c => tweakableHashInput parameter (.encoding lay tree leaf)
-          (message ++ bytesLE 4 (BitVec.ofNat counterBits c)))
+          (message ++ bytesBE 4 (BitVec.ofNat counterBits c)))
         (fun out => TargetSum.decodeDigest (truncateHash out))
         (fun c encoding => pure (BitVec.ofNat counterBits c, encoding)) n t := by
   intro n
@@ -575,8 +578,8 @@ theorem encoding_not_graph (parameter parameter' : PublicParameter) (position : 
     tweakableHashInput parameter' (.encoding lay tree leaf) payload' ≠
       tweakableHashInput parameter position.domain payload := by
   intro heq
-  have htag := congrArg TweakFields.tag (tweakableInput_injective heq).1
-  cases position <;> simp [Position.domain, hashDomainFields, tweakFields, treeFields] at htag
+  have htag := congrArg TweakFields.type (tweakableInput_injective heq).1
+  cases position <;> simp [Position.domain, hashDomainFields, instanceFields, treeFields] at htag
 
 /-- **One prepared search fails rarely.** -/
 theorem prep_fail_le (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -606,7 +609,7 @@ theorem prep_fail_le (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) 
         (keyMessages (sampleData parameterOutput fixed highs remaining) (lay, tree, leaf)) encodingAttemptLimit 0 :
           OracleComp HashSpec _).IsQueryBoundP Bad 0 :=
     fun lay tree leaf hne => noQ_search _ _ _ _ _
-      (fun payload ⟨t, ht⟩ => hne (encoding_fields_injective (key := (lay, tree, leaf)) (key' := key)
+      (fun counter ⟨t, ht⟩ => hne (encoding_fields_injective (key := (lay, tree, leaf)) (key' := key)
         (tweakableInput_injective ht).1)) _ _
   have hkeep : ∀ {α : Type} (c : OracleComp HashSpec α), c.IsQueryBoundP Bad 0 →
       ∀ cache, Inv cache → ∀ r ∈ support ((simulateQ (randomOracle (spec := HashSpec)) c).run cache), Inv r.2 := by

@@ -148,14 +148,6 @@ theorem tree_input (lay : Layer) (tree : TreeIndex) (level : Nat)
       Position.domain, hindex, nodePayload]
 
 omit f parameter seed labels hconsistent in
-theorem child_index_bound {height level index : Nat} (hlevel : level + 1 ≤ height)
-    (hindex : index < 2 ^ (height - (level + 1))) :
-    2 * index + 1 < 2 ^ (height - level) := by
-  have hsub : height - level = height - (level + 1) + 1 := by omega
-  rw [hsub, Nat.pow_succ]
-  omega
-
-omit f parameter seed labels hconsistent in
 theorem double_div_pow (index level bit : Nat) (hbit : bit < 2) :
     (2 * index + bit) / 2 ^ (level + 1) = index / 2 ^ level := by
   rw [Nat.pow_succ, Nat.mul_comm (2 ^ level), ← Nat.div_div_eq_div_mul]
@@ -663,8 +655,7 @@ theorem tree_root_value (hboundary : BoundaryCorrect f parameter seed labels)
 /-! ### FORS
 
 Every FORS position is prepared. Its label is the honest value: a leaf the hash of its secret, a
-node the honest node. The scheme does not hash a tree's root: the FORS key is the two level-`(a - 1)`
-nodes of every tree (`keyLabels`). -/
+node the honest node, the root included, and `T_k` of an instance the FORS key (`keyLabels`). -/
 
 section ForsTrees
 
@@ -685,23 +676,28 @@ theorem fleaf_value (leaf : FLeaf) :
   rw [hconsistent (.fleaf index κ leaf) trivial, fleaf_input]
   rfl
 
-/-- Graph location for a FORS node, including the level-zero leaf. -/
+/-- Graph location for a FORS node, including the level-zero leaf; a node's index is read in the
+range of its level. -/
 def forsPosition : (level : Nat) → level ≤ forsHeight → FLeaf → Position
   | 0, _, leaf => .fleaf index κ leaf
-  | level + 1, hlevel, nd => .fnode index κ ⟨level, by omega⟩ nd
+  | level + 1, hlevel, nd => .fnode index κ ⟨level, by omega⟩
+      ⟨nd.val % 2 ^ (forsHeight - (level + 1)), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
 
 omit hconsistent in
 theorem fnode_input (level : Nat) (hlevel : level + 1 ≤ forsHeight) (nd : FLeaf)
-    (hindex : 2 * nd.val + 1 < 2 ^ forsHeight) :
+    (hindex : nd.val < 2 ^ (forsHeight - (level + 1))) :
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (forsPosition index κ (level + 1) hlevel nd) labels =
     tweakableHashInput parameter (.forsNode index κ ⟨level, by omega⟩ nd)
       (nodePayload
-        (truncateHash (labels (forsPosition index κ level (by omega) ⟨2 * nd.val, by omega⟩)))
-        (truncateHash (labels (forsPosition index κ level (by omega) ⟨2 * nd.val + 1, hindex⟩)))) := by
+        (truncateHash (labels (forsPosition index κ level (by omega)
+          ⟨2 * nd.val, Nat.lt_of_succ_lt (fors_child_lt_capacity hlevel hindex)⟩)))
+        (truncateHash (labels (forsPosition index κ level (by omega)
+          ⟨2 * nd.val + 1, fors_child_lt_capacity hlevel hindex⟩)))) := by
+  have hc := child_index_bound hlevel hindex
   cases level <;>
-    simp [forsPosition, canonicalGraphInput, canonicalGraphSlots, Position.children,
-      Position.domain, hindex, nodePayload]
+    simp [forsPosition, canonicalGraphInput, canonicalGraphSlots, Position.children, Position.domain,
+      Nat.mod_eq_of_lt hindex, Nat.mod_eq_of_lt hc, Nat.mod_eq_of_lt (Nat.lt_of_succ_lt hc), nodePayload]
 
 include hconsistent in
 theorem fnode_value (level : Nat) (hlevel : level ≤ forsHeight) (nd : FLeaf)
@@ -714,49 +710,76 @@ theorem fnode_value (level : Nat) (hlevel : level ≤ forsHeight) (nd : FLeaf)
         fleaf_value f parameter seed labels hconsistent, Completeness.forsNodeValue_zero]
   | succ level ih =>
       have hchildren := child_index_bound hlevel hindex
-      have hglobal : 2 * nd.val + 1 < 2 ^ forsHeight :=
-        hchildren.trans_le (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))
       rw [hconsistent (forsPosition index κ (level + 1) hlevel nd) (by trivial),
-        fnode_input f parameter seed labels index κ level hlevel nd hglobal,
+        fnode_input f parameter seed labels index κ level hlevel nd hindex,
         Completeness.forsNodeValue_succ f parameter index κ seed level nd.val (by omega)]
       rw [ih (by omega) _ (by change 2 * nd.val < _; omega), ih (by omega) _ hchildren]
       congr 4
       exact Fin.ext (Nat.mod_eq_of_lt nd.isLt).symm
 
-/-- The level of a tree's two top nodes as an `fnode` level (`a - 2`: level `a - 1`). -/
-def topNodeLevel : FLevel := ⟨forsHeight - 2, by have := Params.forsHeight_ge; omega⟩
+include hconsistent in
+/-- The label of a tree's root is its honest root. -/
+theorem froot_value (κ' : FTree) :
+    truncateHash (labels (Position.froot index κ')) = Completeness.rootValue f parameter index seed κ' := by
+  have ha := Params.forsHeight_ge
+  have h := fnode_value f parameter seed labels hconsistent index κ' (forsHeight - 1 + 1) (by omega)
+    ⟨0, Nat.two_pow_pos _⟩ (Nat.two_pow_pos _)
+  have hp : forsPosition index κ' (forsHeight - 1 + 1) (by omega) ⟨0, Nat.two_pow_pos _⟩ =
+      Position.froot index κ' := by
+    simp [forsPosition, Position.froot, rootLevel]
+  rw [hp, show forsHeight - 1 + 1 = forsHeight by omega] at h
+  exact h
 
-/-- The FORS key as graph labels: the two level-`(a - 1)` nodes of every tree. -/
-def keyLabels : ForsKey :=
-  fun κ' => (truncateHash (labels (.fnode index κ' topNodeLevel ⟨0, Nat.two_pow_pos _⟩)),
-    truncateHash (labels (.fnode index κ' topNodeLevel ⟨1, Nat.one_lt_two_pow (by
-      have := Params.forsHeight_ge; omega)⟩)))
+omit hconsistent in
+theorem froots_input :
+    canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
+      (.froots index) labels =
+    tweakableHashInput parameter (.forsRoots index)
+      (rootsPayload fun κ' => truncateHash (labels (Position.froot index κ'))) := by
+  simp only [canonicalGraphInput, canonicalGraphSlots, Position.children, Position.domain,
+    List.map_ofFn, rootsPayload]
+  rfl
+
+include hconsistent in
+theorem froots_input_canonical :
+    canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
+      (.froots index) labels = Fors.canonicalRootsInput f parameter index seed := by
+  rw [froots_input, funext (froot_value f parameter seed labels hconsistent index)]
+  rfl
+
+include hconsistent in
+/-- The label of `T_k` is the honest FORS key. -/
+theorem froots_value :
+    truncateHash (labels (.froots index)) = Completeness.forsKeyValue f parameter index seed := by
+  rw [hconsistent (.froots index) trivial, froots_input_canonical f parameter seed labels hconsistent index]
+  rfl
+
+/-- The FORS key as graph labels: the label of `T_k`. -/
+def keyLabels : ForsKey := truncateHash (labels (.froots index))
 
 include hconsistent in
 theorem fors_key_value :
     keyLabels labels index =
       evalWithAnswerFn f (Seeded.forsKey parameter index seed : OracleComp HashSpec ForsKey) := by
-  have ha := Params.forsHeight_ge
-  have hlevel : forsHeight - 2 + 1 = forsHeight - 1 := by omega
-  have h : ∀ (κ' : FTree) (nd : FLeaf) (_ : nd.val < 2),
-      truncateHash (labels (.fnode index κ' topNodeLevel nd)) =
-        Completeness.forsNodeValue f parameter index κ' seed (forsHeight - 1) nd.val := by
-    intro κ' nd hnd
-    have h1 : truncateHash (labels (.fnode index κ' topNodeLevel nd)) =
-        Completeness.forsNodeValue f parameter index κ' seed (forsHeight - 2 + 1) nd.val :=
-      fnode_value f parameter seed labels hconsistent index κ' (forsHeight - 2 + 1) (by omega) nd
-        (by rw [show forsHeight - (forsHeight - 2 + 1) = 1 by omega]; simpa using hnd)
-    rw [hlevel] at h1
-    exact h1
   rw [Completeness.forsKey_eq]
-  funext κ'
-  simp only [keyLabels, Completeness.topsValue]
-  rw [h κ' _ (by norm_num), h κ' _ (by norm_num)]
+  exact froots_value f parameter seed labels hconsistent index
+
+omit f parameter seed labels hconsistent in
+/-- The address of a node on a leaf's path is the verifier's. -/
+theorem fors_path_domain (leaf : FLeaf) (level : Nat) (hlevel : level < forsHeight) :
+    (forsPosition index κ (level + 1) hlevel
+      ⟨leaf.val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt leaf.isLt⟩).domain =
+      Fors.forsDomain index κ (level + 1) (leaf.val / 2 ^ (level + 1)) := by
+  rw [Fors.forsDomain, dif_pos ⟨Nat.succ_pos level, hlevel⟩]
+  simp [forsPosition, Position.domain,
+    Nat.mod_eq_of_lt (quotient_range forsHeight (level + 1) leaf.val hlevel leaf.isLt),
+    Nat.mod_eq_of_lt ((Nat.div_le_self _ _).trans_lt leaf.isLt)]
 
 /-! #### Paths -/
 
 omit hconsistent in
-theorem fors_input_ordered (level : Nat) (hlevel : level + 1 ≤ forsHeight) (current : FLeaf) :
+theorem fors_input_ordered (level : Nat) (hlevel : level + 1 ≤ forsHeight) (current : FLeaf)
+    (hcurrent : current.val < 2 ^ (forsHeight - level)) :
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (forsPosition index κ (level + 1) hlevel
         ⟨current.val / 2, (Nat.div_le_self _ _).trans_lt current.isLt⟩) labels =
@@ -767,12 +790,10 @@ theorem fors_input_ordered (level : Nat) (hlevel : level + 1 ≤ forsHeight) (cu
         (truncateHash (labels (forsPosition index κ level (by omega)
           ⟨Nat.xor current.val 1, Nat.xor_lt_two_pow current.isLt
             (Nat.one_lt_two_pow (by have := Params.forsHeight_ge; omega))⟩)))) := by
-  have hglobal : 2 * (current.val / 2) + 1 < 2 ^ forsHeight := by
-    have hc := current.isLt
-    have : 2 ^ forsHeight = 2 * 2 ^ (forsHeight - 1) := by
-      rw [← Nat.pow_succ']; congr 1; have := Params.forsHeight_ge; omega
-    omega
-  rw [fnode_input f parameter seed labels index κ level hlevel _ hglobal]
+  have hhalf : current.val / 2 < 2 ^ (forsHeight - (level + 1)) := by
+    simpa [Nat.sub_sub] using quotient_range _ 1 _ (by omega) hcurrent
+  have hglobal : 2 * (current.val / 2) + 1 < 2 ^ forsHeight := fors_child_lt_capacity hlevel hhalf
+  rw [fnode_input f parameter seed labels index κ level hlevel _ hhalf]
   cases hb : current.val.testBit 0 with
   | false =>
       have hm := Nat.mod_two_eq_zero_iff_testBit_zero.mpr hb
@@ -798,7 +819,6 @@ theorem fors_input_ordered (level : Nat) (hlevel : level + 1 ≤ forsHeight) (cu
         rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr hm)]
         omega
       simp only [orderedPayload, ↓reduceIte, hcurrent, hsibling]
-
 include hconsistent in
 theorem fors_path_value (leaf : FLeaf) (level : Nat) (hlevel : level ≤ forsHeight) :
     truncateHash (labels (forsPosition index κ level hlevel
@@ -839,7 +859,8 @@ theorem fors_path_input (leaf : FLeaf) (level : Nat) (hlevel : level < forsHeigh
     change leaf.val / 2 ^ (level + 1) = (leaf.val / 2 ^ level) / 2
     rw [Nat.pow_succ, Nat.div_div_eq_div_mul]
   rw [hparent, fors_input_ordered f parameter seed labels index κ level hlevel
-    ⟨leaf.val / 2 ^ level, (Nat.div_le_self _ _).trans_lt leaf.isLt⟩,
+    ⟨leaf.val / 2 ^ level, (Nat.div_le_self _ _).trans_lt leaf.isLt⟩
+    (quotient_range forsHeight level leaf.val (Nat.le_of_lt hlevel) leaf.isLt),
     fors_path_value f parameter seed labels hconsistent index κ leaf level (Nat.le_of_lt hlevel),
     fors_path_sibling f parameter seed labels hconsistent index κ leaf level hlevel]
   simp only [merkleInput]

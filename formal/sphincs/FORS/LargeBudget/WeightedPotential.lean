@@ -246,7 +246,8 @@ theorem sign_expectW (hparse : ∀ p call, model.parse (pblk parameter data p ca
   -- the pair invariant of the state, from `PInv.first` and `PInv.all` at `(m, ρ)`
   have hinv : PairInv parameter data m s := fun ρ =>
     ⟨fun h call => hP.first (m, ρ) h call,
-      fun u0 h hl call => Option.ne_none_iff_isSome.1 (hP.all (m, ρ) ⟨u0, h, hl⟩ call)⟩
+      fun u0 h call => Option.ne_none_iff_isSome.1 (hP.whole (m, ρ) (fun h' => by
+        rw [show _ = some u0 from h] at h'; cases h') call)⟩
   have hconst := fun c => interp_weight_constW tg initial model (s := s)
     (signCostSource parameter data m) budget c
   have hFN : ∑' out, Pr[= out | interp tg initial model (signCostSource parameter data m) budget s] *
@@ -432,7 +433,7 @@ theorem new_pair_core (hw : w ≤ 1) (L : QueryLog SigningSpec)
     by_cases hlive : MsgLive L p.1
     · have hl : ∀ u : DigestCall → HashOutput,
           lam Lmax (livePairs L (addPair parameter P p u)).length (budget - 1) =
-          if Landed parameter (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) (budget - 1)
+          if Landed parameter (pairIndex u) then lam Lmax (ℓ + 1) (budget - 1)
           else lam Lmax ℓ (budget - 1) := by
         intro u
         unfold addPair livePairs
@@ -649,7 +650,7 @@ theorem goodW_ordinary (hparse : ∀ p call, model.parse (pblk parameter data p 
                 exact costStep_card_le model _ (.inl (.inr (.inl x))) s r (by rw [costStep_ordinary]; exact hr)
               have h2 := hC m
               omega
-            have hland : ∀ q, LandedIn parameter data s q → ∀ call,
+            have hland : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
                 r.2.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) :=
               fun q hq call => landed_blocks hext hP hq call
             refine le_trans (h r.1 (budget - 1) r.2 P Ms d R

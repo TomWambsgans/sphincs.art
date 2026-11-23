@@ -428,8 +428,8 @@ def SignOutcome (parameter : PublicParameter) (seed : MasterSeed) (data : Public
     (message : Message) (result : Option Signature × List HiddenGraph.Coordinate) : Prop :=
   (result.1 = none → result.2 = []) ∧
   ∀ signature, result.1 = some signature → ∃ randomness,
-    Landed parameter (digestIndex (Completeness.digestValue f ⟨seed, parameter, data.root⟩ message randomness)) ∧
-    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root⟩ message randomness) =
+    Landed parameter (digestIndex (Completeness.digestValue f ⟨seed, parameter, data.root, 0⟩ message randomness)) ∧
+    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root, 0⟩ message randomness) =
       some signature ∧
     result.2 = revealsOf f parameter data message randomness
 
@@ -465,11 +465,11 @@ theorem signLoop_support (parameter : PublicParameter) (seed : MasterSeed) (data
       split at h4
       · rename_i hland
         have hland' : Landed parameter (digestIndex (Completeness.digestValue f
-            ⟨seed, parameter, data.root⟩ message randomness)) := by
-          simpa only [Completeness.digestValue, messageDigest, evalWithAnswerFn_bind,
-            evalWithAnswerFn_pure, Completeness.eval_sequenceFin, digestIndex_truncate] using hland
+            ⟨seed, parameter, data.root, 0⟩ message randomness)) := by
+          simpa only [Completeness.digestValue] using hland
         obtain ⟨hvalue, hreveals⟩ := finish_support f table parameter data message randomness r4 h4
         have hsign := eval_finishSign_assembled f parameter seed data table hdata htable message randomness hland'
+          (prf := 0)
         refine ⟨fun hnone => ?_, fun signature hsome => ⟨randomness, hland', ?_, hreveals⟩⟩
         · rw [hreveals]
           exact revealsOf_of_assembled_none f table parameter data message _ (hvalue ▸ hnone)
@@ -493,8 +493,8 @@ revealed by some logged signature. -/
 def LogGood (parameter : PublicParameter) (seed : MasterSeed) (data : PublicData)
     (log : QueryLog SigningSpec) (reveals : List HiddenGraph.Coordinate) : Prop :=
   (∀ entry ∈ log, ∀ signature, entry.2 = some signature → ∃ randomness,
-    Landed parameter (digestIndex (Completeness.digestValue f ⟨seed, parameter, data.root⟩ entry.1 randomness)) ∧
-    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root⟩ entry.1 randomness) =
+    Landed parameter (digestIndex (Completeness.digestValue f ⟨seed, parameter, data.root, 0⟩ entry.1 randomness)) ∧
+    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root, 0⟩ entry.1 randomness) =
       some signature) ∧
   ∀ coordinate ∈ reveals, ∃ entry ∈ log, ∃ signature, entry.2 = some signature ∧
     coordinate ∈ revealsOf f parameter data entry.1 signature.randomness

@@ -201,7 +201,7 @@ theorem cachedDigest_store_of_not (hM : ¬ForsSigner.IsMsgInput x) (parameter : 
   funext call
   refine HiddenDebt.store_cache_ne s x _ ?_ u
   rintro rfl
-  exact hM ⟨_, _, _, rfl⟩
+  exact hM ⟨_, _, _, _, _, rfl⟩
 
 theorem nearLeaf_store_of_not (hM : ¬ForsSigner.IsMsgInput x) (I : Index) (κ : FTree) (L : FLeaf) :
     NearLeaf K root (s.store x u) I κ L ↔ NearLeaf K root s I κ L := by
@@ -215,7 +215,7 @@ theorem known_store (c : Coordinate) : (s.store x u).known c = none ↔ s.known 
 theorem sameLeaf_store_fleaf (hx : s.cache x = none) (hi : K.initial x = none) {f : FIn} (hxf : x = f.input K.p) :
     ∀ l, Retained K.p l → K.SameLeaf s (s.store x u) l := fun l _ =>
   K.sameLeaf_store u hx hi l (fun _ hA => Ctx.isA_ne_fleaf hA f hxf) (fun _ _ hB => Ctx.isB_ne_fleaf hB f hxf)
-    (fun _ _ he => enc_ne_fleaf (he.symm.trans hxf))
+    (fun _ _ _ he => enc_ne_fleaf (he.symm.trans hxf))
 
 /-- A digest block is of no WOTS shape. -/
 theorem sameLeaf_store_msg (hx : s.cache x = none) (hi : K.initial x = none) (hM : ForsSigner.IsMsgInput x) :
@@ -223,7 +223,7 @@ theorem sameLeaf_store_msg (hx : s.cache x = none) (hi : K.initial x = none) (hM
   K.sameLeaf_store u hx hi l
     (fun i hA => by obtain ⟨st, pay, -, rfl⟩ := hA; exact msg_ne_chain hM rfl)
     (fun i v hB => by obtain ⟨st, -, rfl⟩ := hB; exact msg_ne_chain hM rfl)
-    (fun msg ctr he => msg_ne_enc hM he)
+    (fun msg ctr hm he => msg_ne_enc hM hm he)
 
 theorem not_msg_fleaf (f : FIn) : ¬ForsSigner.IsMsgInput (f.input K.p) := fun h => msg_ne_fleaf h rfl
 

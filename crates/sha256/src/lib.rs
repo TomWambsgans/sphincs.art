@@ -27,6 +27,8 @@ const K: [u32; 64] = [
 
 /// The compression function.
 pub fn compress(state: &mut [u32; 8], block: &[u8; BLOCK]) {
+    #[cfg(feature = "count")]
+    COMPUTED.with(|c| c.set(c.get() + 1));
     let mut w = [0u32; 64];
     for i in 0..16 {
         w[i] = u32::from_be_bytes(block[4 * i..4 * i + 4].try_into().unwrap());
@@ -116,6 +118,20 @@ impl Default for Hasher {
 /// One-shot SHA-256.
 pub fn hash(data: &[u8]) -> [u8; OUT_LEN] {
     Hasher::new().update(data).finalize()
+}
+
+/// Compressions this thread has computed, with the `count` feature (always 0 without it): the cost
+/// tests of `crates/sphincs` check their counts against the work actually done.
+pub fn computed() -> u64 {
+    #[cfg(feature = "count")]
+    return COMPUTED.with(std::cell::Cell::get);
+    #[cfg(not(feature = "count"))]
+    0
+}
+
+#[cfg(feature = "count")]
+thread_local! {
+    static COMPUTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

@@ -134,7 +134,7 @@ noncomputable def layerCostSearch (parameter : PublicParameter) (data : PublicDa
   let found ← liftM (layerSearch parameter data index lay)
   match found with
   | some pair => do
-      HiddenCost.tick (160 + treePathCost lay)
+      HiddenCost.tick (192 + treePathCost lay)
       return some pair
   | none => return none
 
@@ -280,23 +280,24 @@ theorem finishCostSource_correct (f : QueryImpl HashSpec Id) (parameter : Public
     (hdata : DataCorrect f parameter seed data) (htable : CoordinatesCorrect f parameter seed table)
     (message : Message) (randomness : Randomness)
     (hland : Landed parameter (digestIndex (evalWithAnswerFn f
-      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest)))) :
+      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest))))
+    (prf : HashOutput) :
     simulateQ (fixedCostSource f table) (finishCostSource parameter data message randomness) =
       simulateQ (fixedWorldCost f)
-        (liftM (Seeded.finishSign ⟨seed, parameter, data.root⟩ message randomness) :
+        (liftM (Seeded.finishSign ⟨seed, parameter, data.root, prf⟩ message randomness) :
           OracleComp OracleWorld (Option Signature)) := by
   rw [fixed_finishCostSource, fixedWorldCost_lift_hash,
-    eval_finishSign_assembled f parameter seed data table hdata htable message randomness hland,
-    hashCalls_finishSign_exact f parameter seed data hdata message randomness hland]
+    eval_finishSign_assembled f parameter seed data table hdata htable message randomness hland (prf := prf),
+    hashCalls_finishSign_exact f parameter seed data hdata message randomness hland (prf := prf)]
 
 /-- The scan from a start with a step: no randomness. -/
 noncomputable def signCostSourceLoop (parameter : PublicParameter) (data : PublicData)
     (message : Message) (step : Randomness) : Nat → Randomness → OracleComp CostSpec (Option Signature)
   | 0, _ => pure none
   | attempts + 1, randomness => do
-      let first ← liftM (messageDigestCall parameter data.root message randomness firstCall :
-        OracleComp HashSpec HashOutput)
-      if Landed parameter (blockIndex first) then
+      let digest ← liftM (messageDigest parameter data.root message randomness :
+        OracleComp HashSpec MessageDigest)
+      if Landed parameter (digestIndex digest) then
         finishCostSource parameter data message randomness
       else signCostSourceLoop parameter data message step attempts (randomness + step)
 
@@ -358,14 +359,15 @@ noncomputable def costGame (parameter : PublicParameter) (data : PublicData) (ad
 
 theorem fixedWorldCost_keygen_graph (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (seed : MasterSeed) (data : PublicData) (hdata : DataCorrect f parameter seed data)
-    (hparameter : evalWithAnswerFn f (deriveKey 0 .parameter seed : OracleComp HashSpec Digest) = parameter) :
+    (hparameter : evalWithAnswerFn f (deriveParameter seed : OracleComp HashSpec PublicParameter) = parameter)
+    (prf : HashOutput) (hprf : evalWithAnswerFn f (derivePrf seed : OracleComp HashSpec HashOutput) = prf) :
     simulateQ (fixedWorldCost f) (liftM (Seeded.keygenFromSeed seed) :
       OracleComp OracleWorld (PublicKey × Seeded.SecretKey)) =
-      WriterT.mk (PMF.pure ((⟨data.root, parameter⟩, ⟨seed, parameter, data.root⟩),
+      WriterT.mk (PMF.pure ((⟨data.root, parameter⟩, ⟨seed, parameter, data.root, prf⟩),
         Multiplicative.ofAdd keygenHashCost)) := by
   rw [fixedWorldCost_lift_hash, hashCalls_keygenFromSeed]
   simp only [Seeded.keygenFromSeed, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
-    hparameter, ← hdata.root]
+    hparameter, hprf, ← hdata.root]
 
 end FORS.Security.GraphView
 

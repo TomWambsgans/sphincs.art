@@ -724,7 +724,7 @@ theorem encodingMatch_hit (f : QueryImpl HashSpec Id) (parameter : PublicParamet
   have hexempt' : ¬ReferenceChoice.exemptInput f parameter key.1 key.2.1 key.2.2
       (labelMessage labels key) =
         some (tweakableHashInput parameter (.encoding key.1 key.2.1 key.2.2)
-          (message ++ bytesLE 4 counter)) := hexempt
+          (message ++ bytesBE 4 counter)) := hexempt
   unfold Wots.encodingInput
   rw [targets_at_entry _ _ _ _ _ hentry]
   simp only []

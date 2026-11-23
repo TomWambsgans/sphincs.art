@@ -16,16 +16,25 @@ variable [Params]
 attribute [local instance] Classical.propDecidable
 set_option maxRecDepth 10000
 
-/-- This complete byte input is a candidate derivation query naming the given master seed. -/
+/-- This complete byte input is a candidate derivation query naming the given master seed: a seed
+derivation (`P || ADRS || S`) or one of the key's two derivations (`tag || S || domain`). -/
 def SeedHit (input : HashInput) (seed : MasterSeed) : Prop :=
-  ∃ parameter domain, keygenHashInput parameter domain seed = input
+  (∃ parameter domain, keygenHashInput parameter domain seed = input) ∨
+    ∃ domain, seedHashInput seed domain = input
 
-/-- Whatever derivation address an input uses, it can name at most one 256-bit seed. -/
+/-- Whatever derivation an input is, it can name at most one 256-bit seed. -/
 theorem seedHit_unique {input : HashInput} {seed seed' : MasterSeed}
     (h : SeedHit input seed) (h' : SeedHit input seed') : seed = seed' := by
-  obtain ⟨parameter, domain, heq⟩ := h
-  obtain ⟨parameter', domain', heq'⟩ := h'
-  exact (keygenInput_injective (heq.trans heq'.symm)).2.2
+  rcases h with ⟨parameter, domain, heq⟩ | ⟨domain, heq⟩ <;>
+    rcases h' with ⟨parameter', domain', heq'⟩ | ⟨domain', heq'⟩
+  · exact (keygenInput_injective (heq.trans heq'.symm)).2.2
+  · have := congrArg List.length (heq.trans heq'.symm)
+    rw [keygenHashInput_length', seedHashInput_length] at this
+    omega
+  · have := congrArg List.length (heq.trans heq'.symm)
+    rw [keygenHashInput_length', seedHashInput_length] at this
+    omega
+  · exact (seedHashInput_injective (heq.trans heq'.symm)).1
 
 /-- Exact logical parser for derivation inputs. Invalid inputs produce `none`; valid inputs
 produce the unique seed whose actual 32-byte little-endian serialization occupies the payload. -/

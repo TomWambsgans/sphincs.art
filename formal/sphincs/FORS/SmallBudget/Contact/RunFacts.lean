@@ -263,7 +263,7 @@ theorem avoids_finishRest_fleaf (p : PublicParameter) (parameter : PublicParamet
   refine avoids_bind _ (avoids_sequenceDep _ fun lay => ?_) fun found => ?_
   · unfold layerCostSearch layerSearch
     refine avoids_bind _ (avoids_tick _ _) fun _ => ?_
-    refine avoids_bind _ (avoids_liftHash _ _ (noQ_search _ _ _ _ _ (fun payload => ?_) _ _)) fun found => ?_
+    refine avoids_bind _ (avoids_liftHash _ _ (noQ_search _ _ _ _ _ (fun counter => ?_) _ _)) fun found => ?_
     · rintro ⟨f, hf⟩
       have hd := (PotentialA.domain_eq_of_input hf trivial trivial).1
       cases hd
@@ -286,11 +286,10 @@ theorem avoids_loop_fleaf (p : PublicParameter) (parameter : PublicParameter) (d
   | zero => intro ρ; exact avoids_pure _ _
   | succ attempts ih =>
       intro ρ
-      rw [signCostSourceLoop_succ]
-      refine (avoids_query_bind _ _ _).2 ⟨fun bytes hb hx => ?_, fun first => ?_⟩
-      · cases hb
-        obtain ⟨f, hf⟩ := hx
-        exact PotentialA.msg_ne_fleaf (msgInput_digestInput parameter data.root message ρ firstCall) hf
+      rw [signCostSourceLoop_succ, trialReads]
+      refine avoids_bind _ (avoids_sequenceFin _ _ fun call => avoids_read _ _ fun hx => ?_) fun outputs => ?_
+      · obtain ⟨f, hf⟩ := hx
+        exact PotentialA.msg_ne_fleaf (msgInput_digestInput parameter data.root message ρ call) hf
       · split_ifs
         · rw [finishCostSource_eq]
           refine avoids_bind _ (avoids_sequenceFin _ _ fun call => avoids_read _ _ fun hx => ?_)

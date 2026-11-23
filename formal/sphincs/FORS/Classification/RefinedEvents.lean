@@ -71,10 +71,10 @@ def TwoEdgeAt (key : OtsKey) (chain : ChainIndex) : Prop :=
     cache (chainInput parameter key chain second (truncateHash answer)) = some answer' ∧
     truncateHash answer' = frontierValue results table key chain
 
-/-- A cached encoding answer of the key decodes to a unit neighbour lowering the chain. -/
+/-- A cached encoding answer of the key, at a 16-byte message, decodes to a unit neighbour lowering the chain. -/
 def MarkerAt (key : OtsKey) (chain : ChainIndex) : Prop :=
   ∃ (message : HashInput) (counter : Counter) (answer : HashOutput) (candidate : Encoding),
-    cache (Wots.encodingInput parameter key.1 key.2.1 key.2.2 message counter) = some answer ∧
+    message.length = 16 ∧ cache (Wots.encodingInput parameter key.1 key.2.1 key.2.2 message counter) = some answer ∧
     TargetSum.decodeDigest (truncateHash answer) = some candidate ∧
     EncodingCode.UnitNeighborAt (preparedWord results key) candidate chain
 

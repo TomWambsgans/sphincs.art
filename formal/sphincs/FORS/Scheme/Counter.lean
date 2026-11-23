@@ -22,7 +22,7 @@ open Concrete Seeded
 def encodeInput (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (c : Nat) : HashInput :=
   tweakableHashInput parameter (.encoding lay tree leaf)
-    (message ++ bytesLE 4 (BitVec.ofNat counterBits c))
+    (message ++ bytesBE 4 (BitVec.ofNat counterBits c))
 
 theorem encodeInput_inj (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (message : HashInput) {c c' : Nat}

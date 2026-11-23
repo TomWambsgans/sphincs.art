@@ -42,8 +42,8 @@ theorem aAns_mono {s s' : St} (h : Extends s s') (l : OtsKey) (i : ChainIndex) :
 variable {K} in
 theorem marker_mono {s s' : St} (h : Extends s s') {l : OtsKey} {i : ChainIndex} (hm : K.Marker s l i) :
     K.Marker s' l i := by
-  obtain ⟨msg, ctr, u, hf, ht⟩ := hm
-  exact ⟨msg, ctr, u, fr_mono h hf, ht⟩
+  obtain ⟨msg, ctr, u, hlen, hf, ht⟩ := hm
+  exact ⟨msg, ctr, u, hlen, fr_mono h hf, ht⟩
 
 variable {K} in
 theorem badLeaf_mono {s s' : St} (h : Extends s s') {l : OtsKey} (hb : K.BadLeaf s l) : K.BadLeaf s' l := by

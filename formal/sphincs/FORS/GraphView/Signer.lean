@@ -39,7 +39,7 @@ def PublicData.keyMessage (data : PublicData) (lay : Layer) (tree : TreeIndex) (
     HashInput :=
   if hbelow : lay.val + 1 < numLayers then
     rootPayload (data.treeRoot ⟨lay.val + 1, hbelow⟩ (childTree lay tree leaf))
-  else rootsPayload (data.forsKey (childTree lay tree leaf))
+  else rootPayload (data.forsKey (childTree lay tree leaf))
 
 def publicData (labels : CanonicalGraphLabels) (steps : Message → Randomness) : PublicData where
   steps := steps
@@ -221,9 +221,9 @@ theorem eval_forsOpen_assembled (f : QueryImpl HashSpec Id) (parameter : PublicP
 theorem eval_signLayer_assembled (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (seed : MasterSeed) (data : PublicData) (table : HiddenGraph.Table)
     (hdata : DataCorrect f parameter seed data)
-    (htable : CoordinatesCorrect f parameter seed table) (root : Digest) (index : Index)
+    (htable : CoordinatesCorrect f parameter seed table) (root : Digest) {prf : HashOutput} (index : Index)
     (hland : Landed parameter index) (lay : Layer) :
-    evalWithAnswerFn f (Seeded.signLayer ⟨seed, parameter, root⟩ index lay :
+    evalWithAnswerFn f (Seeded.signLayer ⟨seed, parameter, root, prf⟩ index lay :
       OracleComp HashSpec (Option (LayerSignature lay))) =
     (firstEncoding f parameter lay (treeIndexAt index lay) (leafIndexAt index lay)
       (data.keyMessage lay (treeIndexAt index lay) (leafIndexAt index lay)) encodingAttemptLimit 0).map
@@ -253,8 +253,9 @@ theorem eval_finishSign_assembled (f : QueryImpl HashSpec Id) (parameter : Publi
     (htable : CoordinatesCorrect f parameter seed table)
     (message : Message) (randomness : Randomness)
     (hland : Landed parameter (digestIndex (evalWithAnswerFn f
-      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest)))) :
-    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root⟩ message randomness) =
+      (messageDigest parameter data.root message randomness : OracleComp HashSpec MessageDigest))))
+    {prf : HashOutput} :
+    evalWithAnswerFn f (Seeded.finishSign ⟨seed, parameter, data.root, prf⟩ message randomness) =
       assembled f parameter data table message randomness := by
   simp only [Seeded.finishSign, assembled, evalWithAnswerFn_bind, sequenceLayers,
     Completeness.eval_sequenceDep,

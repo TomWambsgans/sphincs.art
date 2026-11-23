@@ -242,10 +242,10 @@ theorem wotsBad_of_event (h : WotsEvent (truncateHash parameterOutput) prepared.
     exact ⟨payload, _, answer, ⟨step, hstep, rfl⟩, hchain chain step payload answer hc, hv.trans (hfront chain)⟩
   have hmarker : ∀ chain, MarkerAt (truncateHash parameterOutput) prepared.1 s.cache leaf chain →
       K.Marker s leaf chain := by
-    rintro chain ⟨message, counter, answer, candidate, hc, hdec, hnb⟩
+    rintro chain ⟨message, counter, answer, candidate, hmlen, hc, hdec, hnb⟩
     have hm : truncateHash answer ∈ K.markSet leaf chain :=
       mem_decodingDigests.2 ⟨candidate, mem_unitNeighbors.2 hnb, hdec⟩
-    refine ⟨message, counter, answer, ⟨hc, initial_none_of_not prepared fun a' h' => ?_⟩, hm⟩
+    refine ⟨message, counter, answer, hmlen, ⟨hc, initial_none_of_not prepared fun a' h' => ?_⟩, hm⟩
     have hsame := hinv.prepared _ a' h'
     have hc' : s.cache (Wots.encodingInput K.p leaf.1 leaf.2.1 leaf.2.2 message counter) = some answer := hc
     rw [hc', Option.some.injEq] at hsame

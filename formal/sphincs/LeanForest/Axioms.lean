@@ -272,7 +272,7 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 #guard_msgs (whitespace := lax) in
 #print axioms LeanForest.Concrete.fullDigestView_bijective
 
-/-- info: 'LeanForest.Security.fieldInput_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanForest.Security.fieldInput_injective' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms LeanForest.Security.fieldInput_injective
 

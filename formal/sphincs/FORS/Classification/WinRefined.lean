@@ -38,14 +38,15 @@ theorem secondOrder_tweakable {parameter : PublicParameter} {results : OtsKey �
     refine ⟨lay, tree, leaf, chain, step, ?_, hnot⟩
     cases domain with
     | chain => exact hashFields_injective trivial trivial hf
-    | _ => simp [hashDomainFields, tweakFields, treeFields] at hf
+    | _ => simp [hashDomainFields, instanceFields, treeFields] at hf
   · unfold fleafInput at heq
     have hf := (tweakableInput_injective heq).1
     right
     refine ⟨index, κ, leaf, ?_⟩
     cases domain with
     | forsLeaf => exact hashFields_injective trivial trivial hf
-    | _ => simp [hashDomainFields, tweakFields, treeFields] at hf
+    | forsNode => exact (forsLeaf_ne_forsNode _ _ _ _ _ _ _ hf.symm).elim
+    | _ => simp [hashDomainFields, instanceFields, treeFields] at hf
 
 /-- A tweakable input outside the chain and FORS leaf domains is first order. -/
 theorem not_secondOrder (parameter : PublicParameter) (results : OtsKey → Option (Counter × Encoding))
@@ -295,6 +296,7 @@ theorem treeHit_hitA (hboundary : BoundaryCorrect f parameter seed labels) (pk :
       (orderedPayload (leaf.val.testBit level)
         (merkleValue f pk.parameter (fun height index => .node lay tree height index) leaf.val
           path value level) (path level))
+      (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
       (by
         rw [tree_path_input f pk.parameter seed labels hconsistent hboundary lay tree reference
           hreference level hlevel]
@@ -331,44 +333,49 @@ theorem treeHit_hitA (hboundary : BoundaryCorrect f parameter seed labels) (pk :
       simp only [merkleInput, Nat.sub_add_cancel hpositive, haddress]
     rw [hinput]
     unfold graphTable
-    rw [targets_at_entry _ _ _ _ _ hentry]
+    rw [targets_at_entry _ _ _ _ (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
+      _ hentry]
     simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton]
     rw [← hinput]
     exact hsurrogate
 
 include hconsistent in
-/-- A FORS node match hits at a queried first-order input. -/
+/-- A FORS node or `T_k` match hits at a queried first-order input. -/
 theorem nodeException_hitA (index : Index) (leaves : FTree → FLeaf) (opening : FTree → TreeOpening)
     (h : Fors.NodeException f parameter index seed leaves opening) :
     ∃ input ∈ queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey),
       truncateHash (f input) ∈ targets parameter (graphTable f parameter seed labels) input ∧
       ∀ results, ¬SecondOrderInput parameter results input := by
-  obtain ⟨κ, level, hlevel, -, hneq, hout⟩ := h
-  have hcanon : Fors.leafValue f parameter index κ (leaves κ)
-      (Completeness.forsSecretValue f parameter index κ seed (leaves κ)) =
-        Completeness.forsLeafValue f parameter index κ seed (leaves κ) := by
-    rw [Fors.leafValue_canonical, Completeness.forsNodeValue_zero]
-  have hfolded := hlevel
-  have hlevel : level < forsHeight := by omega
-  have hl1 : level + 1 ≤ forsHeight := hlevel
-  rw [hcanon] at hneq hout
-  have hdom : Fors.forsDomain index κ (level + 1) ((leaves κ).val / 2 ^ (level + 1)) =
-      HashDomain.forsNode index κ ⟨level, by omega⟩
-        ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩ := by
-    rw [Fors.forsDomain, dif_pos ⟨by omega, by omega⟩]
-    congr 2
-    exact Nat.mod_eq_of_lt ((Nat.div_le_self _ _).trans_lt (leaves κ).isLt)
-  refine ⟨_, Fors.nodeInput_mem f parameter index leaves opening κ level hfolded,
-    active_hit' f parameter seed labels (forsPosition index κ (level + 1) hl1
-      ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩)
-      trivial _ ⟨_, by simp only [merkleInput]; rw [hdom]; rfl⟩ ?_ ?_, fun results => ?_⟩
-  · rw [fors_path_input f parameter seed labels hconsistent index κ _ level hlevel]
-    exact hneq
-  · rw [fors_path_value f parameter seed labels hconsistent index κ _ (level + 1) hl1]
-    exact hout
-  · unfold merkleInput
-    rw [hdom]
-    exact not_secondOrder _ _ _ _ (fun _ _ _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
+  rcases h with ⟨κ, level, hlevel, -, hneq, hout⟩ | hroots
+  · have hcanon : Fors.leafValue f parameter index κ (leaves κ)
+        (Completeness.forsSecretValue f parameter index κ seed (leaves κ)) =
+          Completeness.forsLeafValue f parameter index κ seed (leaves κ) := by
+      rw [Fors.leafValue_canonical, Completeness.forsNodeValue_zero]
+    have hl1 : level + 1 ≤ forsHeight := hlevel
+    rw [hcanon] at hneq hout
+    refine ⟨_, Fors.nodeInput_mem f parameter index leaves opening κ level hlevel,
+      active_hit' f parameter seed labels (forsPosition index κ (level + 1) hl1
+        ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩)
+        trivial _ ⟨_, by rw [fors_path_domain index κ (leaves κ) level hlevel]; rfl⟩
+        (by unfold merkleInput orderedPayload; split <;> simp [tweakableHashInput_length', nodePayload, bytesLE_length])
+        ?_ ?_, fun results => ?_⟩
+    · rw [fors_path_input f parameter seed labels hconsistent index κ _ level hlevel]
+      exact hneq
+    · rw [fors_path_value f parameter seed labels hconsistent index κ _ (level + 1) hl1]
+      exact hout
+    · unfold merkleInput
+      rw [Fors.forsDomain, dif_pos ⟨Nat.succ_pos level, hl1⟩]
+      exact not_secondOrder _ _ _ _ (fun _ _ _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
+  · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
+      active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; omega) ?_ ?_,
+        fun results => ?_⟩
+    · rw [froots_input_canonical f parameter seed labels hconsistent index]
+      exact hroots.input_ne
+    · rw [froots_value f parameter seed labels hconsistent index]
+      exact hroots.2
+    · exact not_secondOrder _ _ (.forsRoots index) _ (fun _ _ _ _ _ h => by cases h)
+        (fun _ _ _ h => by cases h)
 
 end Hits
 
@@ -558,7 +565,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
       obtain ⟨randomness, hlandR, hfinish⟩ := hgood.1 entry hentry honest hhonest
       rw [hmessage] at hlandR hfinish
       have heq := canonical_signed_eq f ⟨seed, truncateHash parameterOutput,
-        (sampleData parameterOutput fixed highs remaining).root⟩ forgery.message randomness
+        (sampleData parameterOutput fixed highs remaining).root, 0⟩ forgery.message randomness
         forgery.signature honest hlandR hfinish hrandomness counter hchosen (hrec.canonical hopen)
       apply hnotContains
       exact ⟨entry, hentry, hmessage, by rw [hhonest, heq]⟩
@@ -600,7 +607,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
     have hparam : pk.parameter = truncateHash parameterOutput := rfl
     simp only [hidx, hparam] at hwots
     rcases hwots with henc | hleafMatch | hchain
-    · obtain ⟨message, counter, hexempt, hmem, hout⟩ := henc
+    · obtain ⟨message, counter, hlen, hexempt, hmem, hout⟩ := henc
       have hmsg := labelMessage_eq parameterOutput fixed highs remaining steps table f seed hdata
         (lay, treeIndexAt idx lay, leafIndexAt idx lay) hactive
       obtain ⟨input, hinput, hhit⟩ := encodingMatch_hit f (truncateHash parameterOutput) seed
@@ -608,7 +615,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
           (answersT parameterOutput fixed highs remaining table)) (lay, treeIndexAt idx lay, leafIndexAt idx lay)
         [Wots.encodingInput (truncateHash parameterOutput) lay (treeIndexAt idx lay) (leafIndexAt idx lay)
           message counter]
-        (by rw [hmsg]; exact ⟨message, counter, hexempt, List.mem_singleton_self _, hout⟩)
+        (by rw [hmsg]; exact ⟨message, counter, hlen, hexempt, List.mem_singleton_self _, hout⟩)
       rw [List.mem_singleton] at hinput
       subst hinput
       exact hfirstFull _ hmem hhit
@@ -646,7 +653,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
         exact ⟨step, payload, _, hstep', hne, hc, hout.trans (hfrontier chain)⟩
       rcases hchain with ⟨chain, step, payload, hle, hmem, hhit⟩ |
         ⟨chain, first, second, payload, middle, hfs, hsw, hmem1, hmem2, hmid, hfront⟩ |
-        ⟨left, right, hne, hcl, hcr⟩ | ⟨chain, ⟨message, counter, candidate, hmemE, hdecode, hneighbor⟩, hcontact⟩
+        ⟨left, right, hne, hcl, hcr⟩ | ⟨chain, ⟨message, counter, candidate, hmlen, hmemE, hdecode, hneighbor⟩, hcontact⟩
       · obtain ⟨input, hinput, hhit'⟩ := chainOutput_hit f (truncateHash parameterOutput) seed _ hcons _ _ _ hactive
           [tweakableHashInput (truncateHash parameterOutput)
             (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 16 payload)]
@@ -675,7 +682,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
       · exact Or.inr (Or.inl ⟨(lay, treeIndexAt idx lay, leafIndexAt idx lay), hactive, Or.inr (Or.inr
           ⟨left, right, hne, hcontactAt left hcl, hcontactAt right hcr⟩)⟩)
       · have hmarker : MarkerAt (truncateHash parameterOutput) results cacheF (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain :=
-          ⟨message, counter, _, candidate,
+          ⟨message, counter, _, candidate, hmlen,
             cached_read parameterOutput highs table cacheF f entries hagree hcached _ (htrace _ hmemE)
               (encoding_not_row parameterOutput highs table lay _ _ message counter),
             hdecode, by rw [← hwordK]; exact hneighbor⟩
@@ -723,7 +730,7 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed :=
     fun input hinput => hseed input (List.mem_filterMap.mpr ⟨_, hinput, rfl⟩)
   have hstructPrep := (preparation_support _ _ _ prepared hprepared
-    (preferCache prepared.2 (sampleFn (materialT parameterOutput fixed highs remaining table) seed
+    (preferCache prepared.2 (sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
       (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)))
     (preferCache_agrees _ _))
   have hstruct : ∀ input answer, structCache (splitMaterial parameterOutput highs remaining fixed)
@@ -731,18 +738,18 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     fun input answer h => hgrow input answer (hstructPrep.1 h)
   have hagreeAll := sampleFn_final parameterOutput fixed highs remaining table htable' cacheF seed hstruct
   have hagree : ∀ input, Sum.inl input ∈ entries →
-      sampleFn (materialT parameterOutput fixed highs remaining table) seed
+      sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
         (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) input =
       finalFn (sampleModel parameterOutput highs) table cacheF input :=
     fun input hinput => hagreeAll input (hshortE input hinput) (hseed' input hinput)
-  set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed
+  set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) with hf'
   have hrun' := costRun_support_congr _ f' table _ _ hrun (fun input hinput => (hagree input hinput).symm)
-  have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed
+  have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
-  have hcons := sample_consistent (materialT parameterOutput fixed highs remaining table) seed
+  have hcons := sample_consistent (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
-  have hbound := sample_boundary (materialT parameterOutput fixed highs remaining table) seed
+  have hbound := sample_boundary (materialT parameterOutput fixed highs remaining table) seed 0
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
   have hdata : GraphView.DataCorrect f' (truncateHash parameterOutput) seed
       (sampleData parameterOutput fixed highs remaining steps) := by
@@ -750,7 +757,7 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     rwa [publicData_T] at h
   have hcoord : GraphView.CoordinatesCorrect f' (truncateHash parameterOutput) seed table := by
     have h := GraphView.coordinates_correct f' _ seed _ hcons
-    have heq := (Reduce.sampleCoordinates_eq (materialT parameterOutput fixed highs remaining table) seed
+    have heq := (Reduce.sampleCoordinates_eq (materialT parameterOutput fixed highs remaining table) seed 0
       (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)).trans
       (graphCoordinates_T parameterOutput fixed highs remaining table htable')
     unfold Assembly.sampleCoordinates at heq

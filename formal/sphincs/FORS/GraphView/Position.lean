@@ -3,17 +3,19 @@ import FORS.Scheme.Domains
 /-! Finite structural positions and their exact serialized addresses, adapted from leanVM
 b7a107256. The position type deliberately overapproximates the single retained subtree;
 pruning selects the positions that are actually prepared. FORS positions are the leaves (the hash of
-a secret) and the nodes of every tree of every instance; the root of a tree (`fnode` at the last
-level) is a position that no other position and no algorithm reads. -/
+a secret) and the nodes of every tree of every instance, up to the root (`fnode` at the last level),
+and the instance's `T_k` over its `k` roots (`froots`), whose label is the FORS key. -/
 
 namespace FORS
 
 variable [Params]
 
-/-- The two natural-number fields of a tree node must fit their serialized slots: 24 bits for the
-level, 32 bits for the node index. -/
+/-- The natural-number fields of an address must fit their serialized words: a tree node's level and
+index the 32-bit `word2` and `word3`, a FORS node's index the range of its height, so that its tree
+index `κ 2^(a - z) + j` names the tree and the node. -/
 def HashDomain.InRange : HashDomain → Prop
-  | .node _ _ level nodeIdx => level < 2 ^ 24 ∧ nodeIdx < 2 ^ 32
+  | .node _ _ level nodeIdx => level < 2 ^ 32 ∧ nodeIdx < 2 ^ 32
+  | .forsNode _ _ level nd => nd.val < 2 ^ (forsHeight - (level.val + 1))
   | _ => True
 
 namespace Security
@@ -25,94 +27,74 @@ private theorem fin_of_ofNat_eq {w n : Nat} {a b : Fin n} (hn : n ≤ 2 ^ w)
     (h : BitVec.ofNat w a.val = BitVec.ofNat w b.val) : a = b :=
   Fin.ext (ofNat_inj_of_lt (a.isLt.trans_le hn) (b.isLt.trans_le hn) h)
 
-private theorem nat_eq_of_ofNat {w a b bound : Nat} (ha : a < bound) (hb : b < bound) (hn : bound ≤ 2 ^ w)
-    (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b :=
-  ofNat_inj_of_lt (ha.trans_le hn) (hb.trans_le hn) h
-
-/-- No wrapping or domain ambiguity occurs at an in-range verification address: the type, the step
-and the fields `hi` and `lo` determine the domain. The layer and the tree are not addressed; each has
-one value. -/
+/-- No wrapping or domain ambiguity occurs at an in-range verification address: the type and the
+other fields determine the domain. In the hypertree the layer, the tree, the key pair and the words
+give its arguments; in FORS the layer, the tree and the key pair give the instance
+(`instance_injective`) and the words the height and the tree index. -/
 theorem hashFields_injective {left right : HashDomain} (hl : HashDomain.InRange left)
     (hr : HashDomain.InRange right) (heq : hashDomainFields left = hashDomainFields right) : left = right := by
-  cases left <;> cases right <;>
-    simp only [hashDomainFields, tweakFields, treeFields, TweakFields.mk.injEq] at heq
-  all_goals try { simp at heq; done }
-  · rename_i lay tree leaf chain step lay' tree' leaf' chain' step'
-    obtain ⟨_, hstep, hlayer, htree, hchain, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    have he4 := fin_of_ofNat_eq (by decide) hchain
-    have he5 := fin_of_ofNat_eq (by decide) hstep
-    cases he1; cases he2; cases he3; cases he4; cases he5; rfl
-  · rename_i lay tree leaf lay' tree' leaf'
-    obtain ⟨_, _, hlayer, htree, _, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    cases he1; cases he2; cases he3; rfl
-  · rename_i lay tree level nodeIdx lay' tree' level' nodeIdx'
-    obtain ⟨_, _, hlayer, htree, hlevel, hindex⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 := ofNat_inj_of_lt hl.1 hr.1 hlevel
-    have he4 := ofNat_inj_of_lt hl.2 hr.2 hindex
-    cases he1; cases he2; cases he3; cases he4; rfl
-  · rename_i lay tree leaf lay' tree' leaf'
-    obtain ⟨_, _, hlayer, htree, _, hleaf⟩ := heq
-    have he1 : lay = lay' := layerByte_ofNat_injective hlayer
-    have he2 : tree = tree' := Fin.ext (ofNat_inj_of_lt (tree_lt_two_pow_32 _) (tree_lt_two_pow_32 _) htree)
-    have he3 : leaf = leaf' := Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 _) (leaf_lt_two_pow_32 _) hleaf)
-    cases he1; cases he2; cases he3; rfl
-  · rename_i index κ leaf index' κ' leaf'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
-    have hp := nat_eq_of_ofNat (forsSlot_lt κ (leaf_lt_two_pow_18 leaf))
-      (forsSlot_lt κ' (leaf_lt_two_pow_18 leaf')) (by decide) hpos
-    obtain ⟨hκ, hl⟩ := forsSlot_injective hp
-    subst hidx hκ
-    cases Fin.ext hl; rfl
-  · rename_i index κ level node index' κ' level' node'
-    obtain ⟨_, _, _, _, hpos, hindex⟩ := heq
-    have hidx : index = index' :=
-      Fin.ext (ofNat_inj_of_lt (index_lt_two_pow_32 _) (index_lt_two_pow_32 _) hindex)
-    have hp := nat_eq_of_ofNat (forsSlot_lt κ (nodePosition_lt _ node (level_lt_16 level)))
-      (forsSlot_lt κ' (nodePosition_lt _ node' (level_lt_16 level'))) (by decide) hpos
-    obtain ⟨hκ, hpos'⟩ := forsSlot_injective hp
-    obtain ⟨hl, hn⟩ := nodePosition_injective (level_lt_16 level) (level_lt_16 level') hpos'
-    subst hidx hκ
+  cases left <;> cases right
+  case forsLeaf.forsNode => exact (forsLeaf_ne_forsNode _ _ _ _ _ _ _ heq).elim
+  case forsNode.forsLeaf => exact (forsLeaf_ne_forsNode _ _ _ _ _ _ _ heq.symm).elim
+  all_goals simp only [hashDomainFields] at heq
+  all_goals try
+    have htype := congrArg TweakFields.type heq
+    simp [instanceFields, treeFields] at htype
+    done
+  case chain.chain =>
+    obtain ⟨rfl, rfl, hleaf, hchain, hstep⟩ := treeFields_inj heq
+    cases leaf_ofNat_injective hleaf
+    cases fin_of_ofNat_eq (by decide) hchain
+    cases fin_of_ofNat_eq (by decide) hstep
+    rfl
+  case leaf.leaf | encoding.encoding =>
+    obtain ⟨rfl, rfl, hleaf, -, -⟩ := treeFields_inj heq
+    cases leaf_ofNat_injective hleaf
+    rfl
+  case node.node =>
+    obtain ⟨rfl, rfl, -, hlevel, hindex⟩ := treeFields_inj heq
+    cases ofNat_inj_of_lt hl.1 hr.1 hlevel
+    cases ofNat_inj_of_lt hl.2 hr.2 hindex
+    rfl
+  case forsLeaf.forsLeaf leaf _ _ leaf' =>
+    obtain ⟨rfl, -, hword3⟩ := instanceFields_inj heq
+    obtain ⟨rfl, hleaf⟩ := forsTreeIndex_ofNat_injective leaf.isLt leaf'.isLt hword3
+    cases Fin.ext hleaf
+    rfl
+  case forsNode.forsNode level _ _ _ level' _ =>
+    obtain ⟨rfl, hword2, hword3⟩ := instanceFields_inj heq
+    have := level.isLt; have := level'.isLt; have := Params.forsHeight_le
+    have := ofNat_inj_of_lt (w := 32) (by omega) (by omega) hword2
     cases Fin.ext (show level.val = level'.val by omega)
-    cases Fin.ext hn; rfl
-  · rename_i call call'
-    obtain ⟨_, _, _, _, hcall, _⟩ := heq
-    have : call.val < 2 ^ 24 := by
-      have := call.isLt
-      have hb : digestCalls ≤ 4 := by
-        have hk : forsTrees * forsHeight ≤ 64 * 12 := Nat.mul_le_mul Params.forsTrees_le Params.forsHeight_le
-        have := Params.totalHeight_le
-        unfold digestCalls messageDigestBits hashOutputBits
-        omega
-      omega
-    have : call'.val < 2 ^ 24 := by
-      have := call'.isLt
-      have hb : digestCalls ≤ 4 := by
-        have hk : forsTrees * forsHeight ≤ 64 * 12 := Nat.mul_le_mul Params.forsTrees_le Params.forsHeight_le
-        have := Params.totalHeight_le
-        unfold digestCalls messageDigestBits hashOutputBits
-        omega
-      omega
-    cases Fin.ext (ofNat_inj_of_lt (by assumption) (by assumption) hcall); rfl
+    obtain ⟨rfl, hnode⟩ := forsTreeIndex_ofNat_injective hl hr hword3
+    cases Fin.ext hnode
+    rfl
+  case forsRoots.forsRoots =>
+    obtain ⟨rfl, -, -⟩ := instanceFields_inj heq
+    rfl
+
+/-- The children of a FORS node in the range of its level are leaves of the tree. -/
+theorem fors_child_lt_capacity {level node : Nat} (hlevel : level + 1 ≤ forsHeight)
+    (hindex : node < 2 ^ (forsHeight - (level + 1))) : 2 * node + 1 < 2 ^ forsHeight :=
+  (child_index_bound hlevel hindex).trans_le (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))
+
+/-- The children of a FORS node above level 1 are in the range of the level below. -/
+theorem fnode_child_lt {level : FLevel} (nd : Fin (2 ^ (forsHeight - (level.val + 1))))
+    (hlevel : 0 < level.val) : 2 * nd.val + 1 < 2 ^ (forsHeight - (level.val - 1 + 1)) := by
+  rw [Nat.sub_add_cancel hlevel]
+  exact child_index_bound level.isLt nd.isLt
+
 /-- A structural position of the honest key. A `node` at `level` is the node of actual level
 `level + 1`, the leaves being the `leaf` positions; likewise for FORS's `fnode` (over the FORS leaves
-`fleaf`). -/
+`fleaf`), whose index is in the range of its level. `froots` is `T_k` of an instance. -/
 inductive Position where
   | chain (lay : Layer) (tree : TreeIndex) (leafIdx : LeafIndex) (chainIdx : ChainIndex)
       (step : ChainStep)
   | leaf (lay : Layer) (tree : TreeIndex) (leafIdx : LeafIndex)
   | node (lay : Layer) (tree : TreeIndex) (level : Fin maxLayerHeight) (nodeIdx : LeafIndex)
   | fleaf (index : Index) (κ : FTree) (leaf : FLeaf)
-  | fnode (index : Index) (κ : FTree) (level : FLevel) (node : FLeaf)
+  | fnode (index : Index) (κ : FTree) (level : FLevel) (node : Fin (2 ^ (forsHeight - (level.val + 1))))
+  | froots (index : Index)
   deriving DecidableEq
 
 instance positionFintype : Fintype Position where
@@ -123,10 +105,16 @@ instance positionFintype : Fintype Position where
     (Finset.univ.image fun x : Layer × TreeIndex × Fin maxLayerHeight × LeafIndex =>
       Position.node x.1 x.2.1 x.2.2.1 x.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf => Position.fleaf x.1 x.2.1 x.2.2) ∪
-    (Finset.univ.image fun x : Index × FTree × FLevel × FLeaf => Position.fnode x.1 x.2.1 x.2.2.1 x.2.2.2)
+    (Finset.univ.image fun x : Index × FTree × (Σ level : FLevel, Fin (2 ^ (forsHeight - (level.val + 1)))) =>
+      Position.fnode x.1 x.2.1 x.2.2.1 x.2.2.2) ∪
+    (Finset.univ.image fun index : Index => Position.froots index)
   complete := by
     intro p
-    cases p <;> simp
+    cases p with
+    | fnode index κ level node =>
+        simp only [Finset.mem_union, Finset.mem_image, Finset.mem_univ, true_and]
+        exact Or.inl (Or.inr ⟨(index, κ, ⟨level, node⟩), rfl⟩)
+    | _ => simp
 
 namespace Position
 
@@ -136,7 +124,9 @@ def domain : Position → HashDomain
   | .leaf lay tree leafIdx => HashDomain.leaf lay tree leafIdx
   | .node lay tree level nodeIdx => HashDomain.node lay tree (level.val + 1) nodeIdx.val
   | .fleaf index κ lf => HashDomain.forsLeaf index κ lf
-  | .fnode index κ level nd => HashDomain.forsNode index κ level nd
+  | .fnode index κ level nd =>
+      HashDomain.forsNode index κ level ⟨nd.val, nd.isLt.trans_le (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))⟩
+  | .froots index => HashDomain.forsRoots index
 
 theorem domain_inRange (p : Position) : HashDomain.InRange p.domain := by
   cases p with
@@ -144,15 +134,26 @@ theorem domain_inRange (p : Position) : HashDomain.InRange p.domain := by
       have hlevel := level.isLt
       have hmax := maxLayerHeight_le
       have hh := totalHeight_le_28
-      show level.val + 1 < 2 ^ 24 ∧ nodeIdx.val < 2 ^ 32
+      show level.val + 1 < 2 ^ 32 ∧ nodeIdx.val < 2 ^ 32
       exact ⟨by omega, leaf_lt_two_pow_32 nodeIdx⟩
+  | fnode index κ level nd => exact nd.isLt
   | _ => exact (trivial : True)
 
 theorem domain_injective {p q : Position} (h : p.domain = q.domain) : p = q := by
-  cases p <;> cases q <;> simp only [domain] at h <;> simp_all [Fin.ext_iff]
+  cases p <;> cases q <;> simp only [domain, reduceCtorEq] at h
+  case fnode.fnode =>
+    simp only [HashDomain.forsNode.injEq, Fin.mk.injEq] at h
+    obtain ⟨rfl, rfl, rfl, hnd⟩ := h
+    cases Fin.ext hnd
+    rfl
+  all_goals simp_all [Fin.ext_iff]
 
 /-- The last chain step, the one whose answer is the chain's endpoint. -/
 def lastChainStep : ChainStep := ⟨chainLength - 2, by have := (show 2 ≤ chainLength by decide); omega⟩
+
+/-- The root of tree `κ` of an instance. -/
+def froot (index : Index) (κ : FTree) : Position :=
+  .fnode index κ Concrete.rootLevel ⟨0, Nat.two_pow_pos _⟩
 
 /-- The positions whose values the payload at this one is built from. -/
 def children : Position → List Position
@@ -171,13 +172,13 @@ def children : Position → List Position
       else []
   | .fleaf _ _ _ => []
   | .fnode index κ level nd =>
-      if hidx : 2 * nd.val + 1 < 2 ^ forsHeight then
-        if hlevel : 0 < level.val then
-          [.fnode index κ ⟨level.val - 1, by omega⟩ ⟨2 * nd.val, by omega⟩,
-            .fnode index κ ⟨level.val - 1, by omega⟩ ⟨2 * nd.val + 1, by omega⟩]
-        else
-          [.fleaf index κ ⟨2 * nd.val, by omega⟩, .fleaf index κ ⟨2 * nd.val + 1, by omega⟩]
-      else []
+      if hlevel : 0 < level.val then
+        [.fnode index κ ⟨level.val - 1, by omega⟩ ⟨2 * nd.val, Nat.lt_of_succ_lt (fnode_child_lt nd hlevel)⟩,
+          .fnode index κ ⟨level.val - 1, by omega⟩ ⟨2 * nd.val + 1, fnode_child_lt nd hlevel⟩]
+      else
+        [.fleaf index κ ⟨2 * nd.val, Nat.lt_of_succ_lt (fors_child_lt_capacity level.isLt nd.isLt)⟩,
+          .fleaf index κ ⟨2 * nd.val + 1, fors_child_lt_capacity level.isLt nd.isLt⟩]
+  | .froots index => List.ofFn fun κ : FTree => froot index κ
 
 /-! ### Depth and separated addresses
 
@@ -191,6 +192,7 @@ def depth : Position → Nat
   | .node _ _ level _ => chainLength + 1 + level.val
   | .fleaf _ _ _ => 0
   | .fnode _ _ level _ => 1 + level.val
+  | .froots _ => 1 + forsHeight
 
 theorem depth_lt_of_mem_children {c d : Position} (hmem : c ∈ d.children) :
     c.depth < d.depth := by
@@ -219,10 +221,14 @@ theorem depth_lt_of_mem_children {c d : Position} (hmem : c ∈ d.children) :
   | fleaf => simp [children] at hmem
   | fnode index κ level nd =>
       rw [children] at hmem
-      split at hmem
-      · split at hmem <;> rcases List.mem_pair.mp hmem with h | h <;> subst h <;>
-          simp only [depth] <;> omega
-      · simp at hmem
+      split at hmem <;> rcases List.mem_pair.mp hmem with h | h <;> subst h <;>
+        simp only [depth] <;> omega
+  | froots index =>
+      simp only [children, List.mem_ofFn] at hmem
+      obtain ⟨κ, rfl⟩ := hmem
+      have := Params.forsHeight_ge
+      simp only [froot, depth, Concrete.rootLevel]
+      omega
 
 theorem fields_injective {left right : Position}
     (h : hashDomainFields left.domain = hashDomainFields right.domain) : left = right :=

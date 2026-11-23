@@ -6,8 +6,8 @@ import FORS.Scheme.Landing
 section
 
 /-!
-The candidate's message-digest calls: the first `h + k a` bits of their concatenation are the digest,
-so uniform calls give the uniform digest law.
+The candidate's message-digest calls: the first `DIGEST_BYTES` bytes of their concatenation are the
+digest, so uniform calls give the uniform digest law.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -27,7 +27,7 @@ theorem evalDist_digestBlock_uniform :
 /-- The exact byte string queried for a digest call. -/
 abbrev digestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  tweakableHashInput parameter (.message call) (messageDigestPayload root message randomness)
+  messageDigestInput parameter root message randomness call
 
 end FORS.Security
 
