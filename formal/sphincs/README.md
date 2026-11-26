@@ -8,6 +8,11 @@ subtree height (and forest size for the layered keys of 2^24 and 2^26), 39 in al
 proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](LeanForest/Axioms.lean)
 pins the main theorems to their axioms and checks that no declaration of the library uses another.
 
+**Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
+with the public key, signatures and at most q hash queries outputs a seed x with Gen(x) = pk with
+probability at most q / 2^250 (`seed_secure`, [SeedGame/Main.lean](FORS/SeedGame/Main.lean); the
+game is [SeedGame/Statement.lean](FORS/SeedGame/Statement.lean)).
+
 **To audit the statement**, read three files: [Main.lean](LeanForest/Main.lean) (what is proved,
 `Secure127`, and the 39 theorems, e.g. `h24_pruned12`, then `requestedSecurity`, which collects
 them), [Scheme.lean](LeanForest/Scheme.lean) (the scheme and its parameters, `Params.pruned` and
