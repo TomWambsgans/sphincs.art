@@ -1,4 +1,4 @@
-import FORS.SmallBudget.Contact.PaidPotential
+import FORS.SmallBudget.Contact.RunFacts
 
 /-! **Recorded contact weights with coefficients.** The sum `Σ_f [recorded] g(f) cw(f)` over FORS
 leaf queries, for any coefficients `g`, keeps its mean through an exposure and through every

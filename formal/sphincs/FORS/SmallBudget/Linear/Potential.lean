@@ -1,6 +1,6 @@
-import FORS.Classification.WinRefined
-import FORS.SmallBudget.Linear.Payments
-import FORS.Classification.Targeting
+import Mathlib.Order.CompletePartialOrder
+import FORS.Classification.RefinedEvents
+import FORS.LazyRun.Presample
 
 /-! A linear potential on the interpreted comparison for small budgets. Guesses and first-order
 hits pay one unit per query. The WOTS second-order events (two edges into the frontier, a

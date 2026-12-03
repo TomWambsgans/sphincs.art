@@ -48,6 +48,12 @@ variable (f : QueryImpl HashSpec Id)
       = truncateHash (f (keygenHashInput parameter domain seed)) := by
   simp [deriveKey]
 
+@[simp] theorem eval_deriveOutput (parameter : PublicParameter) (domain : KeygenDomain)
+    (seed : MasterSeed) :
+    evalWithAnswerFn f (deriveOutput parameter domain seed : OracleComp HashSpec HashOutput)
+      = f (keygenHashInput parameter domain seed) := by
+  simp [deriveOutput]
+
 @[simp] theorem eval_deriveParameter (seed : MasterSeed) :
     evalWithAnswerFn f (deriveParameter seed : OracleComp HashSpec PublicParameter)
       = truncateHash (f (seedHashInput seed 0)) := by
@@ -115,7 +121,7 @@ theorem eval_recoverChain_walk (parameter : PublicParameter) (lay : Layer) (tree
 
 The signer walks each chain to the digit the encoding names; the verifier walks the rest. -/
 
-/-- One chain's secret, as the seed derives it: its own derivation. -/
+/-- One chain's secret, as the seed derives it: a half of the derivation of its pair of chains. -/
 def otsSecret (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (seed : MasterSeed) (chainIdx : ChainIndex) : Digest :=
   evalWithAnswerFn f (otsStart parameter lay tree leaf chainIdx seed : OracleComp HashSpec Digest)
@@ -123,16 +129,17 @@ def otsSecret (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (le
 theorem otsSecret_eq (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (seed : MasterSeed) (chainIdx : ChainIndex) :
     otsSecret f parameter lay tree leaf seed chainIdx =
-      truncateHash (f (keygenHashInput parameter (.ots lay tree leaf chainIdx) seed)) := by
-  simp only [otsSecret, otsStart, eval_deriveKey]
+      hashHalf chainIdx.val (f (keygenHashInput parameter (.ots lay tree leaf (chainPair chainIdx)) seed)) := by
+  simp only [otsSecret, otsStart, evalWithAnswerFn_bind, evalWithAnswerFn_pure, eval_deriveOutput]
 
-/-- The 64 derivations of a one-time key give the secret of each of its 64 chains. -/
+/-- The 32 derivations of a one-time key give the secret of each of its 64 chains. -/
 @[simp] theorem eval_otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) :
     evalWithAnswerFn f (otsSecrets parameter lay tree leaf seed : OracleComp HashSpec (ChainIndex → Digest))
       = otsSecret f parameter lay tree leaf seed := by
   funext chainIdx
-  simp only [otsSecrets, otsSecret_eq, eval_sequenceFin, eval_deriveKey]
+  simp only [otsSecrets, otsSecret_eq, evalWithAnswerFn_bind, evalWithAnswerFn_pure, eval_sequenceFin,
+    eval_deriveOutput]
 
 /-- One chain's public endpoint. -/
 def otsEndpoint (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)

@@ -1,4 +1,4 @@
-import FORS.Scheme.Lemmas
+import FORS.Scheme
 
 /-!
 # Exhausting a search

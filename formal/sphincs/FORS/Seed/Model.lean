@@ -1,17 +1,23 @@
 import FORS.Seed.Guess
 import FORS.Scheme.Recovery
+import FORS.Scheme.Uniform
 
 /-!
 Seed-independent prepared key material and its exact full-output oracle programming interface.
 
-A *secret* is the start of one WOTS+C chain, the secret of one FORS leaf or a surrogate. Each is one
-derivation, one hash of the seed (FIPS 205's `PRF`), whose first 16 bytes it is.
+A *secret* is the start of one WOTS+C chain, the secret of one FORS leaf or a surrogate; a
+*derivation* is one hash of the seed (FIPS 205's `PRF`). The secret of a FORS leaf and a surrogate are
+one derivation each (its first 16 bytes); the starts of chains `2t` and `2t + 1` of a one-time key are
+the two 16-byte halves of one derivation.
 
 The material holds the 256-bit answer of the parameter derivation `tag || S || 0` (the public
-parameter is its first 16 bytes) and one 256-bit answer per secret, at the derivation input of that
-secret under the parameter. `SK.prf`, the answer of `tag || S || 1`, is programmed beside it, as a
-separate value (`programCache`): the seed-free game never reads it. Uniform material gives
-independent uniform answers (`SeedCoupling.evalDist_prepareTable`). This module defines and verifies
+parameter is its first 16 bytes) and one 256-bit value per secret; the secret is its first 16 bytes
+(`truncateHash`), as for a scheme with one derivation per secret. The programmed answer of a
+derivation under the parameter (`derivedOutput`) is the value of its secret, or the two secrets of
+its pair of chains side by side. `SK.prf`, the answer of `tag || S || 1`, is programmed beside them,
+as a separate value (`programCache`): the seed-free game never reads it. Uniform material gives
+independent uniform answers (`SeedCoupling.evalDist_derivedOutput_uniform`,
+`SeedCoupling.evalDist_prepareTable`). This module defines and verifies
 the programming operation. It does not assume that an existing honest-game cache is independent of
 the master seed or already has the prepared distribution.
 -/
@@ -34,6 +40,18 @@ instance secretPositionDecEq : DecidableEq SecretPosition :=
 instance secretPositionFintype : Fintype SecretPosition := inferInstance
 noncomputable instance secretOutputsFintype : Fintype SecretOutputs := Pi.instFintype
 
+/-- The derivations of the chain starts of a one-time key: one per pair of chains. -/
+abbrev OtsDerivation := Layer × TreeIndex × LeafIndex × ChainPair
+/-- The seed derivations at the public parameter: one hash each. -/
+abbrev Derivation := OtsDerivation ⊕ (ForsPosition ⊕ Fin maxLayerHeight)
+abbrev DerivedOutputs := Derivation → HashOutput
+
+instance otsDerivationDecEq : DecidableEq OtsDerivation := inferInstance
+instance derivationDecEq : DecidableEq Derivation :=
+  @instDecidableEqSum _ _ otsDerivationDecEq (@instDecidableEqSum _ _ forsPositionDecEq inferInstance)
+instance derivationFintype : Fintype Derivation := inferInstance
+noncomputable instance derivedOutputsFintype : Fintype DerivedOutputs := Pi.instFintype
+
 attribute [local instance] Classical.propDecidable
 
 /-- Full 256-bit responses are retained, including the high 128 bits that honest derivation
@@ -53,23 +71,164 @@ noncomputable def sampleMaterial : ProbComp Material := do
   let outputs ← $ᵗ SecretOutputs
   return (parameterOutput, outputs)
 
-/-! ### The derivation of each secret -/
+/-! ### Derivations and the secrets they give -/
 
-/-- The hash domain of the derivation that gives a secret. -/
-def secretDomain : SecretPosition → KeygenDomain
-  | .inl (lay, tree, leaf, chain) => .ots lay tree leaf chain
+/-- The hash domain of a derivation. -/
+def derivationDomain : Derivation → KeygenDomain
+  | .inl (lay, tree, leaf, pair) => .ots lay tree leaf pair
   | .inr (.inl (index, κ, leaf)) => .fors index κ leaf
   | .inr (.inr level) => .surrogate level
 
-theorem secretDomain_injective : Function.Injective secretDomain := by
+theorem derivationDomain_injective : Function.Injective derivationDomain := by
   intro left right h
-  rcases left with ⟨lay, tree, leaf, chain⟩ | ⟨index, κ, leaf⟩ | level <;>
-    rcases right with ⟨lay', tree', leaf', chain'⟩ | ⟨index', κ', leaf'⟩ | level' <;>
-    simp only [secretDomain, reduceCtorEq, KeygenDomain.ots.injEq, KeygenDomain.fors.injEq,
+  rcases left with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, leaf⟩ | level <;>
+    rcases right with ⟨lay', tree', leaf', pair'⟩ | ⟨index', κ', leaf'⟩ | level' <;>
+    simp only [derivationDomain, reduceCtorEq, KeygenDomain.ots.injEq, KeygenDomain.fors.injEq,
       KeygenDomain.surrogate.injEq] at h
   · obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   · obtain ⟨rfl, rfl, rfl⟩ := h; rfl
   · subst h; rfl
+
+/-- The derivation of each hash domain. -/
+def derivationOf : KeygenDomain → Derivation
+  | .ots lay tree leaf pair => .inl (lay, tree, leaf, pair)
+  | .fors index κ leaf => .inr (.inl (index, κ, leaf))
+  | .surrogate level => .inr (.inr level)
+
+theorem derivationDomain_derivationOf (domain : KeygenDomain) :
+    derivationDomain (derivationOf domain) = domain := by
+  cases domain <;> rfl
+
+theorem derivationOf_derivationDomain (derivation : Derivation) :
+    derivationOf (derivationDomain derivation) = derivation := by
+  rcases derivation with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, leaf⟩ | level <;> rfl
+
+/-- The derivation that gives a secret. -/
+def secretDerivation : SecretPosition → Derivation
+  | .inl (lay, tree, leaf, chain) => .inl (lay, tree, leaf, chainPair chain)
+  | .inr (.inl p) => .inr (.inl p)
+  | .inr (.inr level) => .inr (.inr level)
+
+/-- The half of its derivation that is a secret: the half of its parity for a chain start, the first
+half for a FORS secret and a surrogate. -/
+def secretHalf : SecretPosition → HashOutput → Digest
+  | .inl (_, _, _, chain) => hashHalf chain.val
+  | .inr (.inl _) => truncateHash
+  | .inr (.inr _) => truncateHash
+
+/-- The hash domain of the derivation that gives a secret. -/
+def secretDomain (position : SecretPosition) : KeygenDomain :=
+  derivationDomain (secretDerivation position)
+
+/-- Chain `2t` of a one-time key. -/
+def evenChain (pair : ChainPair) : ChainIndex :=
+  ⟨2 * pair.val, by have := pair.isLt; simp only [numChains]; omega⟩
+/-- Chain `2t + 1` of a one-time key. -/
+def oddChain (pair : ChainPair) : ChainIndex :=
+  ⟨2 * pair.val + 1, by have := pair.isLt; simp only [numChains]; omega⟩
+
+theorem chainPair_evenChain (pair : ChainPair) : chainPair (evenChain pair) = pair := by
+  apply Fin.ext; simp only [chainPair, evenChain]; omega
+
+theorem chainPair_oddChain (pair : ChainPair) : chainPair (oddChain pair) = pair := by
+  apply Fin.ext; simp only [chainPair, oddChain]; omega
+
+theorem chain_eq_of_even (chain : ChainIndex) (h : chain.val % 2 = 0) :
+    evenChain (chainPair chain) = chain := by
+  apply Fin.ext; simp only [chainPair, evenChain]; omega
+
+theorem chain_eq_of_odd (chain : ChainIndex) (h : ¬chain.val % 2 = 0) :
+    oddChain (chainPair chain) = chain := by
+  apply Fin.ext; simp only [chainPair, oddChain]; omega
+
+/-- Every derivation gives a secret. -/
+theorem secretDerivation_surjective : Function.Surjective secretDerivation := by
+  intro derivation
+  rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
+  · exact ⟨.inl (lay, tree, leaf, evenChain pair), by simp only [secretDerivation, chainPair_evenChain]⟩
+  · exact ⟨.inr (.inl p), rfl⟩
+  · exact ⟨.inr (.inr level), rfl⟩
+
+/-! ### The two halves of a hash output -/
+
+/-- The hash output with the given first and second 16 bytes. -/
+noncomputable def joinHalves (low high : Digest) : HashOutput :=
+  (splitHashOutputEquiv digestBits (by decide)).symm (low, high)
+
+theorem split_joinHalves (low high : Digest) :
+    splitHashOutput digestBits (joinHalves low high) = (low, high) :=
+  (splitHashOutputEquiv digestBits (by decide)).apply_symm_apply (low, high)
+
+@[simp] theorem truncateHash_joinHalves (low high : Digest) : truncateHash (joinHalves low high) = low :=
+  congrArg Prod.fst (split_joinHalves low high)
+
+@[simp] theorem upperHash_joinHalves (low high : Digest) : upperHash (joinHalves low high) = high :=
+  congrArg Prod.snd (split_joinHalves low high)
+
+@[simp] theorem joinHalves_halves (output : HashOutput) :
+    joinHalves (truncateHash output) (upperHash output) = output :=
+  (splitHashOutputEquiv digestBits (by decide)).symm_apply_apply output
+
+theorem hashHalf_even {n : Nat} (h : n % 2 = 0) (output : HashOutput) :
+    hashHalf n output = truncateHash output := by
+  simp only [hashHalf, h, ↓reduceIte]
+
+theorem hashHalf_odd {n : Nat} (h : ¬n % 2 = 0) (output : HashOutput) :
+    hashHalf n output = upperHash output := by
+  simp only [hashHalf, h, ↓reduceIte]
+
+/-! ### The answers of the derivations -/
+
+/-- The answer of each derivation: the two secrets of a pair of chains side by side, the full value
+of a FORS secret or a surrogate. -/
+noncomputable def derivedOutput (outputs : SecretOutputs) : Derivation → HashOutput
+  | .inl (lay, tree, leaf, pair) =>
+      joinHalves (truncateHash (outputs (.inl (lay, tree, leaf, evenChain pair))))
+        (truncateHash (outputs (.inl (lay, tree, leaf, oddChain pair))))
+  | .inr (.inl p) => outputs (.inr (.inl p))
+  | .inr (.inr level) => outputs (.inr (.inr level))
+
+/-- **Every secret is read back from the answer of its derivation.** -/
+theorem secretHalf_derivedOutput (outputs : SecretOutputs) (position : SecretPosition) :
+    secretHalf position (derivedOutput outputs (secretDerivation position)) =
+      truncateHash (outputs position) := by
+  rcases position with ⟨lay, tree, leaf, chain⟩ | p | level
+  · simp only [secretHalf, secretDerivation, derivedOutput]
+    by_cases h : chain.val % 2 = 0
+    · rw [hashHalf_even h, truncateHash_joinHalves, chain_eq_of_even chain h]
+    · rw [hashHalf_odd h, upperHash_joinHalves, chain_eq_of_odd chain h]
+  · rfl
+  · rfl
+
+/-- What a table of answers requires of the value at one secret position: for a chain start, its
+first half is the half of the answer of its pair; for a FORS secret or a surrogate, it is the
+answer. -/
+def Compatible (table : DerivedOutputs) : SecretPosition → HashOutput → Prop
+  | .inl p, value => truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))
+  | .inr (.inl p), value => value = table (.inr (.inl p))
+  | .inr (.inr level), value => value = table (.inr (.inr level))
+
+/-- The material that gives a table of answers is described position by position. -/
+theorem derivedOutput_eq_iff (outputs : SecretOutputs) (table : DerivedOutputs) :
+    derivedOutput outputs = table ↔ ∀ position, Compatible table position (outputs position) := by
+  constructor
+  · rintro rfl position
+    rcases position with p | p | level
+    · exact (secretHalf_derivedOutput outputs (.inl p)).symm
+    · rfl
+    · rfl
+  · intro h
+    funext derivation
+    rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
+    · have he := h (.inl (lay, tree, leaf, evenChain pair))
+      have ho := h (.inl (lay, tree, leaf, oddChain pair))
+      simp only [Compatible, secretHalf, secretDerivation, chainPair_evenChain,
+        chainPair_oddChain] at he ho
+      rw [hashHalf_even (by simp only [evenChain]; omega)] at he
+      rw [hashHalf_odd (by simp only [oddChain]; omega)] at ho
+      simp only [derivedOutput, he, ho, joinHalves_halves]
+    · exact h (.inr (.inl p))
+    · exact h (.inr (.inr level))
 
 /-! ### Programming the cache -/
 
@@ -79,35 +238,47 @@ def parameterInput (seed : MasterSeed) : HashInput := seedHashInput seed 0
 /-- `tag || S || 1`, the derivation of `SK.prf`. -/
 def prfInput (seed : MasterSeed) : HashInput := seedHashInput seed 1
 
-/-- The input of the derivation that gives a secret, at the public parameter of the material. -/
+/-- The input of a derivation at the public parameter of the material. -/
+def derivationInput (seed : MasterSeed) (material : Material) (derivation : Derivation) : HashInput :=
+  keygenHashInput (parameter material) (derivationDomain derivation) seed
+
+/-- The input of the derivation that gives a secret. The two chains of a pair have the same input. -/
 def secretInput (seed : MasterSeed) (material : Material) (position : SecretPosition) : HashInput :=
   keygenHashInput (parameter material) (secretDomain position) seed
 
-theorem secretInput_injective (seed : MasterSeed) (material : Material) :
-    Function.Injective (secretInput seed material) := by
-  intro left right h
-  exact secretDomain_injective (keygenInput_injective h).2.1
+theorem secretInput_eq (seed : MasterSeed) (material : Material) (position : SecretPosition) :
+    secretInput seed material position = derivationInput seed material (secretDerivation position) := rfl
 
-theorem secretInput_ne_seedHashInput (seed seed' : MasterSeed) (material : Material)
-    (position : SecretPosition) (domain : UInt8) : secretInput seed material position ≠ seedHashInput seed' domain := by
+theorem derivationInput_injective (seed : MasterSeed) (material : Material) :
+    Function.Injective (derivationInput seed material) := by
+  intro left right h
+  exact derivationDomain_injective (keygenInput_injective h).2.1
+
+theorem derivationInput_ne_seedHashInput (seed seed' : MasterSeed) (material : Material)
+    (derivation : Derivation) (domain : UInt8) :
+    derivationInput seed material derivation ≠ seedHashInput seed' domain := by
   intro h
   have := congrArg List.length h
-  rw [secretInput, keygenHashInput_length', seedHashInput_length] at this
+  rw [derivationInput, keygenHashInput_length', seedHashInput_length] at this
   omega
+
+theorem secretInput_ne_seedHashInput (seed seed' : MasterSeed) (material : Material)
+    (position : SecretPosition) (domain : UInt8) : secretInput seed material position ≠ seedHashInput seed' domain :=
+  derivationInput_ne_seedHashInput seed seed' material _ domain
 
 theorem parameterInput_ne_prfInput (seed : MasterSeed) : parameterInput seed ≠ prfInput seed := by
   intro h
   have := (seedHashInput_injective h).2
   exact absurd this (by decide)
 
-/-- Program the parameter, `SK.prf` and every secret over a base cache. This definition overwrites its
-specified entries; a later lemma explicitly requires those entries fresh to preserve the base. -/
+/-- Program the parameter, `SK.prf` and every derivation over a base cache. This definition overwrites
+its specified entries; a later lemma explicitly requires those entries fresh to preserve the base. -/
 noncomputable def programCache (base : QueryCache HashSpec) (seed : MasterSeed)
     (material : Material) (prf : HashOutput) : QueryCache HashSpec := fun input =>
   if input = parameterInput seed then some material.1
   else if input = prfInput seed then some prf
-  else if h : ∃ position, input = secretInput seed material position then
-    some (material.2 (Classical.choose h))
+  else if h : ∃ derivation, input = derivationInput seed material derivation then
+    some (derivedOutput material.2 (Classical.choose h))
   else base input
 
 theorem programCache_parameter (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material)
@@ -118,19 +289,19 @@ theorem programCache_prf (base : QueryCache HashSpec) (seed : MasterSeed) (mater
     (prf : HashOutput) : programCache base seed material prf (prfInput seed) = some prf := by
   rw [programCache, if_neg (parameterInput_ne_prfInput seed).symm, if_pos rfl]
 
-theorem programCache_secret (base : QueryCache HashSpec) (seed : MasterSeed)
-    (material : Material) (prf : HashOutput) (position : SecretPosition) :
-    programCache base seed material prf (secretInput seed material position) =
-      some (material.2 position) := by
-  rw [programCache, if_neg (show secretInput seed material position ≠ parameterInput seed from
-      secretInput_ne_seedHashInput seed seed material position 0),
-    if_neg (show secretInput seed material position ≠ prfInput seed from
-      secretInput_ne_seedHashInput seed seed material position 1)]
-  have h : ∃ other, secretInput seed material position = secretInput seed material other :=
-    ⟨position, rfl⟩
+theorem programCache_derivation (base : QueryCache HashSpec) (seed : MasterSeed)
+    (material : Material) (prf : HashOutput) (derivation : Derivation) :
+    programCache base seed material prf (derivationInput seed material derivation) =
+      some (derivedOutput material.2 derivation) := by
+  rw [programCache, if_neg (show derivationInput seed material derivation ≠ parameterInput seed from
+      derivationInput_ne_seedHashInput seed seed material derivation 0),
+    if_neg (show derivationInput seed material derivation ≠ prfInput seed from
+      derivationInput_ne_seedHashInput seed seed material derivation 1)]
+  have h : ∃ other, derivationInput seed material derivation = derivationInput seed material other :=
+    ⟨derivation, rfl⟩
   rw [dif_pos h]
-  exact congrArg (fun p => some (material.2 p))
-    (secretInput_injective seed material (Classical.choose_spec h).symm)
+  exact congrArg (fun p => some (derivedOutput material.2 p))
+    (derivationInput_injective seed material (Classical.choose_spec h).symm)
 
 /-- Precisely the addressed parameter, `SK.prf` and secret entries are programmed; other seed-bearing
 inputs are left alone, including derivations under any other public parameter. -/
@@ -140,7 +311,8 @@ theorem programCache_other (base : QueryCache HashSpec) (seed : MasterSeed) (mat
     programCache base seed material prf input = base input := by
   simp only [programCache, hparameter, hprf, ↓reduceIte]
   refine dif_neg ?_
-  rintro ⟨position, hd⟩
+  rintro ⟨derivation, hd⟩
+  obtain ⟨position, rfl⟩ := secretDerivation_surjective derivation
   exact hsecret position hd
 
 def AgreeOutsideSeed (seed : MasterSeed) (left right : QueryCache HashSpec) : Prop :=
@@ -170,10 +342,17 @@ theorem programCache_verifier (base : QueryCache HashSpec) (seed : MasterSeed) (
     rw [seedHashInput_length, tweakableHashInput_length'] at this
     omega
 
-/-- An answer function extends the prepared parameter and secret table. -/
+/-- An answer function extends the prepared parameter and derivation table. -/
 def PreparedAgreement (f : QueryImpl HashSpec Id) (seed : MasterSeed) (material : Material) : Prop :=
   f (parameterInput seed) = material.1 ∧
-    ∀ position, f (secretInput seed material position) = material.2 position
+    ∀ derivation, f (derivationInput seed material derivation) = derivedOutput material.2 derivation
+
+/-- **Every secret reads the sampled table at the actual public parameter**: the half of the answer
+of its derivation that the signer takes is the first half of the material's value at that secret. -/
+theorem secret_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) (material : Material)
+    (h : PreparedAgreement f seed material) (position : SecretPosition) :
+    secretHalf position (f (secretInput seed material position)) = truncateHash (material.2 position) := by
+  rw [secretInput_eq, h.2, secretHalf_derivedOutput]
 
 /-- The start of a WOTS+C chain reads the sampled table. -/
 theorem eval_ots_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) (material : Material)
@@ -181,7 +360,7 @@ theorem eval_ots_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) (mater
     (chain : ChainIndex) :
     evalWithAnswerFn f (Seeded.otsStart (parameter material) lay tree leaf chain seed :
       OracleComp HashSpec Digest) = truncateHash (material.2 (.inl (lay, tree, leaf, chain))) := by
-  rw [← h.2 (.inl (lay, tree, leaf, chain))]
+  rw [← secret_prepared f seed material h (.inl (lay, tree, leaf, chain))]
   exact Completeness.otsSecret_eq f _ lay tree leaf seed chain
 
 /-- The secret of a FORS leaf reads the sampled table. -/
@@ -189,7 +368,7 @@ theorem eval_fors_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) (mate
     (h : PreparedAgreement f seed material) (index : Index) (κ : FTree) (leaf : FLeaf) :
     evalWithAnswerFn f (Seeded.forsSecret (parameter material) index κ leaf seed :
       OracleComp HashSpec Digest) = truncateHash (material.2 (.inr (.inl (index, κ, leaf)))) := by
-  rw [← h.2 (.inr (.inl (index, κ, leaf)))]
+  rw [← secret_prepared f seed material h (.inr (.inl (index, κ, leaf)))]
   exact Completeness.forsSecretValue_eq f _ index κ seed leaf
 
 /-- A surrogate reads the sampled table. -/
@@ -197,7 +376,7 @@ theorem eval_surrogate_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) 
     (h : PreparedAgreement f seed material) (level : Fin maxLayerHeight) :
     evalWithAnswerFn f (deriveKey (parameter material) (.surrogate level) seed :
       OracleComp HashSpec Digest) = truncateHash (material.2 (.inr (.inr level))) := by
-  rw [← h.2 (.inr (.inr level)), Completeness.eval_deriveKey]
+  rw [← secret_prepared f seed material h (.inr (.inr level)), Completeness.eval_deriveKey]
   rfl
 
 end FORS.Security.SeedModel

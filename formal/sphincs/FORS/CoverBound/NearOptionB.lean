@@ -1,5 +1,5 @@
 import FORS.SWRoute.Interface
-import FORS.CoverBound.HTermOption
+import FORS.LargeBudget.Covers
 
 /-! **The near H-term at a baseline: a kernel-checkable option.** The SW route reserves, per budget
 unit, the near H-term at a baseline `b0`: the start value `startExcessG witnessNear w b0 q`, the
@@ -27,54 +27,9 @@ set_option linter.unusedSectionVars false
 
 /-! ### The option and its check -/
 
-/-- A near option at a baseline: the cap `c1`, the Chernoff parameter `θ`, the threshold `cthr`,
-`s` squarings for `eC ≥ e^{θ c1}`, the leaf tables `ḡ`, `h̄ - 1` with their slopes and Poisson
-means, and the bound `B`. -/
-structure OptNB where
-  c1 : ℚ
-  θ : ℚ
-  cthr : ℚ
-  s : ℕ
-  eC : ℚ
-  gt : List ℚ
-  Jg : ℚ
-  ht : List ℚ
-  Jh : ℚ
-  Eg : ℚ
-  Ee : ℚ
-  B : ℚ
-
-/-- The support bound of the near value at an index with `n` views: `k 2^-H (min(n, A) / A)^(k-1)`. -/
-def UNQ (H k a n : ℕ) : ℚ := k * κQ H * (((min n (2 ^ a) : ℕ) : ℚ) / 2 ^ a) ^ (k - 1)
-
-/-- The excess part bound at `n`. -/
-def gNB (H k a : ℕ) (o : OptNB) (n : ℕ) : ℚ :=
-  if UNQ H k a n ≤ o.c1 then 0 else nBound H k a n * (1 - o.c1 / UNQ H k a n)
-
-/-- The chord slope of the capped exponential on `[0, UN(n)]`. -/
-def slNB (H k a P : ℕ) (o : OptNB) (n : ℕ) : ℚ :=
-  if o.c1 ≤ UNQ H k a n then (o.eC - 1) / o.c1 else (expUp (o.θ * UNQ H k a n) o.s P - 1) / UNQ H k a n
-
-/-- The Chernoff factor bound (minus one) at `n`. -/
-def hNB (H k a P : ℕ) (o : OptNB) (n : ℕ) : ℚ := min (o.eC - 1) (nBound H k a n * slNB H k a P o n)
-
-/-- The Poisson mean of a leaf table with its linear extension, as `checkOptF` reads it. -/
-def meanNB (t : PoisT) (tab : List ℚ) (J : ℚ) : ℚ :=
-  ((List.range (t.n1 + 1)).map fun n => t.pb n * tab.getD n 0).sum +
-    t.pb (t.n1 + 1) * (tab.getD t.n1 0 / (1 - t.r) + J / (1 - t.r) ^ 2)
-
-/-- **The check of a near option** against a Poisson table, for subtree height `b`. -/
-def checkOptNB (H b k a : ℕ) (t : PoisT) (o : OptNB) : Bool :=
-  decide (0 < o.c1) && decide (0 < o.θ) && decide (0 ≤ o.cthr) && decide (o.θ * o.c1 < 2 ^ o.s) &&
-    decide (expUp (o.θ * o.c1) o.s t.P ≤ o.eC) &&
-    decide (t.n1 ≤ 255) && decide (o.gt.length = t.n1 + 1) && decide (o.ht.length = t.n1 + 1) &&
-    checkLeaf o.gt o.Jg && checkLeaf o.ht o.Jh &&
-    decide (∀ n < t.n1 + 1, gNB H k a o n ≤ o.gt.getD n 0) &&
-    decide (∀ n < t.n1 + 1, hNB H k a t.P o n ≤ o.ht.getD n 0) &&
-    decide ((k : ℚ) * κQ H ≤ o.gt.getD t.n1 0 + o.Jg) && decide (o.eC - 1 ≤ o.ht.getD t.n1 0 + o.Jh) &&
-    decide (meanNB t o.gt o.Jg ≤ o.Eg) && decide (meanNB t o.ht o.Jh ≤ o.Ee) &&
-    decide (2 ^ b * o.Eg + sqUp t.P b (1 + o.Ee) / (expLow (o.θ * o.cthr) t.J t.P * eLowQ * o.θ) ≤ o.B) &&
-    decide (0 ≤ o.Eg) && decide (0 ≤ o.Ee)
+/-! The definitions of this module that the certificates evaluate (`OptNB`, `UNQ`, `gNB`, `slNB`, `hNB`,
+`meanNB`, `checkOptNB`, `convexGoNB`, `convexNB`, `leafJNB`, `buildOptNB`) are in `Checkers/Options.lean`,
+which imports no proof. -/
 
 theorem checkOptNB_parts {H b k a : ℕ} {t : PoisT} {o : OptNB} (h : checkOptNB H b k a t o = true) :
     0 < o.c1 ∧ 0 < o.θ ∧ 0 ≤ o.cthr ∧ o.θ * o.c1 < 2 ^ o.s ∧ expUp (o.θ * o.c1) o.s t.P ≤ o.eC ∧
@@ -109,35 +64,6 @@ theorem optNB_cthr_nonneg {H b k a : ℕ} {t : PoisT} {o : OptNB} (h : checkOptN
   (checkOptNB_parts h).2.2.1
 
 /-! ### Building an option from its scalars -/
-
-/-- The loop of `convexNB`: each entry raised to at least the line through the two before it. -/
-def convexGoNB : ℚ → ℚ → List ℚ → List ℚ
-  | _, _, [] => []
-  | a, b, x :: xs => max x (2 * b - a) :: convexGoNB b (max x (2 * b - a)) xs
-
-/-- The least convex increasing list above a list (from the left). -/
-def convexNB : List ℚ → List ℚ
-  | [] => []
-  | [x] => [x]
-  | x :: y :: xs => x :: max y x :: convexGoNB x (max y x) xs
-
-/-- The extension slope of a leaf table with cap `cap`. -/
-def leafJNB (n1 : ℕ) (tab : List ℚ) (cap : ℚ) : ℚ :=
-  max (max (tab.getD n1 0 - tab.getD (n1 - 1) 0) (cap - tab.getD n1 0)) 0
-
-/-- **The option with cap `c1`, Chernoff parameter `θ`, `s` squarings and threshold `cthr`**
-(`fill_optNB` of `scripts/fors_sw_near.py`). -/
-def buildOptNB (H b k a : ℕ) (t : PoisT) (c1 θ : ℚ) (s : ℕ) (cthr : ℚ) : OptNB :=
-  let eC := expUp (θ * c1) s t.P
-  let o0 : OptNB := ⟨c1, θ, cthr, s, eC, [], 0, [], 0, 0, 0, 0⟩
-  let gt := convexNB ((List.range (t.n1 + 1)).map fun n => rup (gNB H k a o0 n) (64 + 127))
-  let ht := convexNB ((List.range (t.n1 + 1)).map fun n => rup (hNB H k a t.P o0 n) (64 + 64))
-  let Jg := leafJNB t.n1 gt ((k : ℚ) * κQ H)
-  let Jh := leafJNB t.n1 ht (eC - 1)
-  let Eg := rup (meanNB t gt Jg) (64 + 127 + 2 * b)
-  let Ee := rup (meanNB t ht Jh) (64 + 2 * b)
-  let B := rup (2 ^ b * Eg + sqUp t.P b (1 + Ee) / (expLow (θ * cthr) t.J t.P * eLowQ * θ)) (64 + 127)
-  ⟨c1, θ, cthr, s, eC, gt, Jg, ht, Jh, Eg, Ee, B⟩
 
 /-! ### The support of the near value -/
 

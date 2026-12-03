@@ -18,14 +18,17 @@ argued in PROOF.md), so only the count differs:
   of `P`, then `ADRSc || M` with no padding byte, `⌈(n - 26) / 64⌉` compressions per call and one per
   key.
 
-The digest calls have no address and come first in their own input (`R || P || root || m || BE32(i)`,
-84 bytes), so no block of `P` is cached for them: every hash takes their 84 bytes as they are
-(`rawCost`): 1 Keccak-f permutation, `⌈(84 + 9) / 64⌉ = 2` SHA-256 and `⌈84 / 64⌉ = 2` BLAKE2s
-compressions per call. No tweakable input has 84 bytes (`48 + payload`, the payload 16, 20, 32,
-`16 k` or 1,024 bytes), so the length tells a digest call (`callCost`). The other address-less
+The digest calls have no address (`P || root || m || BE32(i) || R`, 84 bytes). Their first 64 bytes
+`P || root || m` are the same for every call and every randomizer of a message: SHA-256 and BLAKE2s
+compress that block once per message (`messageBlocks`), then each call's last 20 bytes, one
+compression with SHA-256's at least 9 padding bytes and with BLAKE2s (`digestCallCost`); Keccak-256
+hashes the 84 bytes as they are, 1 Keccak-f permutation per call. A digest of `c` calls thus costs
+`c` Keccak-f permutations and `1 + c` SHA-256 or BLAKE2s compressions. No tweakable input has 84
+bytes (`48 + payload`, the payload 16, 20, 32, `16 k` or 1,024 bytes), so the length tells a digest
+call (`callCost`). The other address-less
 inputs, the key derivations `tag || S || 0/1` (44 bytes) and the randomizer `SK.prf || P || M'`
 (93 bytes), are the signer's and key generation's: the verifier never makes them. These are the
-accountings of `scripts/scheme.py` (`Hash.for_fors`). The oracle's answers remain arbitrary; only the byte lengths
+accountings of `scripts/scheme.py` (`Hash`). The oracle's answers remain arbitrary; only the byte lengths
 are counted.
 -/
 
@@ -50,21 +53,32 @@ def HashFn.cost : HashFn → Nat → Nat
   | .blake2s, n => (n - 26 + 63) / 64
   | .sha256, n => (n - 26 + 9 + 63) / 64
 
-/-- Compressions of a call on `n` bytes hashed as they are (an input without an address). -/
-def HashFn.rawCost : HashFn → Nat → Nat
-  | .keccak256, n => n / 136 + 1
-  | .blake2s, n => (n + 63) / 64
-  | .sha256, n => (n + 9 + 63) / 64
-
 /-- The length of a digest call's input. -/
 def digestInputBytes : Nat := 84
 
-/-- Compressions of a call of the verifier on an `n`-byte input: a digest call (`n = 84`) is hashed as
-it is, every other input is a tweakable model input. -/
-def HashFn.callCost (H : HashFn) (n : Nat) : Nat := if n = digestInputBytes then H.rawCost n else H.cost n
+/-- The bytes of a digest call's prefix `P || root || m`, the same for every call and randomizer of a
+message: one 64-byte block of SHA-256 and BLAKE2s. -/
+def digestPrefixBytes : Nat := 64
+
+/-- Compressions of a digest call: Keccak-256 hashes its 84 bytes as they are; SHA-256 and BLAKE2s go
+on from the message's compressed block `P || root || m` with the call's last 20 bytes. -/
+def HashFn.digestCallCost : HashFn → Nat
+  | .keccak256 => digestInputBytes / 136 + 1
+  | .blake2s => (digestInputBytes - digestPrefixBytes + 63) / 64
+  | .sha256 => (digestInputBytes - digestPrefixBytes + 9 + 63) / 64
+
+/-- Compressions of a call of the verifier on an `n`-byte input: a digest call (`n = 84`) costs
+`digestCallCost`, every other input is a tweakable model input. -/
+def HashFn.callCost (H : HashFn) (n : Nat) : Nat := if n = digestInputBytes then H.digestCallCost else H.cost n
 
 /-- Compressions spent once per key and verification: the block of `P` of SHA-256 and BLAKE2s. -/
 def HashFn.keyBlocks : HashFn → Nat
+  | .keccak256 => 0
+  | _ => 1
+
+/-- Compressions spent once per message: the block `P || root || m` of the digest calls, with
+SHA-256 and BLAKE2s. -/
+def HashFn.messageBlocks : HashFn → Nat
   | .keccak256 => 0
   | _ => 1
 
@@ -242,11 +256,11 @@ theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) 
     (messageDigestInput parameter root message randomness call).length = digestInputBytes := by
   simp [messageDigestInput, bytesLE_length, bytesBE_length, digestInputBytes]
 
-/-- Every digest call hashes its 84 bytes as they are. -/
+/-- Every digest call costs `digestCallCost`, past the message's block. -/
 @[simp] theorem compressions_messageDigest (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (root : Digest) (message : Message) (randomness : Randomness) :
     compressions H f (messageDigest parameter root message randomness) =
-      digestCalls * H.rawCost digestInputBytes := by
+      digestCalls * H.digestCallCost := by
   simp only [messageDigest, compressions_bind, compressions_sequenceFin, messageDigestCall,
     compressions_oracleHash, messageDigestInput_length, HashFn.callCost, if_true,
     compressions_pure, Nat.add_zero, Finset.sum_const, Finset.card_univ,
@@ -356,13 +370,14 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
             rw [heq hsome]
             ring
 
-/-- The verifier's cost of an accepted signature: the key's block of `P` (SHA-256, BLAKE2s), the
-84-byte digest calls hashed as they are, FORS (per tree the 64-byte leaf and `a` 80-byte nodes, then
+/-- The verifier's cost of an accepted signature: the key's block of `P` and the message's block
+`P || root || m` (SHA-256, BLAKE2s), the digest calls, FORS (per tree the 64-byte leaf and `a` 80-byte nodes, then
 `T_k` over the `k` roots, `48 + 16 k` bytes), at every layer the 68-byte encoding of its 16-byte
 message, the 64 chain steps and the 1,072-byte one-time leaf, and one node per level of the
 hypertree. -/
 def verifyCost : Nat :=
-  H.keyBlocks + digestCalls * H.rawCost digestInputBytes + forsTrees * treeCost H + H.cost (48 + 16 * forsTrees) +
+  H.keyBlocks + H.messageBlocks + digestCalls * H.digestCallCost + forsTrees * treeCost H +
+    H.cost (48 + 16 * forsTrees) +
     numLayers * H.cost 68 + numLayers * (64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H
 
 /-- The cost of every layer of the walk, in closed form. -/
@@ -378,15 +393,17 @@ theorem sum_layerCost :
 
 attribute [local semireducible] Concrete.verify
 
-/-- The compressions of one verification, with the key's block of `P`. -/
+/-- The compressions of one verification, with the key's block of `P` and the message's block
+`P || root || m`. -/
 def verifyCompressions (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) : Nat :=
-  H.keyBlocks + compressions H f (Concrete.verify pk message signature : OracleComp HashSpec Bool)
+  H.keyBlocks + H.messageBlocks +
+    compressions H f (Concrete.verify pk message signature : OracleComp HashSpec Bool)
 
 theorem verify_compressions_split (f : QueryImpl HashSpec Id) (pk : PublicKey)
     (message : Message) (signature : Signature) :
     verifyCompressions H f pk message signature =
-      H.keyBlocks + digestCalls * H.rawCost digestInputBytes +
+      H.keyBlocks + H.messageBlocks + digestCalls * H.digestCallCost +
         (forsTrees * treeCost H + H.cost (48 + 16 * forsTrees)) +
         compressions H f (verifyLayers pk.parameter
           (digestIndex (evalWithAnswerFn f (messageDigest pk.parameter pk.root message

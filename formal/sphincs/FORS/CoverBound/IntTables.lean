@@ -1,4 +1,6 @@
-import FORS.CoverBound.HTermCertificate
+import FORS.Checkers.Basic
+import Mathlib.Algebra.Order.Ring.Star
+import Mathlib.Data.Rat.Star
 
 /-! **Integer tables.** The leaf tables of the certificates are computed in integers: numerators over a
 power of two, made convex and increasing (`convexZ`), read as rationals (`overP`), extended with the

@@ -1,5 +1,5 @@
-import FORS.LazyRun.UntilHidden
 import FORS.LazyRun.GraphSampling
+import FORS.Reduction.SeedFreeGame
 
 /-! The seed-free graph oracle is the candidate hidden-row oracle: canonical WOTS chain rows and
 FORS leaf rows read the coordinate table, every other input reads a structural cache over an

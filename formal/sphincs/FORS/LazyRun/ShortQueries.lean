@@ -1,4 +1,5 @@
 import FORS.LazyRun.OutsideTable
+import FORS.Reduction.SeedFreeGame
 
 section
 
@@ -213,7 +214,7 @@ theorem OnlyC.signCostSourceLoop (parameter : PublicParameter) (data : PublicDat
   | 0, _ => OnlyC.pure' _
   | attempts + 1, randomness => by
       rw [GraphView.signCostSourceLoop]
-      refine OnlyC.bind (OnlyC.liftHash (Short.Only.messageDigest _ _ _ _)) (fun digest => ?_)
+      refine OnlyC.bind (OnlyC.liftHash (Short.Only.messageDigestCall _ _ _ _ _)) (fun first => ?_)
       split
       · exact OnlyC.finishCostSource _ _ _ _
       · exact OnlyC.signCostSourceLoop parameter data message step attempts (randomness + step)

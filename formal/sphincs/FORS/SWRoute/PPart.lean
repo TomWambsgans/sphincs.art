@@ -1,5 +1,6 @@
 import FORS.SWRoute.ZnGate
 import FORS.SWRoute.State
+import FORS.SWRoute.Interface
 
 /-! **The P-part of the SW route.** The route's weighted potentials pay, over the interpreted run of
 the rest of the game from the start state,

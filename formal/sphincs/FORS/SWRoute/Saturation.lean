@@ -1,5 +1,4 @@
 import FORS.SWRoute.StepsMain
-import FORS.SWRoute.NumericFacts
 
 /-! **The S-part of the SW route.** Over any interpreted run from a state satisfying the route's
 invariant, the budget at the route's exponent times the weight, the digest payments `β · WF`, the

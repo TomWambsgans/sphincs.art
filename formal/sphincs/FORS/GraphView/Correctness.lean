@@ -1,5 +1,6 @@
 import FORS.GraphView.Pruned
 import FORS.Classification.Fors
+import Mathlib.Algebra.Order.Ring.Star
 
 /-! Canonical graph labels agree with actual seeded computations. The only graph hypotheses are
 its query-response consistency and untouched surrogate boundary, which `Reduction/PreparedSample` supplies

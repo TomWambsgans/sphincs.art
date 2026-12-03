@@ -1,0 +1,11 @@
+{
+  "skip": [
+    "FORS",
+    "FORS.Axioms",
+    "FORS.Certificates.*",
+    "FORS.Lifetimes",
+    "FORS.Lifetimes100"
+  ],
+  "keep": {},
+  "add": {}
+}

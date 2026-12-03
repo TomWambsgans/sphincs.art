@@ -1,4 +1,5 @@
 import FORS.SeedGame.Transfer
+import FORS.SeedGame.Wald
 
 /-!
 # Proof of seed: the bound

@@ -1,4 +1,5 @@
-import FORS.LargeBudget.WeightedPotential
+import Mathlib.AlgebraicTopology.SimplexCategory.Basic
+import FORS.CoverPotential.Presample
 
 /-! **An abstract survival weight.** The SW route weights its potentials by a weight `wt` of the
 lazy-run state (the route's `weightA`: zero once a payoff event is decided, the survival weight

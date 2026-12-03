@@ -1,4 +1,6 @@
-import FORS.CoverBound.NearOption
+import FORS.Checkers.SWRoute
+import FORS.Base.Split
+import FORS.CoverPotential.FairCoin
 
 /-! **The tail of the own-cell near forecast: the predicate `ForecastTail`.** The route charges
 `ν m` of a surviving FORS leaf query's near cost in `cU`; the rest, `ν (min(1, Π_c) - m)⁺`, is paid by
@@ -41,26 +43,9 @@ set_option linter.unusedSectionVars false
 /-! ### Closed forms (generic in the field, so that the rational checker and the real statement
 share them) -/
 
-/-- The binomial coefficient through factorials. -/
-def chooseK {K : Type} [DivisionRing K] (n j : ℕ) : K := (n.factorial : K) / (j.factorial * (n - j).factorial)
-
-/-- The Touchard polynomials `T_0, …` at `μ` (`T_{n+1} = μ Σ_{i ≤ n} C(n, i) T_i`), built iteratively:
-`s` more steps after `T_0 … T_n` in `L`. -/
-def touchardGo {K : Type} [DivisionRing K] (μ : K) : ℕ → ℕ → List K → List K
-  | 0, _, L => L
-  | s + 1, n, L => touchardGo μ s (n + 1)
-      (L ++ [μ * ((List.range (n + 1)).map fun i => chooseK n i * L.getD i 0).sum])
-
-/-- `T_r(μ) = E_{j ~ Pois(μ)}[j^r]`. -/
-def touchard {K : Type} [DivisionRing K] (μ : K) (r : ℕ) : K := (touchardGo μ r 0 [1]).getD r 0
-
-/-- **The per-pair weight** at `r` missing trees: `φ(r) = T_r(μ) / 2^(a r)`. -/
-def phiK {K : Type} [DivisionRing K] (a : ℕ) (μ : K) (r : ℕ) : K := touchard μ r / 2 ^ (a * r)
-
-/-- **The fresh part** at `D` distinct disclosed views: `q 2^-(b+a) Σ_{i < k} C(k-1, i) D^(k-1-i) T_i(μ) / 2^(a(k-1))`. -/
-def freshK {K : Type} [DivisionRing K] (b k a : ℕ) (μ : K) (q D : ℕ) : K :=
-  (q : K) / 2 ^ (b + a) *
-    (((List.range k).map fun i => chooseK (k - 1) i * (D : K) ^ (k - 1 - i) * touchard μ i).sum / 2 ^ (a * (k - 1)))
+/-! The definitions of this module that the certificates evaluate (`chooseK`, `touchardGo`, `touchard`,
+`phiK`, `freshK`, `patCapN`, `coinGo`, `coinV`, `coinR`, `coinRateK`) are in `Checkers/SWRoute.lean`, which
+imports no proof. -/
 
 /-- **The mean pair factor** `Γ_D` at Chernoff parameter `θ` and weights `φ`. -/
 noncomputable def gammaR (b k a : ℕ) (θ : ℝ) (φ : ℕ → ℝ) (D : ℕ) : ℝ :=
@@ -74,28 +59,6 @@ noncomputable def coinSlack : ℝ := 1 / 2 ^ 10
 
 /-- The floor of the pattern caps. -/
 def capFloor : ℕ := 2 * (subtreeHeight + (forsHeight + 1) * forsTrees + 101)
-
-/-- The pattern cap at budget `q` and size `s`: `max(6 q / 2^(b + a s) + 1, cf)`. -/
-def patCapN (b a cf q s : ℕ) : ℕ := max (6 * q / 2 ^ (b + a * s) + 1) cf
-
-/-- The coin covering bounds `coinV 0 … coinV n` (in `L`), then `t` more steps:
-`coinV (n + 1) = Σ_{j ≤ n} C(n, j) patCapN(j + 1) / 2^128 · coinV (n - j)`. -/
-def coinGo {K : Type} [DivisionRing K] (b a cf q : ℕ) : ℕ → ℕ → List K → List K
-  | 0, _, L => L
-  | t + 1, n, L => coinGo b a cf q t (n + 1)
-      (L ++ [((List.range (n + 1)).map fun j =>
-        chooseK n j * ((patCapN b a cf q (j + 1) : ℕ) : K) / 2 ^ 128 * L.getD (n - j) 0).sum])
-
-/-- The chance bound that the group coins of the cached pairs cover `s` given leaves of a pair. -/
-def coinV {K : Type} [DivisionRing K] (b a cf q s : ℕ) : K := (coinGo b a cf q s 0 [1]).getD s 0
-
-/-- The coin-assisted part of one pair's forecast at `r` missing trees:
-`Σ_{1 ≤ s ≤ r} C(r, s) coinV s φ(r - s)`. -/
-def coinR {K : Type} [DivisionRing K] (b a cf q : ℕ) (μ : K) (r : ℕ) : K :=
-  ((List.range (r + 1)).map fun s => if 1 ≤ s then chooseK r s * coinV b a cf q s * phiK a μ (r - s) else 0).sum
-
-/-- The coin rate of the cached pairs at one index: `2^a patCapN(1) / 2^128`. -/
-def coinRateK {K : Type} [DivisionRing K] (b a cf q : ℕ) : K := 2 ^ a * ((patCapN b a cf q 1 : ℕ) : K) / 2 ^ 128
 
 /-- **The coin condition**: the coin-assisted forecast and the coin rate of the cached pairs fit in
 `coinSlack` (half each). -/

@@ -1,8 +1,6 @@
 import FORS.SmallBudget.Contact.Bound
 import FORS.Classification.RefinedOutcome
-import FORS.CoverPotential.OneCoinGame
-import FORS.CoverPotential.StartValue
-import FORS.CoverBound.NearOption
+import FORS.CoverPotential.FairCoin
 
 /-! **One sample of the small-budget route.** On the stopped experiment with the above-word values
 exposed, a correct guess or the refined bad event of a valid finished run is a payoff event of the

@@ -67,6 +67,12 @@ theorem Only.tweakableHash (parameter : PublicParameter) (domain : HashDomain)
   simp only [IsShort, bound, tweakableHashInput_length]
   omega
 
+theorem Only.deriveOutput (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
+    Only (FORS.deriveOutput parameter domain seed : OracleComp HashSpec HashOutput) := by
+  unfold FORS.deriveOutput
+  refine Only.query ?_
+  simp [IsShort, bound, keygenHashInput_length]
+
 theorem Only.deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
     Only (FORS.deriveKey parameter domain seed : OracleComp HashSpec Digest) := by
   unfold FORS.deriveKey
@@ -277,7 +283,8 @@ theorem Only.otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : Tree
     (leaf : LeafIndex) (seed : MasterSeed) :
     Only (otsSecrets parameter lay tree leaf seed :
       OracleComp HashSpec (ChainIndex → Digest)) :=
-  Short.Only.sequenceFin _ fun _ => Short.Only.deriveKey _ _ _
+  Short.Only.bind (Short.Only.sequenceFin _ fun _ => Short.Only.deriveOutput _ _ _)
+    (fun _ => Short.Only.pure' _)
 
 theorem Only.oneTimePublicKey (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) :
@@ -391,7 +398,7 @@ theorem Only.keygenFromSeed (seed : MasterSeed) :
 theorem Only.signAttempt (secretKey : SecretKey) (message : Message) (randomness : Randomness) :
     Short.Only (signAttempt secretKey message randomness : OracleComp HashSpec (Option Index)) := by
   unfold FORS.Seeded.signAttempt
-  exact Short.Only.bind (Short.Only.messageDigest _ _ _ _) (fun _ =>
+  exact Short.Only.bind (Short.Only.messageDigestCall _ _ _ _ _) (fun _ =>
     Short.Only.ite _ (Short.Only.pure' _) (Short.Only.pure' _))
 
 attribute [local irreducible] FORS.Seeded.treeNode FORS.Seeded.forsNode

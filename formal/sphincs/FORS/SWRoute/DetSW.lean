@@ -2,7 +2,6 @@ import FORS.SWRoute.Route
 import FORS.SWRoute.PPartClosed
 import FORS.SWRoute.CoinBound
 import FORS.SWRoute.ForecastXS
-import FORS.SWRoute.Interface
 
 /-! **The SW route from the tail bound of the excess account.** `detSW_of` proves the route's
 statement `DetSW` from the closed P-part (`ppart_closed`)

@@ -4,6 +4,8 @@ import FORS.CoverPotential.StartValue
 import FORS.Reduction.SeedElimination
 import FORS.CoverPotential.FairCoin
 import FORS.Classification.Targeting
+import FORS.Checkers.Covers
+import FORS.LazyRun.PreparedRun
 
 /-! The large-budget route with the weighted baseline. The saturation pays each digest query the
 baseline times the current survival weight, and the one-coin FORS potential is weighted by the
@@ -28,8 +30,8 @@ attribute [local instance] Classical.propDecidable
 
 /-! ### The weighted baseline as a rational threshold -/
 
-/-- Rational form of the weighted baseline at budget `qb`: `(2 (2^128 - qb) + 1) / 2^256`. -/
-def betaWQ (qb : ℕ) : ℚ := (2 * ((2 : ℚ) ^ 128 - qb) + 1) / 2 ^ 256
+/-! The definitions of this module that the certificates evaluate (`betaWQ`) are in `Checkers/Covers.lean`,
+which imports no proof. -/
 
 theorem baselineW_eq_betaWQ (q : ℕ) : HiddenDebt.baselineW q = ENNReal.ofReal (betaWQ q : ℝ) := by
   unfold HiddenDebt.baselineW HiddenDebt.spaceReal betaWQ

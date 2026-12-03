@@ -123,7 +123,7 @@ theorem coreH_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
     · exact termH_newPair hw (witness_props _) hM hT hb p hp0 L _ hrate d n k
     · simp only [pairE_const, le_refl]
   -- the candidate of the new pair
-  have hnew : ∀ u, Landed parameter (pairIndex u) →
+  have hnew : ∀ u, Landed parameter (blockIndex (u firstCall)) →
       candH parameter data Qtot w Fail (withPair parameter data s p u) Ms' L d n k p ≤
         (if (viewOf u).1 ∈ Fail then 1 else 0) + Wp (viewOf u) := by
     intro u hl
@@ -140,7 +140,7 @@ theorem coreH_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
       exact bot_le
   have hpoint : ∀ u, coreH parameter data Qtot w b0 Fail (withPair parameter data s p u)
       (addPair parameter P p u) Ms' L d n k ≤
-      ((if Landed parameter (pairIndex u) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
+      ((if Landed parameter (blockIndex (u firstCall)) then (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u)
           else 0) +
         (P.map fun q => candH parameter data Qtot w Fail (withPair parameter data s p u) Ms' L d n k q).sum) +
       k * (hValueH parameter data Qtot w b0 (withPair parameter data s p u) Ms' L d n k + φ) + n * φ := by
@@ -148,13 +148,13 @@ theorem coreH_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
     unfold coreH
     refine add_le_add (add_le_add ?_ le_rfl) le_rfl
     unfold addPair
-    by_cases hl : Landed parameter (pairIndex u)
+    by_cases hl : Landed parameter (blockIndex (u firstCall))
     · rw [if_pos hl, if_pos hl, List.map_cons, List.sum_cons]
       exact add_le_add (hnew u hl) le_rfl
     · rw [if_neg hl, if_neg hl, zero_add]
   refine le_trans (pairE_mono hpoint) ?_
   simp only [pairE_add, pairE_const_mul, pairE_const, pairE_list_sum]
-  have h1 : pairE (fun u => if Landed parameter (pairIndex u) then
+  have h1 : pairE (fun u => if Landed parameter (blockIndex (u firstCall)) then
       (fun v : View => (if v.1 ∈ Fail then 1 else 0) + Wp v) (viewOf u) else 0) =
       landing * (φ + freshAvg Finset.univ Wp) := by
     rw [pairE_landed parameter (fun v => (if v.1 ∈ Fail then 1 else 0) + Wp v) 0, mul_zero, add_zero, freshAvg_add]
@@ -190,13 +190,13 @@ variable {parameter : PublicParameter} {data : PublicData} {Qtot : ℕ} (w b0 : 
 
 theorem coreH_blocks {s s' : State}
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
+    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) (n k : ℕ) :
     coreH parameter data Qtot w b0 Fail s' P Ms L d n k = coreH parameter data Qtot w b0 Fail s P Ms L d n k := by
   have hpv : ∀ q ∈ P, pview parameter data s' q = pview parameter data s q :=
-    fun q hq => pview_congr parameter data (hv q (first_of_landedIn (hPl q hq)))
+    fun q hq => pview_congr parameter data (hv q (hPl q hq))
   unfold coreH hValueH candH candValueH
   rw [termH_blocks h hv,
     List.map_congr_left fun q hq => by rw [hpv q hq, termH_blocks h hv]]
@@ -206,7 +206,7 @@ variable (tg : Targeting HashInput HashOutput Coordinate) (initial : HiddenOutsi
 /-- A grown state with the same digest blocks has no larger potential. -/
 theorem potH_grow (hw : w ≤ 1) (Lmax : ℕ) {s s' : State} (hext : Extends s s')
     (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
-    (hv : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
+    (hv : ∀ q, LandedIn parameter data s q → ∀ call,
       s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
     {P : List Pair} (hPl : ∀ q ∈ P, LandedIn parameter data s q)
     (Ms : List Message) (L : QueryLog SigningSpec) (d : Multiset View) {k k' : ℕ} (hk : k ≤ k') :
@@ -712,7 +712,7 @@ theorem new_pair_coreH (hw : w ≤ 1) (L : QueryLog SigningSpec)
     by_cases hlive : MsgLive L p.1
     · have hl : ∀ u : DigestCall → HashOutput,
           lam Lmax (livePairs L (addPair parameter P p u)).length (budget - 1) =
-          if Landed parameter (pairIndex u) then lam Lmax (ℓ + 1) (budget - 1)
+          if Landed parameter (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) (budget - 1)
           else lam Lmax ℓ (budget - 1) := by
         intro u
         unfold addPair livePairs
@@ -920,7 +920,7 @@ theorem goodHW_ordinary (hparse : ∀ p call, model.parse (pblk parameter data p
             have hblocks := same_blocks (parameter := parameter) (data := data) hext
               (ordinaryStep_cache_ne model x s r hr) hnew
             obtain ⟨hP', -⟩ := same_items parameter data hext (ordinaryStep_cache_ne model x s r hr) hnew hP
-            have hland : ∀ q, s.cache (pblk parameter data q firstCall) ≠ none → ∀ call,
+            have hland : ∀ q, LandedIn parameter data s q → ∀ call,
                 r.2.cache (pblk parameter data q call) = s.cache (pblk parameter data q call) :=
               fun q hq call => landed_blocks hext hP hq call
             refine le_trans (h r.1 (budget - 1) r.2 P Ms d R
@@ -968,7 +968,8 @@ theorem goodHW_pure (hw : w ≤ 1) (L : QueryLog SigningSpec) (forgery : Forgery
         simpa using hdig
       subst hdig'
       have hlanded : LandedIn parameter data s q :=
-        ⟨a, h0, hland⟩
+        ⟨a firstCall, first_of_pcache parameter data h0,
+          by rwa [Concrete.digestIndex_truncate] at hland⟩
       have hqP := (hP.mem q).2 hlanded
       have hv : pview parameter data s q = Lifetime.localDigestView (truncateMessageDigest a) := by
         simp only [pview, h0, Option.elim, viewOf]

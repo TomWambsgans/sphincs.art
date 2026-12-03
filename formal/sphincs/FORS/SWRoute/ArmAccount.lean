@@ -1,5 +1,5 @@
 import FORS.SWRoute.WeightCoverA
-import FORS.SmallBudget.Contact.Signing
+import FORS.CoverPotential.GenericWitness
 
 /-! **The arming account and the weighted generic signing step.** The SW route's near flag is a
 sticky ghost bit, switched on at a step whose input arms (`Arms`, the route's `ArmsAt`: a FORS leaf
@@ -151,8 +151,7 @@ theorem sign_expectGA (hWp : WitnessProps W) (gate : State → Prop)
     fun ρ call => hkind (m, ρ) call
   have hinv : PairInv parameter data m s := fun ρ =>
     ⟨fun h call => hP.first (m, ρ) h call,
-      fun u0 h call => Option.ne_none_iff_isSome.1 (hP.whole (m, ρ) (fun h' => by
-        rw [show _ = some u0 from h] at h'; cases h') call)⟩
+      fun u0 h hl call => Option.ne_none_iff_isSome.1 (hP.all (m, ρ) ⟨u0, h, hl⟩ call)⟩
   have hconst := fun c => interp_wt_const tg initial hW (signCostSource parameter data m) budget s c
   have hFN : ∑' out, Pr[= out | interp tg initial model (signCostSource parameter data m) budget s] *
       (wt out.2 * freshNewWeight parameter data m s (fun v => if v.1 ∈ Fail then 1 else 0) out) ≤

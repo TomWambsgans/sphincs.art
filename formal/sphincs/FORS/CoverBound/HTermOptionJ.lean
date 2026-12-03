@@ -1,6 +1,5 @@
 import FORS.CoverBound.HTermOption
 import FORS.CoverBound.ClassLaw
-import FORS.CoverBound.IntTables
 
 /-! **The option of the split by big indices.** An option fixes the cap `c1`, the Chernoff parameters
 `θ_0, …, θ_m`, the threshold `cthr`, the number `nb` of views above which an index is big (with
@@ -26,17 +25,11 @@ set_option linter.unusedSectionVars false
 
 /-! ### The exponential in integers -/
 
-/-- Iterated squaring of a numerator over `2^P`, rounded up. -/
-def sqUpN (P : ℕ) : ℕ → ℕ → ℕ
-  | 0, x => x
-  | s + 1, x => sqUpN P s ((x * x + (2 ^ P - 1)) / 2 ^ P)
-
-/-- The numerator over `2^P` of an upper bound of `e^(un / ud)`: `(1 - u / 2^s)^(-2^s)`, rounded up. -/
-def expUpN (un ud s P : ℕ) : ℕ :=
-  sqUpN P s ((2 ^ P * (2 ^ s * ud) + (2 ^ s * ud - un - 1)) / (2 ^ s * ud - un))
-
-/-- The numerator over `2^P` of the bound of `e^u`. -/
-def expQN (u : ℚ) (s P : ℕ) : ℕ := expUpN u.num.toNat u.den s P
+/-! The definitions of this module that the certificates evaluate (`sqUpN`, `expUpN`, `expQN`, `OptJ`, `m`,
+`θ`, `c2Q`, `capQ`, `expAtN`, `lawSumN`, `lawGN`, `lawEN`, `gEntryJ`, `eAN`, `eHN`, `eH1N`, `zQ`, `A2Jn`,
+`aEntryJ`, `hEntryJ`, `tabJ`, `gkJ`, `gtJ`, `JgJ`, `EgJ`, `akJ`, `atJ`, `JaJ`, `EaJ`, `hkJ`, `htJ`, `JhJ`,
+`EhJ`, `expLowJ`, `termJ`, `BJ`, `okJ`, `checkOptJ`, `Opt`, `casesOn`, `rec`, `cthr`, `B`, `checkOpt`) are in
+`Checkers/Options.lean`, which imports no proof. -/
 
 theorem le_ceilDiv' (a d : ℕ) (hd : 0 < d) : (a : ℝ) / d ≤ (((a + (d - 1)) / d : ℕ) : ℝ) := by
   rw [div_le_iff₀ (by exact_mod_cast hd)]
@@ -135,149 +128,6 @@ theorem div_le_cdiv_divR (R : ℕ) {x d : ℕ} (hd : 0 < d) :
 
 /-! ### The option -/
 
-/-- An option of the split by big indices: the cap `c1`, the Chernoff parameters `ths = [θ_0, …, θ_m]`,
-the threshold `cthr`, `s` squarings for the exponentials, the big-index count `nb`, the counts `nx`
-read through the class law with overflow `T`, and the bound `B`. -/
-structure OptJ where
-  c1 : ℚ
-  ths : List ℚ
-  cthr : ℚ
-  s : ℕ
-  nb : ℕ
-  nx : List ℕ
-  T : ℕ
-  B : ℚ
-
-namespace OptJ
-
-/-- The index `m` of the last term. -/
-def m (o : OptJ) : ℕ := o.ths.length - 1
-
-/-- `θ_j`. -/
-def θ (o : OptJ) (j : ℕ) : ℚ := o.ths.getD j 0
-
-end OptJ
-
-/-- `c2 = κ (nb / A)^k = nb^k / 2^(H + a k)`. -/
-def c2Q (H k a nb : ℕ) : ℚ := ((nb ^ k : ℕ) : ℚ) / 2 ^ (H + a * k)
-
-/-- The cap of the `j`-th term off the big set: `c2` for `j < m`, `c1` for `j = m`. -/
-def capQ (H k a : ℕ) (o : OptJ) (j : ℕ) : ℚ := if j < o.m then c2Q H k a o.nb else o.c1
-
-/-- The numerator over `2^P` of the bound of `e^{θ min(Y / 2^E, cap)}`. -/
-def expAtN (θ cap : ℚ) (E Y s P : ℕ) : ℕ :=
-  expUpN (θ.num.toNat * min (Y * cap.den) (cap.num.toNat * 2 ^ E)) (θ.den * 2 ^ E * cap.den) s P
-
-/-- The weights of the classes times `f` at their representatives, plus the overflow: a numerator
-over `A^(n k)`. -/
-def lawSumN (k a n T : ℕ) (f : ℕ → ℕ) : ℕ :=
-  ((lawStates T).map fun p => lawWt k a n p.1 p.2 * f (lawY k n p.1 p.2)).sum +
-    ((2 ^ a) ^ (n * k) - lawMass k a n T) * f (lawY k n T 0)
-
-/-- The numerator over `2^191` of the class-law bound of `E[(y - c1)^+ | n]`. -/
-def lawGN (H k a n T : ℕ) (c1 : ℚ) : ℕ :=
-  cdiv (2 ^ 191 * lawSumN k a n T (fun Y => Y * c1.den - c1.num.toNat * 2 ^ (H + a * k)))
-    ((2 ^ a) ^ (n * k) * (2 ^ (H + a * k) * c1.den))
-
-/-- The numerator over `2^128` of the class-law bound of `E[e^{θ min(y, cap)} | n]`. -/
-def lawEN (H k a n T s P : ℕ) (θ cap : ℚ) : ℕ :=
-  cdiv (2 ^ 128 * lawSumN k a n T (fun Y => expAtN θ cap (H + a * k) Y s P)) ((2 ^ a) ^ (n * k) * 2 ^ P)
-
-/-- The numerator over `2^191` of `ḡ(n)`: zero by the support bound, the class law on `nx`, the moment
-tables elsewhere. -/
-def gEntryJ (H k a : ℕ) (o : OptJ) (n : ℕ) : ℤ :=
-  if n ^ k * o.c1.den ≤ o.c1.num.toNat * 2 ^ (H + a * k) then 0
-  else if n ∈ o.nx then (lawGN H k a n o.T o.c1 : ℤ)
-  else min (cdivZ (((p1N a n ^ k : ℕ) : ℤ) * 2 ^ 191) (p2 (H + 128 * k)))
-    (cdivZ (((p2N a n ^ k * o.c1.den : ℕ) : ℤ) * 2 ^ 191) (p2 (2 * H + 128 * k) * 4 * o.c1.num))
-
-/-- The numerator over `2^P` of the bound of `e^{θ_j c1}`. -/
-def eAN (o : OptJ) (P j : ℕ) : ℕ := expQN (o.θ j * o.c1) o.s P
-
-/-- The numerator over `2^P` of the bound of `e^{θ_j cap_j}`. -/
-def eHN (H k a : ℕ) (o : OptJ) (P j : ℕ) : ℕ := expQN (o.θ j * capQ H k a o j) o.s P
-
-/-- The numerator over `2^128` of `e^{θ_j cap_j} - 1`, rounded up. -/
-def eH1N (H k a : ℕ) (o : OptJ) (P j : ℕ) : ℕ := cdiv (2 ^ 128 * (eHN H k a o P j - 2 ^ P)) (2 ^ P)
-
-/-- The cap of the quadratic bound at `n` views: `U(n) = n^k / 2^(H + a k)` (which bounds `y` there) if
-`n ≥ 1` and it is below `cap_j`, else `cap_j`. -/
-def zQ (H k a : ℕ) (o : OptJ) (j n : ℕ) : ℚ :=
-  if 1 ≤ n ∧ c2Q H k a n < capQ H k a o j then c2Q H k a n else capQ H k a o j
-
-/-- The quadratic coefficient `(e^{θ z} - 1 - θ z) / z^2` at `z = zQ`, rounded up. -/
-def A2Jn (H k a : ℕ) (o : OptJ) (P j n : ℕ) : ℚ :=
-  rup (((expQN (o.θ j * zQ H k a o j n) o.s P : ℚ) / 2 ^ P - 1 - o.θ j * zQ H k a o j n) / zQ H k a o j n ^ 2)
-    (2 * 127 + 64)
-
-/-- The numerator over `2^128` of `ā_j(n)`. -/
-def aEntryJ (H k a : ℕ) (o : OptJ) (P j n : ℕ) : ℤ :=
-  if n ≤ o.nb then 0
-  else if n ∈ o.nx then (lawEN H k a n o.T o.s P (o.θ j) o.c1 : ℤ)
-  else (cdiv (2 ^ 128 * eAN o P j) (2 ^ P) : ℤ)
-
-/-- The numerator over `2^128` of `h̄_j(n) - 1`. -/
-def hEntryJ (H k a : ℕ) (o : OptJ) (P j n : ℕ) : ℤ :=
-  if j < o.m ∧ o.nb < n then (eH1N H k a o P j : ℤ)
-  else if n ∈ o.nx then ((lawEN H k a n o.T o.s P (o.θ j) (capQ H k a o j) - 2 ^ 128 : ℕ) : ℤ)
-  else min (eH1N H k a o P j : ℤ)
-    (cdivZ (((o.θ j).num * (A2Jn H k a o P j n).den * ((p1N a n ^ k : ℕ) : ℤ) * p2 H +
-      (A2Jn H k a o P j n).num * (o.θ j).den * ((p2N a n ^ k : ℕ) : ℤ)) * 2 ^ 128)
-      ((o.θ j).den * (A2Jn H k a o P j n).den * p2 (2 * H + 128 * k)))
-
-/-- A table of numerators over `n ≤ n1`, made convex. -/
-def tabJ (n1 : ℕ) (f : ℕ → ℤ) : List ℤ := convexZ ((List.range (n1 + 1)).map f)
-
-/-- `ḡ` (numerators over `2^191`). -/
-def gkJ (H k a : ℕ) (t : PoisT) (o : OptJ) : List ℤ := tabJ t.n1 (gEntryJ H k a o)
-def gtJ (H k a : ℕ) (t : PoisT) (o : OptJ) : List ℚ := overP 191 (gkJ H k a t o)
-def JgJ (H k a : ℕ) (t : PoisT) (o : OptJ) : ℚ := leafJ t.n1 (gtJ H k a t o) (κQ H)
-def EgJ (H b k a : ℕ) (t : PoisT) (o : OptJ) : ℚ :=
-  rup (meanZ t 191 (gkJ H k a t o) (JgJ H k a t o)) (64 + 127 + 2 * b)
-
-/-- `ā_j` (numerators over `2^128`). -/
-def akJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : List ℤ := tabJ t.n1 (aEntryJ H k a o t.P j)
-def atJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : List ℚ := overP 128 (akJ H k a t o j)
-def JaJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  leafJ t.n1 (atJ H k a t o j) ((eAN o t.P j : ℚ) / 2 ^ t.P)
-def EaJ (H b k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  rup (meanZ t 128 (akJ H k a t o j) (JaJ H k a t o j)) (64 + 2 * b)
-
-/-- `h̄_j - 1` (numerators over `2^128`). -/
-def hkJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : List ℤ := tabJ t.n1 (hEntryJ H k a o t.P j)
-def htJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : List ℚ := overP 128 (hkJ H k a t o j)
-def JhJ (H k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  leafJ t.n1 (htJ H k a t o j) ((eHN H k a o t.P j : ℚ) / 2 ^ t.P - 1)
-def EhJ (H b k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  rup (meanZ t 128 (hkJ H k a t o j) (JhJ H k a t o j)) (64 + 2 * b)
-
-/-- The lower bound of `e^{θ_j cthr}` (`expLow`, in integers). -/
-def expLowJ (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  (expLowN (o.θ j * o.cthr).num.toNat (o.θ j * o.cthr).den t.P t.J 0 (2 ^ t.P) 0 : ℚ) / 2 ^ t.P
-
-/-- The `j`-th term: `C(L, j) E[ā_j]^j E[h̄_j]^L e^{-θ_j cthr} / (e θ_j)`, `L = 2^b`. -/
-def termJ (H b k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
-  (((2 ^ b).descFactorial j / j.factorial : ℕ) : ℚ) * EaJ H b k a t o j ^ j * sqUp t.P b (1 + EhJ H b k a t o j) /
-    (expLowJ t o j * eLowQ * o.θ j)
-
-/-- The bound of the option. -/
-def BJ (H b k a : ℕ) (t : PoisT) (o : OptJ) : ℚ :=
-  rup (2 ^ b * EgJ H b k a t o + ((List.range (o.m + 1)).map (termJ H b k a t o)).sum) (64 + 127)
-
-/-- The conditions on the scalars and the signs of the tables and of the means. -/
-def okJ (H b k a : ℕ) (t : PoisT) (o : OptJ) : Bool :=
-  decide (0 < o.c1) && decide (1 ≤ o.ths.length) &&
-    decide (∀ j < o.m + 1, 0 < o.θ j ∧ o.θ j * o.c1 < 2 ^ o.s) &&
-    decide (0 ≤ o.cthr) && decide (1 ≤ o.nb) &&
-    decide (o.nb ^ k * o.c1.den ≤ o.c1.num.toNat * 2 ^ (H + a * k)) &&
-    decide (o.T ≤ k) && decide (∀ n ∈ o.nx, 2 ≤ n) && decide (1 ≤ t.n1) && decide (t.n1 ≤ 255) &&
-    decide (0 ≤ (gtJ H k a t o).getD 0 0) &&
-    decide (∀ j < o.m + 1, 0 ≤ (atJ H k a t o j).getD 0 0 ∧ 0 ≤ (htJ H k a t o j).getD 0 0) &&
-    decide (0 ≤ EgJ H b k a t o) && decide (∀ j < o.m + 1, 0 ≤ EaJ H b k a t o j ∧ 0 ≤ EhJ H b k a t o j)
-
-/-- The check of an option against a Poisson table, for subtree height `b`. -/
-def checkOptJ (H b k a : ℕ) (t : PoisT) (o : OptJ) : Bool :=
-  okJ H b k a t o && decide (BJ H b k a t o ≤ o.B)
 
 theorem okJ_parts {H b k a : ℕ} {t : PoisT} {o : OptJ} (h : okJ H b k a t o = true) :
     0 < o.c1 ∧ 1 ≤ o.ths.length ∧ (∀ j < o.m + 1, 0 < o.θ j ∧ o.θ j * o.c1 < 2 ^ o.s) ∧
@@ -1090,30 +940,6 @@ theorem optF_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptF} (ho : checkOptF H b
   refine le_trans ?_ hB
   positivity
 
-/-- An option of either kind: the option of one Chernoff factor (`OptF`, `CoverBound/HTermOption.lean`)
-or of the split by big indices (`OptJ`). -/
-inductive Opt where
-  | F (o : OptF)
-  | J (o : OptJ)
-
-namespace Opt
-
-/-- The threshold of an option. -/
-def cthr : Opt → ℚ
-  | .F o => o.cthr
-  | .J o => o.cthr
-
-/-- The bound of an option. -/
-def B : Opt → ℚ
-  | .F o => o.B
-  | .J o => o.B
-
-end Opt
-
-/-- The check of an option of either kind. -/
-def checkOpt (H b k a : ℕ) (t : PoisT) : Opt → Bool
-  | .F o => checkOptF H b k a t o
-  | .J o => checkOptJ H b k a t o
 
 /-- **A checked option of either kind bounds the FORS H-term** (`hTermO_le_optF`, `hTermO_le_optJ`). -/
 theorem hTermO_le_opt {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)

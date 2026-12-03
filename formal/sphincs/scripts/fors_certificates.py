@@ -6,14 +6,22 @@ of height B; layered: the hypertree of SPLITS, nothing pruned, B = H), its FTS, 
 height `a`, and a signature limit N. FORS is 24 trees of height 10 except in the uniform keys of the
 lifetimes 2^24 and 2^26, both at H = 24: 19 and 23 trees of height 9 (SW_LAYERED, LAYERED; `scripts/scheme.py`).
 
-Usage (from formal/sphincs):
+Usage (from formal/sphincs; needs numpy and scipy, for the float searches that choose the parameters):
+    python3 scripts/fors_certificates.py regen [ROOT] [--jobs N]  # every generated file: H*.lean, H*SW.lean,
+                                                                  # Lifetimes.lean, Bits100/H*.lean, Lifetimes100.lean
     python3 scripts/fors_certificates.py check H SHAPE B N LX [K A]   # check one parameter set (exit 1 if it fails)
     python3 scripts/fors_certificates.py emit [ROOT]            # write FORS/Certificates/H*.lean, H*SW.lean (under ROOT)
+                                                                # and their modules (H*/, H*SW/: write_layout)
     python3 scripts/fors_certificates.py emit-lifetimes [ROOT]  # and FORS/Lifetimes.lean
+    python3 scripts/fors_certificates.py emit-bits BITS [ROOT]  # FORS/Certificates/BitsBITS/H*.lean, LifetimesBITS.lean
+(emit, emit-lifetimes, emit-bits and regen run in parallel tasks, --jobs N, default every core, the same files as
+ --jobs 1; the float searches' choices are cached in scripts/.fors_cache.json, FORS_CERT_CACHE= to turn it off;
+ the SW chain of SW_LAYERED is replayed from scripts/sw_chains.json and searched again only if it fails.)
     python3 scripts/fors_certificates.py maxn H SHAPE B N0 [STEP LXLO LXHI [K A]]   # search the largest N above N0
     python3 scripts/fors_certificates.py scan H SHAPE B N LX... # the terms of the small route at several lx
     python3 scripts/fors_certificates.py sw H K A N [LX] [--cover Opt|F]  # three routes (small, SW, large) of a layered key
     python3 scripts/fors_certificates.py sw-emit H K A N [LX] [--root ROOT]   # and write FORS/Certificates/H<H>SW.lean
+    python3 scripts/fors_certificates.py relayout FILE [--single]   # cut a certificate file into its modules (write_layout)
     python3 scripts/fors_certificates.py sw-scan H K A N LX0 LX1 [--cover Opt|F]   # SW slack per unit, entries 2^(1/16)
     python3 scripts/fors_certificates.py sw-maxn H K A N0 N1 [--cover Opt|F]       # the largest N of the three routes
 (--cover Opt, the default: OptF or OptJ, the smaller bound; --cover F: OptF only; LX defaults to the small route's
@@ -41,12 +49,80 @@ The moment tables P1tab, P2tab (CoverBound/MomentTable.lean) are the closed form
 (CoverBound/MomentBounds.lean), computed here by the same integer recipe as the Lean kernel.
 """
 from fractions import Fraction as Fr
-import math, os, sys
+import math, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+
+# ---------------- the search cache ----------------
+#
+# The float searches (options, near options, tail certificates) only choose scalars; the exact objects are rebuilt
+# from them (fill_opt, fill_optJ, fill_optNB, the tail checks), so a cached choice gives the same certificate as the
+# search. The cache maps (what the search reads: the configuration, the table's scalars, the threshold, ...) to the
+# chosen scalars; it is keyed further by the source of the search code (search_tag), so that a change of the search
+# starts afresh. A changed constant that the searches do not read (the keygen credit K, the limits N of other
+# configurations) reuses every choice. CERT_CACHE = '' turns it off.
+
+import json, hashlib
+
+CERT_CACHE = os.environ.get('FORS_CERT_CACHE', os.path.join(HERE, '.fors_cache.json'))
+_CACHE, _CACHE_NEW = {}, {}
+
+def fr_s(x):
+    x = Fr(x)
+    return '%d/%d' % (x.numerator, x.denominator)
+
+def s_fr(v): return Fr(*map(int, v.split('/')))
+
+def cache_load(path=None):
+    path = CERT_CACHE if path is None else path
+    if path and os.path.exists(path):
+        with open(path) as f:
+            _CACHE.update(json.load(f))
+
+def cache_save(path=None):
+    path = CERT_CACHE if path is None else path
+    if path and _CACHE_NEW:
+        _CACHE.update(_CACHE_NEW)
+        tmp = path + '.tmp%d' % os.getpid()
+        with open(tmp, 'w') as f:
+            json.dump(_CACHE, f, sort_keys=True, indent=0)
+        os.replace(tmp, path)
+        _CACHE_NEW.clear()
+
+def cache_take():
+    """the entries added in this process since the last call (a worker returns them to the parent)"""
+    out = dict(_CACHE_NEW)
+    _CACHE.update(_CACHE_NEW)
+    _CACHE_NEW.clear()
+    return out
+
+_TAGS = {}
+
+def search_tag(*objs):
+    """a hash of the source of the search code (functions, classes) and of the constants it reads"""
+    import inspect
+    key = tuple(id(o) for o in objs)
+    if key not in _TAGS:
+        h = hashlib.sha256()
+        for o in objs:
+            h.update((inspect.getsource(o) if callable(o) or inspect.isclass(o) else repr(o)).encode())
+        _TAGS[key] = h.hexdigest()[:16]
+    return _TAGS[key]
+
+def cache_key(kind, tag, *parts):
+    return '%s|%s|%s' % (kind, tag, '|'.join(fr_s(p) if isinstance(p, Fr) else repr(p) for p in parts))
+
+def cache_get(key):
+    if not CERT_CACHE: return None
+    return _CACHE_NEW.get(key, _CACHE.get(key))
+
+def cache_put(key, val):
+    if CERT_CACHE: _CACHE_NEW[key] = val
+
+def tab_key(t): return (t.m, t.P, t.J, t.n1)
 
 # ---------------- exact helpers (Base/SplitCert.lean) ----------------
 
@@ -91,12 +167,12 @@ def num_layers():
     return len(SPLITS[TOTAL]) if SHAPE == 'layered' else 1
 
 def kcredit(b):
-    """Key generation, in hash calls: 64 + 64 * 3 + 1 per leaf of the kept subtree (its secrets, chains and
-    leaf hash), 2^b - 1 tree nodes, 2 per surrogate and 2 for P and SK.prf (`keygenHashCost`); a layered
-    key builds its top layer, with no surrogate."""
+    """Key generation, in hash calls: 32 + 64 * 3 + 1 per leaf of the kept subtree (its secrets, two chain
+    starts per derivation, its chains and leaf hash), 2^b - 1 tree nodes, 2 per surrogate and 2 for P and
+    SK.prf (`keygenHashCost`); a layered key builds its top layer, with no surrogate."""
     if LAYERED_TOP is not None:
-        return 258 * 2 ** LAYERED_TOP + 1
-    return 258 * 2 ** b + 2 * (TOTAL - b) + 1
+        return 226 * 2 ** LAYERED_TOP + 1
+    return 226 * 2 ** b + 2 * (TOTAL - b) + 1
 def betaWQ(qb): return Fr(2 * (2 ** 128 - qb) + 1, 2 ** 256)
 
 # ---------------- the moment tables ----------------
@@ -274,6 +350,33 @@ class FModel:
         v = L * math.log(ee) - th * c - 1 - math.log(th)
         return L * eh + math.exp(min(v, 700))
     def best(self, L, c):
+        """the grid minimum of H; the same floats as calling H at each grid point (best_slow), the sums over n
+        vectorized across theta (fsum_like reproduces the builtin sum)"""
+        import numpy as np
+        if not hasattr(self, '_arr'):
+            self._arr = [np.array(x) for x in (self.ps, self.m1, self.m2)]
+        best = (1e300, None, None)
+        for f in [0.3 + 0.05 * i for i in range(15)]:
+            c1 = f * c
+            ths = []
+            for e in range(-32, 400, 2):
+                th = 2.0 ** (e / 16)
+                if th * c1 > 600: break
+                ths.append(th)
+            if not ths: continue
+            eh = sum(p * min(a, b2 / (4 * c1)) for p, a, b2 in zip(self.ps, self.m1, self.m2))
+            E = [math.exp(th * c1) for th in ths]
+            A = np.array([(E[i] - 1 - th * c1) / c1 ** 2 for i, th in enumerate(ths)])
+            E, TH = np.array(E), np.array(ths)
+            ps, m1, m2 = self._arr
+            ee = fsum_like(ps[n] * np.where(1 + TH * m1[n] + A * m2[n] < E, 1 + TH * m1[n] + A * m2[n], E)
+                           for n in range(len(ps)))
+            for th, eev in zip(ths, ee.tolist()):
+                v = L * math.log(eev) - th * c - 1 - math.log(th)
+                v = L * eh + math.exp(min(v, 700))
+                if v < best[0]: best = (v, c1, th)
+        return best
+    def best_slow(self, L, c):
         best = (1e300, None, None)
         for f in [0.3 + 0.05 * i for i in range(15)]:
             c1 = f * c
@@ -294,6 +397,17 @@ def dyadic(x, bits=24):
 
 def make_optF(b, t, fm, cthr):
     """an option of one Chernoff factor at the exact threshold cthr (absolute units)"""
+    key = cache_key('optF', search_tag(FModel, make_optF, dyadic), TOTAL, FK, FA, b, tab_key(t), Fr(cthr))
+    v = cache_get(key)
+    if v is not None:
+        o = fill_opt(b, t, s_fr(v['c1']), s_fr(v['th']), v['s'], cthr)
+        o.seed = tuple(v['seed'])
+        return o, v['H']
+    o, H = make_optF_search(b, t, fm, cthr)
+    cache_put(key, dict(c1=fr_s(o.c1), th=fr_s(o.th), s=o.s, seed=list(o.seed), H=H))
+    return o, H
+
+def make_optF_search(b, t, fm, cthr):
     L = 2 ** b
     H, c1s, ths = fm.best(L, float(cthr * 2 ** 127))
     c1 = dyadic(c1s, 24) * Fr(1, 2 ** 127)
@@ -469,6 +583,52 @@ def conv_np(v):
         h.append(max(v[1], h[0]) if i == 1 else max(v[i], 2 * h[-1] - h[-2]))
     return h
 
+def conv_fast(v):
+    """np.array(conv_np(list(v))) for a float array v, bit for bit: the recurrence runs only from a point where the
+    convex hull leaves v (found vectorized) until it rejoins v at two consecutive points"""
+    import numpy as np
+    v = np.asarray(v, dtype=float)
+    n = len(v)
+    if n < 2: return v
+    viol = np.zeros(n, dtype=bool)
+    viol[1] = v[0] > v[1]
+    if n > 2: viol[2:] = 2 * v[1:-1] - v[:-2] > v[2:]
+    idx = np.flatnonzero(viol)
+    if len(idx) == 0: return v
+    vl = v.tolist()
+    h = list(vl)
+    i = int(idx[0])
+    while True:
+        x = h[0] if i == 1 else 2 * h[i - 1] - h[i - 2]
+        if x > vl[i]: h[i] = x
+        i += 1
+        if i >= n: break
+        if h[i - 1] is vl[i - 1] and h[i - 2] is vl[i - 2]:      # back on v: the next point leaving it
+            k = int(np.searchsorted(idx, i))
+            if k == len(idx): break
+            i = int(idx[k])
+    return np.array(h)
+
+def _sum_is_compensated():
+    return sum([1.0, 1e100, 1.0, -1e100]) == 2.0
+
+SUM_COMPENSATED = _sum_is_compensated()    # Python >= 3.12: the builtin sum of floats is Neumaier's
+
+def fsum_like(terms):
+    """the builtin sum (from the int 0) of a sequence of float arrays, elementwise and bit for bit"""
+    import numpy as np
+    it = iter(terms)
+    f = 0.0 + next(it)
+    if not SUM_COMPENSATED:
+        for x in it: f = f + x
+        return f
+    c = np.zeros_like(f)
+    for x in it:
+        t = f + x
+        c = c + np.where(np.abs(f) >= np.abs(x), (f - t) + x, (x - t) + f)
+        f = t
+    return np.where((c != 0) & np.isfinite(c), f + c, f)
+
 class JModel:
     """float model of BJ in units 2^-127"""
     def __init__(self, t, nb, nx):
@@ -492,7 +652,7 @@ class JModel:
             self.laws[n] = (np.array([scY * float(Y) for Y, _ in law]), np.array([p for _, p in law]))
         self.ns = np.arange(n1 + 1)
     def pmean(self, v):
-        return float(self.np.sum(self.ps * self.np.array(conv_np(list(v)))))
+        return float(self.np.sum(self.ps * conv_fast(v)))
     def B(self, L, c, c1, ths):
         np = self.np
         nb = self.nb
@@ -553,6 +713,18 @@ _JM = {}
 def make_optJ(b, t, cthr, seeds=()):
     """the best option of the split by big indices at the threshold cthr, None if none is found; seeds: float
     parameters (c1, th) of one Chernoff factor in units 2^-127, 2^127 (FModel.best)"""
+    key = cache_key('optJ', search_tag(JModel, make_optJ, conv_np, class_law_f, nb_of, Uq, dyadic, M_TERMS, TCL, NX_LEN),
+                    TOTAL, FK, FA, b, tab_key(t), Fr(cthr), tuple(tuple(x) for x in seeds))
+    v = cache_get(key)
+    if v is not None:
+        if v == 'none': return None
+        return fill_optJ(b, t, s_fr(v['c1']), [s_fr(x) for x in v['th']], v['s'], cthr, v['nb'], v['nx'])
+    o = make_optJ_search(b, t, cthr, seeds)
+    cache_put(key, 'none' if o is None else
+              dict(c1=fr_s(o.c1), th=[fr_s(x) for x in o.th], s=o.s, nb=o.nb, nx=list(o.nx)))
+    return o
+
+def make_optJ_search(b, t, cthr, seeds=()):
     L = 2 ** b
     c = float(cthr * 2 ** 127)
     best = None
@@ -740,29 +912,52 @@ def small_route(b, N, lx, verbose=True):
         return None
     return dict(qh=qh, rho=rho, t=t, o=o, on=on)
 
+def cover_segs(b, qh, qstart):
+    """the segments (qtop, heavy, qstart) of the large route from qstart: each starts where the previous one stops,
+    so that they can be built independently (large_covers, regen)"""
+    out = []
+    for qtop, hv in [(qtop, False) for qtop in segments(b, qh)] + ([] if b == TOTAL else [(2 ** 127, True)]):
+        out.append((qtop, hv, qstart))
+        qstart = qtop + 1
+    return out
+
+def cover_segment(b, N, qtop, hv, qstart, verbose=True, maker=None):
+    """the cover of the budgets [qstart, qtop] (heavy: one heavy message), None if it fails"""
+    tc = make_poisT(b, N, qtop, heavy=hv)
+    assert checkPT(tc) and (checkRateH(b, N, qtop, tc) if hv else checkRate(b, N, qtop, tc))
+    B = Builder(b, N, tc, FModel(tc), maker)
+    raw = B.build(qstart, TOP=qtop)
+    if raw is None:
+        if verbose: print('  large route FAIL in [2^%.3f, 2^%.3f]' % (math.log2(qstart), math.log2(qtop)), flush=True)
+        return None
+    keys = sorted(set(k for (_, _, k) in raw))
+    idx = {k: i for i, k in enumerate(keys)}
+    opts = [B.opts[k] for k in keys]
+    entries = [(qa, qb, idx[k]) for (qa, qb, k) in raw]
+    assert all(checkOpt(b, tc, oo) for oo in opts)
+    assert chainF(b, N, qtop, opts, qstart, entries)
+    if verbose: print('  cover up to 2^%.4f OK: %d entries, %d options' % (math.log2(qtop), len(entries), len(opts)), flush=True)
+    return dict(qtop=qtop, qstart=qstart, t=tc, opts=opts, entries=entries)
+
+def assemble_covers(b, segs, results):
+    """(covers, heavy, complete) from the segments and their covers, None if one failed"""
+    covers, heavy, qstart = [], [], None
+    for (qtop, hv, _), cv in zip(segs, results):
+        if cv is None: return None
+        (heavy if hv else covers).append(cv)
+        qstart = qtop + 1
+    return covers, heavy, 2 ** 127 <= qstart + kcredit(b)
+
 def large_covers(b, N, qh, qstart, verbose=True, maker=None):
     """the large route's covers of every budget from qstart (segments above qh), None if a cover fails"""
-    covers = []
-    heavy = []
-    segs = [(qtop, False) for qtop in segments(b, qh)] + ([] if b == TOTAL else [(2 ** 127, True)])
-    for qtop, hv in segs:
-        tc = make_poisT(b, N, qtop, heavy=hv)
-        assert checkPT(tc) and (checkRateH(b, N, qtop, tc) if hv else checkRate(b, N, qtop, tc))
-        B = Builder(b, N, tc, FModel(tc), maker)
-        raw = B.build(qstart, TOP=qtop)
-        if raw is None:
-            if verbose: print('  large route FAIL in [2^%.3f, 2^%.3f]' % (math.log2(qstart), math.log2(qtop)), flush=True)
-            return None
-        keys = sorted(set(k for (_, _, k) in raw))
-        idx = {k: i for i, k in enumerate(keys)}
-        opts = [B.opts[k] for k in keys]
-        entries = [(qa, qb, idx[k]) for (qa, qb, k) in raw]
-        assert all(checkOpt(b, tc, oo) for oo in opts)
-        assert chainF(b, N, qtop, opts, qstart, entries)
-        if verbose: print('  cover up to 2^%.4f OK: %d entries, %d options' % (math.log2(qtop), len(entries), len(opts)), flush=True)
-        (heavy if hv else covers).append(dict(qtop=qtop, qstart=qstart, t=tc, opts=opts, entries=entries))
-        qstart = qtop + 1
-    complete = 2 ** 127 <= qstart + kcredit(b)
+    segs = cover_segs(b, qh, qstart)
+    results = []
+    for qtop, hv, qs in segs:
+        cv = cover_segment(b, N, qtop, hv, qs, verbose, maker)
+        if cv is None: return None
+        results.append(cv)
+    covers, heavy, complete = assemble_covers(b, segs, results)
+    qstart = segs[-1][0] + 1
     if verbose and not complete:
         print('  covers stop at 2^%.4f: the heavy range is not certified' % math.log2(qstart - 1), flush=True)
     return covers, heavy, complete
@@ -889,7 +1084,7 @@ def emit(certs, path):
     for c in certs:
         full = emit_one(out, c, full)
     out.append('end FORS.Security.H0\n')
-    open(path, 'w').write('\n'.join(out))
+    write_layout(path, '\n'.join(out))
 
 def emit_one(out, c, full, middle=None):
     """Append the certificate of one configuration to out; return the full key's certificate seen so far.
@@ -979,6 +1174,136 @@ def emit_one(out, c, full, middle=None):
         full = c
     return full
 
+# ---------------- Module layout ----------------
+# The certificates of one height are written as many small modules, so that the kernel checks build in parallel
+# and start as soon as the checkers are built (`FORS/Checkers/*.lean`, through `Certificates/Build.lean`), not after
+# the proofs. `H<h>.lean` is the text of `emit` (its header and its declarations) cut into modules by name: for a
+# configuration with tag T (`h22_b22`, `h24_L`, ...), in `H<h>/<T'>/` (T' = `B22`, `L`, ...):
+#   * Data.lean: every definition (tables, options and their thresholds and bounds, near certificates, rates,
+#     covers, the SW cover), no check;
+#   * Small.lean: the checks of the tables and of the small route (`tab*_ok`, `rate_ok`, `small_ok`, `near_ok`,
+#     `check_ok`);
+#   * Checks<i>.lean: the checks of the cover options (`large*_ok`), cut where the estimated kernel time of a
+#     module would pass OPT_CHUNK seconds (OPT_COST: an option of the split by big indices, `.J`, takes about 2.2 s,
+#     an option of one Chernoff factor, `.F`, about 0.7 s);
+#   * SW.lean: the check of the SW cover (`sw_ok`);
+#   * H<h>/<T'>.lean: the checks of the covers (`cover*_ok`, `covers_ok`), importing the modules above.
+# `H<h>.lean` keeps the header's documentation and imports the configurations. A module imports the modules that
+# declare the names it uses. With single=True (Bits<bits>/H<h>.lean, a few checks per configuration) each
+# configuration is one module H<h>/<T'>.lean.
+OPT_COST = {'J': 2.2, 'F': 0.7}
+OPT_CHUNK = 9.0
+
+CERT_NAME = re.compile(r'^([a-z]+\d*)_(h\d+_(?:b\d+|Lk\d+|L))(_.*)?$')
+
+def cert_items(text):
+    """the header (up to the options) and the declarations (paragraphs) of a certificate file"""
+    head, body = text.split('set_option Elab.async false\n', 1)
+    body = body.strip('\n')
+    assert body.endswith('end FORS.Security.H0'), 'not a certificate file'
+    items = [p for p in body[:-len('end FORS.Security.H0')].strip('\n').split('\n\n')]
+    return head + 'set_option Elab.async false\n', items
+
+def item_name(p):
+    m = re.search(r'^(def|theorem) (\S+)', p, re.M)
+    return (m.group(1), m.group(2)) if m else (None, None)
+
+def write_layout(path, text, single=False):
+    """write the text of a certificate file (`emit`, `emit_sw`, `emit_bits`) at `path` as its modules"""
+    import shutil
+    head, items = cert_items(text)
+    d = path[:-len('.lean')]
+    parts = d.split(os.sep)
+    base = '.'.join(parts[len(parts) - 1 - parts[::-1].index('FORS'):])
+    heads = [l.split()[1] for l in head.split('\n') if l.startswith('import ')]
+    rest = '\n'.join(l for l in head.split('\n') if not l.startswith('import ')).lstrip('\n')
+    doc, opts = rest.split('namespace FORS.Security.H0\n', 1)
+    # assign each declaration to a configuration and a module
+    configs, mods, owner = [], {}, {}
+    pending, kind_of, cost = [], {}, {}
+    for p in items:
+        kind, name = item_name(p)
+        if kind is None:                 # a comment: it goes with the next declaration
+            pending.append(p)
+            continue
+        m = CERT_NAME.match(name)
+        assert m, name
+        pre, tag, suf = m.group(1), m.group(2), m.group(3) or ''
+        if tag not in mods:
+            configs.append(tag)
+            mods[tag] = {}
+        sub = upper1(tag.split('_', 1)[1])
+        if single:
+            part = ''
+        elif kind == 'def':
+            part = 'Data'
+            if pre.startswith('large') and not suf.endswith('_cB'):
+                kind_of[name] = 'J' if ':= .J' in p else 'F'
+        elif suf.endswith('_ok') and pre.startswith('large'):
+            part = 'Checks'
+        elif pre == 'sw':
+            part = 'SW'
+        elif pre.startswith('cover'):
+            part = ''
+        else:
+            part = 'Small'
+        if part == 'Checks':
+            c = OPT_COST[kind_of[name[:-len('_ok')]]]
+            i, acc = cost.get(tag, (0, 0.0))
+            if acc > 0 and acc + c > OPT_CHUNK:
+                i, acc = i + 1, 0.0
+            cost[tag] = (i, acc + c)
+            part = 'Checks%d' % i
+        mod = base + '.' + sub + ('.' + part if part else '')
+        mods[tag].setdefault(mod, []).extend(pending + [p])
+        pending = []
+        owner[name] = mod
+    assert not pending
+    ident = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
+    files = {}
+    def module_text(mod, ps, imports, what):
+        out = ['\n'.join('import %s' % i for i in imports), '',
+               '/-! %s -/' % what, '', 'namespace FORS.Security.H0\n' + opts.rstrip('\n'), '']
+        out.append('\n\n'.join(ps))
+        out.append('\nend FORS.Security.H0\n')
+        return '\n'.join(out)
+    hname = base.split('.', 2)[2].replace('.', '/') + '.lean'
+    for tag in configs:
+        sub = upper1(tag.split('_', 1)[1])
+        top = base + '.' + sub
+        for mod, ps in mods[tag].items():
+            uses = {w for p in ps for w in ident.findall(p)}
+            deps = sorted({owner[w] for w in uses if w in owner and owner[w] != mod})
+            part = mod[len(top) + 1:]
+            if mod == top:
+                deps = sorted(set(deps) | {m for m in mods[tag] if m != top})
+            if part == 'Data' or single:
+                deps = heads + [x for x in deps if x not in heads]
+            what = {
+                'Data': 'The certificate `%s` (`Certificates/%s`): its definitions, checked in the modules beside this one.',
+                'Small': 'The certificate `%s` (`Certificates/%s`): the checks of its Poisson tables and of its small route.',
+                'SW': 'The certificate `%s` (`Certificates/%s`): the check of its SW cover.',
+                '': 'The certificate `%s` (`Certificates/%s`): the checks of its covers.' if not single else
+                    'The certificate `%s` (`Certificates/%s`).',
+            }.get(part, 'The certificate `%%s` (`Certificates/%%s`): the checks of its cover options, part %s.' %
+                  part[len('Checks'):]) % (tag, hname)
+            files[mod] = module_text(mod, ps, deps, what)
+    # the height: the documentation of the header, and the configurations
+    doc = doc.rstrip('\n')
+    assert doc.endswith(' -/')
+    doc = doc[:-3] + ('\n\nEach configuration is a module `%s/T.lean` (`T` from its tag: `B22` for `h22_b22`, `L` for\n'
+                      '`h24_L`)%s; the modules build in parallel. -/' % (
+                          hname[:-len('.lean')], '' if single else ', which imports the modules\n'
+                          '`Data`, `Small`, `Checks*` and `SW` beside it'))
+    files[base] = '\n'.join(['import %s.%s' % (base, upper1(t.split('_', 1)[1])) for t in configs]) + '\n\n' + doc + '\n'
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    for mod, txt in files.items():
+        p = os.path.join(os.path.dirname(d), *mod.split('.')[len(base.split('.')) - 1:]) + '.lean'
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'w').write(txt)
+    return sorted(files)
+
 # Attack lifetimes of the FORS FTS in the cover model (one expected cover per 2^127 digest
 # queries), by height and kept subtree height (`scripts/scheme.py` `fors_log2_lifetime(h, b, a, k)` at
 # a = 10 and k = 24, rounded down). A layered key is attacked as the full key of the same height; with
@@ -1031,9 +1356,10 @@ def emit_lifetimes(certs, path):
     certs = sorted(certs, key=lifetimes_order)
     heights = sorted({c['h'] for c in certs if not c.get('sw')})
     swh = sorted({c['h'] for c in certs if c.get('sw')})
-    out = [LIFETIMES_HEADER % '\n'.join(['import FORS.Certificates.H%d' % h for h in heights] +
+    out = [LIFETIMES_HEADER % '\n'.join(['import FORS.Certificates.Closing'] +
+                                        ['import FORS.Certificates.H%d' % h for h in heights] +
                                         ['import FORS.Certificates.H%dSW' % h for h in swh] +
-                                        (['import FORS.SWRoute.Proof'] if swh else []))]
+                                        (['import FORS.SWRoute.Closing', 'import FORS.SWRoute.Proof'] if swh else []))]
     for c in certs:
         b, N, H, K, k, a = c['b'], c['N'], c['h'], c['K'], c['k'], c['a']
         tag, name, P = tag_of(c), pname(c), lean_params(c)
@@ -1367,7 +1693,32 @@ class TailCertWPF:
     def check(self, b, t, qb, m, c, Pb): return self.SF.checkTail(b, FK, FA, t, qb, m, c, Pb)
     def lean(self, name, c): return 'def %s : SWRoute.TailCert := %s\n' % (name, self.SF.lean_tailCert(c))
 
-SW_TAIL_SEARCH = TailPbadModel    # Pb while the chain is built
+class TailCertSearch:
+    """The tail term of an entry while the chain is built, self-contained: the Pb of the certified tail itself
+    (scripts/fors_sw_forecast.py make_tailCert, cached), so that every entry the search accepts keeps its Pb once
+    certified. It replaces F2's float model (TailPbadModel), whose pi.py is not in this repository; the chain that
+    model found for the keys of SW_LAYERED is kept in sw_chains.json (SW_PINNED) and replayed."""
+    def __init__(self):
+        sys.modules.setdefault('fors_certificates', sys.modules[__name__])
+        import fors_sw_forecast
+        self.SF, self.t = fors_sw_forecast, None
+    def bind(self, t): self.t = t
+    def pb(self, b, N, m, qb):
+        return self.SF.make_tailCert(b, FK, FA, self.t, qb, m)[1]
+
+SW_TAIL_SEARCH = TailCertSearch   # Pb while the chain is built (TailPbadModel: F2's float model, needs F2_DIR)
+
+# The SW chains found by the search, replayed by certify_sw (the entries' budgets, option keys and baselines, and the
+# Pb of the search as the bound for the certified tail); the replay is checked exactly (checkCoverSW and the large
+# route from the chain's top), and a chain that fails (another K, N or lx) is searched again.
+SW_PINNED = os.path.join(HERE, 'sw_chains.json')
+
+def sw_pin_key(h, k, a, b, N, lx): return 'h%d_k%d_a%d_b%d_N%d_lx%r' % (h, k, a, b, N, float(lx))
+
+def sw_pin_get(b, N, lx):
+    if not SW_PINNED or not os.path.exists(SW_PINNED): return None
+    with open(SW_PINNED) as f:
+        return json.load(f).get(sw_pin_key(TOTAL, FK, FA, b, N, lx))
 SW_TAIL_CERT = TailCertWPF        # the certified tails of the entries
 
 # -- the option kinds (swap SW_COVER / SW_NEAR to change the options of the SW route) --
@@ -1450,6 +1801,7 @@ class SWBuilder:
     def __init__(self, b, N, t, cover, near, bn=None, ckey=None, margin=0, tail=None):
         self.b, self.N, self.t, self.cover, self.near = b, N, t, cover, near
         self.tail = tail if tail is not None else SW_TAIL_SEARCH()
+        if hasattr(self.tail, 'bind'): self.tail.bind(t)
         self.K = kcredit(b)
         self.bn, self.ckey, self.margin = list(bn or SW_BN), ckey or SW_CKEY, Fr(margin)
         self.cov, self.nopt, self.prm = {}, {}, {}
@@ -1521,6 +1873,23 @@ class SWBuilder:
             out.append((qa, qb, rho, beta, delta, key, c, -msl, m, Pb))
             if qb >= qtop: return out, None
             qa = qb + 1
+    def replay(self, qstart, qtop, pin):
+        """the raw chain of a pinned chain (entries (qa, qb, key, b0n, Pb)), None if it does not fit here"""
+        out, last = [], qstart
+        for qa, qb, key, c, Pb in pin['entries']:
+            Pb = s_fr(Pb)
+            p = paramsSW(self.b, self.N, qb)
+            if p is None or qa != last or qb > qtop: return None
+            rho, beta, delta, m = p
+            o, n = self.cover_opt(key), self.near_opt(c)
+            if not o.cthr + delta * n.cthr <= beta / 2 ** 128: return None
+            sl = self.slack(qa, qb, rho, delta, o, n, Pb)
+            if sl < self.margin: return None
+            if key not in self.used_c: self.used_c.append(key)
+            if c not in self.used_n: self.used_n.append(c)
+            out.append((qa, qb, rho, beta, delta, key, c, sl, m, Pb))
+            last = qb + 1
+        return out if last == qtop + 1 else None
     def cover_of(self, qtop, raw, tcert, verbose=False):
         """the CoverSW of a built chain: options in first-use order; each entry's search Pb replaced by a certified
         tail (tcert), reused across entries where it is no larger; None if an entry fails with its certified Pb"""
@@ -1572,18 +1941,29 @@ def sw_small_lx(b, N, lo=-12.0, hi=-6.0, step=0.125):
         lx += step
     return best
 
-def certify_sw(b, N, lx=None, cover=None, large=None, verbose=True, emit_large=True, tails=True, **kw):
-    """the small route at lx (default: the largest on the 1/8 grid), the SW cover from qh + 1 and the large route
-    from the SW cover's top + 1; None if a part fails. tails=False: the search's model tails only (no SW cover)."""
+def sw_cover_part(b, N, s, cover=None, large=None, verbose=True, tails=True, pin=True, **kw):
+    """the SW cover from qh + 1 to the start of the large route - 1: the pinned chain (sw_pin_get) if it passes, else
+    the search (large_startSW, SWBuilder.build); (sw, raw, qL), with sw None if not tails; None if it fails"""
     cover = cover or SW_COVER
     ck = SW_COVER_KINDS[cover](); nk = SW_NEAR()
     lk = SW_COVER_KINDS[large or cover]() if (large or cover) != cover else ck
-    if lx is None: lx = sw_small_lx(b, N)
-    if lx is None:
-        if verbose: print('N %d: the small route fails everywhere' % N, flush=True)
-        return None
-    s = small_route(b, N, lx, verbose)
-    if s is None: return None
+    K = kcredit(b)
+    p = sw_pin_get(b, N, s['lx']) if pin and not kw and cover == 'Opt' and lk is ck else None
+    if p is not None:
+        qtop = p['qtop']
+        t = make_poisT(b, N, qtop)
+        assert checkPT(t) and checkRate(b, N, qtop, t)
+        SB = SWBuilder(b, N, t, ck, nk)
+        raw = SB.replay(s['qh'] + 1, qtop, p)
+        if raw is not None and not tails:
+            return None, raw, qtop + 1
+        if raw is not None:
+            tk = SW_TAIL_CERT()
+            sw = SB.cover_of(qtop, raw, tk, verbose)
+            if sw is not None and checkCoverSW(TOTAL, b, FK, FA, K, N, s['qh'] + 1, sw, ck, nk, tk):
+                if verbose: print('  SW cover: the pinned chain (%s) passes' % os.path.basename(SW_PINNED), flush=True)
+                return sw, raw, qtop + 1
+        if verbose: print('  SW cover: the pinned chain fails here, searching again', flush=True)
     qL = large_startSW(b, N, lk.large_maker())
     if qL is None:
         if verbose: print('  large route: no start found', flush=True)
@@ -1598,26 +1978,60 @@ def certify_sw(b, N, lx=None, cover=None, large=None, verbose=True, emit_large=T
     if raw is None:
         if verbose: print('  SW cover FAIL at 2^%.4f' % math.log2(stuck), flush=True)
         return None
-    K = kcredit(b)
     if not tails:
-        return dict(N=N, lx=lx, qh=s['qh'], sw=None, sw_raw=raw, large_start=qL)
+        return None, raw, qL
     tk = SW_TAIL_CERT()
     sw = SB.cover_of(qtop, raw, tk, verbose)
     if sw is None:
         if verbose: print('  SW cover FAIL with the certified tails', flush=True)
         return None
     assert checkCoverSW(TOTAL, b, FK, FA, K, N, s['qh'] + 1, sw, ck, nk, tk), 'checkCoverSW fails'
+    return sw, raw, qL
+
+def sw_pin_of(c):
+    """the pinned form of the SW chain of a certificate (sw_chains.json)"""
+    sw = c['sw']
+    keys = [round(o.cthr * 2 ** 128 * 2 ** SW_CKEY) for o in sw.opts]
+    bns = [round(n.cthr * 2 ** 128) for n in sw.nopts]
+    return dict(qtop=sw.qtop, entries=[[e[0], e[1], keys[e[7]], bns[e[8]], fr_s(e[6])] for e in sw.entries])
+
+def sw_cert(b, N, s, part, covers=None, cover=None, large=None):
+    """the certificate dict of a key of the three routes (certify_sw) from its parts"""
+    sw, raw, qL = part
+    cover = cover or SW_COVER
+    ck = SW_COVER_KINDS[cover](); nk = SW_NEAR(); tk = SW_TAIL_CERT()
+    c = dict(h=TOTAL, shape=SHAPE, d=num_layers(), K=kcredit(b), b=b, k=FK, a=FA, N=N, lx=s['lx'], qh=s['qh'],
+             rho=s['rho'], t=s['t'], o=s['o'], on=s['on'], sw=sw, sw_raw=raw, sw_kinds=(ck, nk, tk), large_start=qL,
+             covers=[], heavy=[], complete=None)      # None: the large route only as found by large_startSW
+    if covers is not None:
+        c['covers'], c['heavy'], c['complete'] = covers
+    return c
+
+def certify_sw(b, N, lx=None, cover=None, large=None, verbose=True, emit_large=True, tails=True, pin=True, **kw):
+    """the small route at lx (default: the largest on the 1/8 grid), the SW cover from qh + 1 and the large route
+    from the SW cover's top + 1; None if a part fails. tails=False: the search's model tails only (no SW cover)."""
+    cover = cover or SW_COVER
+    lk = SW_COVER_KINDS[large or cover]()
+    if lx is None: lx = sw_small_lx(b, N)
+    if lx is None:
+        if verbose: print('N %d: the small route fails everywhere' % N, flush=True)
+        return None
+    s = small_route(b, N, lx, verbose)
+    if s is None: return None
+    s['lx'] = lx
+    part = sw_cover_part(b, N, s, cover, large, verbose, tails, pin, **kw)
+    if part is None: return None
+    sw, raw, qL = part
+    if not tails:
+        return dict(N=N, lx=lx, qh=s['qh'], sw=None, sw_raw=raw, large_start=qL)
     if verbose:
         print('  SW cover OK: %d entries, %d cover options (%s), %d near options, %d tail certificates' % (
-            len(sw.entries), len(sw.opts), ck.name, len(sw.nopts), len(sw.tails)), flush=True)
-    c = dict(h=TOTAL, shape=SHAPE, d=num_layers(), K=K, b=b, k=FK, a=FA, N=N, lx=lx, qh=s['qh'], rho=s['rho'],
-             t=s['t'], o=s['o'], on=s['on'], sw=sw, sw_raw=raw, sw_kinds=(ck, nk, tk), large_start=qL,
-             covers=[], heavy=[], complete=None)      # None: the large route only as found by large_startSW
+            len(sw.entries), len(sw.opts), SW_COVER_KINDS[cover].name, len(sw.nopts), len(sw.tails)), flush=True)
+    covers = None
     if emit_large:
-        r = large_covers(b, N, s['qh'], qL, verbose, lk.large_maker())
-        assert r is not None, 'the large route fails from its start'
-        c['covers'], c['heavy'], c['complete'] = r
-    return c
+        covers = large_covers(b, N, s['qh'], qL, verbose, lk.large_maker())
+        assert covers is not None, 'the large route fails from its start'
+    return sw_cert(b, N, s, part, covers, cover, large)
 
 def sw_report(c):
     """the entries of a SW cover, with the slack per budget unit of each at its width"""
@@ -1646,7 +2060,7 @@ def sw_scan(b, N, lx0, lx1, cover=None, step=1 / 16, **kw):
     return worst
 
 SW_HEADER = '''import FORS.Certificates.Build
-import FORS.SWRoute.Closing
+import FORS.Checkers.SWRoute
 
 /-! The certificate of %s (generated by
 `scripts/fors_certificates.py sw-emit`, checked by the kernel with `decide +kernel`, exact rational
@@ -1702,7 +2116,7 @@ def emit_sw(c, path):
     out = [SW_HEADER % (describe(c), c['qh'], sw.qtop, len(sw.opts), len(sw.nopts), len(sw.tails), len(sw.entries))]
     emit_one(out, c, None, middle=sw_block)
     out.append('end FORS.Security.H0\n')
-    open(path, 'w').write('\n'.join(out))
+    write_layout(path, '\n'.join(out))
 
 def sw_args(argv):
     """H K A N [LX] and --cover Opt|F, --large Opt|F, --ckey n, --bn a,b,..., --margin m"""
@@ -1827,7 +2241,6 @@ def maxn_bits(h, shape, b, k, a, bits=100):
     return sig4(lo)
 
 BITS_HEADER = """import FORS.Certificates.Build
-import FORS.Certificates.ClosingBits
 
 /-! Certificates of the FORS lifetimes at %d bits, total height %d (generated by
 `scripts/fors_certificates.py emit-bits`, checked by the kernel with `decide +kernel`, exact rational
@@ -1873,7 +2286,7 @@ def emit_bits(certs, path, bits):
                    '    ((2 ^ %d * near%s.En : ℚ) / 2) = true := by decide +kernel\n'
                    % (tag, H, b, a, N, c['qh'], bits, tag, tag, tag, b, tag))
     out.append('end FORS.Security.H0\n')
-    open(path, 'w').write('\n'.join(out))
+    write_layout(path, '\n'.join(out), single=True)
 
 LIFETIMES_BITS_HEADER = """%s
 
@@ -1889,7 +2302,8 @@ open Security ForsPotential
 
 def emit_lifetimes_bits(certs, path, bits):
     heights = sorted({c['h'] for c in certs})
-    out = [LIFETIMES_BITS_HEADER % ('\n'.join('import FORS.Certificates.Bits%d.H%d' % (bits, h) for h in heights),
+    out = [LIFETIMES_BITS_HEADER % ('\n'.join(['import FORS.Certificates.ClosingBits'] +
+                                              ['import FORS.Certificates.Bits%d.H%d' % (bits, h) for h in heights]),
                                     bits, bits)]
     for c in certs:
         b, N, H, k, a = c['b'], c['N'], c['h'], c['k'], c['a']
@@ -1974,6 +2388,190 @@ def configs_bits(bits):
             out.append((h, 'layered', h, k, a, N))
     return out
 
+# ---------------- the full regeneration, in parallel ----------------
+#
+# Every configuration splits into independent tasks: its small route and each segment of its large route (a segment
+# starts where the previous one stops: cover_segs), the SW cover of a key of the three routes, and the certificate at
+# 100 bits. Each task is deterministic (a function of its arguments and of the search cache), so the parallel run
+# writes the same files as the sequential one; the workers return their new cache entries to the parent.
+
+import time
+
+def task_small(h, shape, b, N, lx, k, a):
+    set_config(h, shape, b, k, a)
+    return small_route(b, N, lx, verbose=False)
+
+def task_seg(h, shape, b, N, k, a, qtop, hv, qstart):
+    set_config(h, shape, b, k, a)
+    return cover_segment(b, N, qtop, hv, qstart, verbose=False)
+
+def task_swcover(h, k, a, N, lx):
+    set_config(h, 'layered', h, k, a)
+    return sw_cover_part(h, N, dict(qh=int(2 ** (128 + lx)), lx=lx), verbose=False)
+
+def task_bits(h, shape, b, k, a, N, bits):
+    set_config(h, shape, b, k, a)
+    return certify_bits(b, N, bits, verbose=False)
+
+_TASKS = dict(small=task_small, seg=task_seg, swcover=task_swcover, bits=task_bits)
+
+def _run(task):
+    t0 = time.time()
+    r = _TASKS[task[0]](*task[1:])
+    return r, cache_take(), time.time() - t0
+
+def _label(task):
+    k = task[0]
+    if k == 'small': return 'small  h%d %s b%d k%d N %d' % (task[1], task[2], task[3], task[6], task[4])
+    if k == 'seg': return 'cover  h%d %s b%d k%d N %d to 2^%.4f%s' % (task[1], task[2], task[3], task[5], task[4],
+                                                                    math.log2(task[7]), ' heavy' if task[8] else '')
+    if k == 'swcover': return 'SW     h%d k%d N %d' % (task[1], task[2], task[4])
+    return 'bits%d h%d %s b%d k%d N %d' % (task[7], task[1], task[2], task[3], task[4], task[6])
+
+class Engine:
+    """runs tasks in a pool of forked workers (jobs > 1) or in this process; results by task"""
+    def __init__(self, jobs, verbose=True):
+        self.jobs, self.verbose, self.futs, self.res, self.t0, self.cpu = jobs, verbose, {}, {}, time.time(), 0.0
+        if jobs > 1:
+            import concurrent.futures as cf, multiprocessing as mp
+            sys.modules.setdefault('fors_certificates', sys.modules[__name__])
+            self.ex = cf.ProcessPoolExecutor(jobs, mp_context=mp.get_context('fork'))
+    def submit(self, task):
+        if task in self.res or task in self.futs: return
+        if self.jobs > 1: self.futs[task] = self.ex.submit(_run, task)
+        else: self._done(task, _run(task))
+    def _done(self, task, out):
+        r, new, dt = out
+        _CACHE_NEW.update(new)
+        self.cpu += dt
+        self.res[task] = r
+        if self.verbose:
+            print('[%7.1fs] %6.1fs  %s%s' % (time.time() - self.t0, dt, _label(task), '' if r is not None else '  FAIL'),
+                  flush=True)
+    def get(self, task):
+        self.submit(task)
+        if task not in self.res: self._done(task, self.futs.pop(task).result())
+        return self.res[task]
+    def drain(self):
+        import concurrent.futures as cf
+        for f in cf.as_completed(list(self.futs.values())):
+            task = next(t for t, g in self.futs.items() if g is f)
+            self._done(task, self.futs.pop(task).result())
+    def close(self):
+        if self.jobs > 1: self.ex.shutdown()
+
+def config_tasks(h, shape, b, N, lx, k, a):
+    set_config(h, shape, b, k, a)
+    qh = int(2 ** (128 + lx))
+    return ('small', h, shape, b, N, lx, k, a), [('seg', h, shape, b, N, k, a, qtop, hv, qs)
+                                                for qtop, hv, qs in cover_segs(b, qh, qh + 1)]
+
+def sw_tasks(h, N, lx, k, a, qL=None):
+    """the tasks of a key of the three routes: its small route, its SW cover and (qL known) its large route"""
+    set_config(h, 'layered', h, k, a)
+    if qL is None:
+        p = sw_pin_get(h, N, lx)
+        qL = p and p['qtop'] + 1
+    segs = [] if qL is None else [('seg', h, 'layered', h, N, k, a, qtop, hv, qs)
+                                  for qtop, hv, qs in cover_segs(h, int(2 ** (128 + lx)), qL)]
+    return ('small', h, 'layered', h, N, lx, k, a), ('swcover', h, k, a, N, lx), segs
+
+def bits_tasks(bits):
+    """the certificates at `bits` bits: (cfg, task or None: reuses the full key's certificate)"""
+    out, full = [], {}
+    for (h, shape, b, k, a, N) in configs_bits(bits):
+        assert N is not None, ('no limit at %d bits' % bits, h, shape, b, k, a)
+        if shape == 'layered' and (k, a) == (24, 10) and full.get(h) == N:
+            out.append(((h, shape, b, k, a, N), None))
+            continue
+        if shape == 'pruned' and b == h: full[h] = N
+        out.append(((h, shape, b, k, a, N), ('bits', h, shape, b, k, a, N, bits)))
+    return out
+
+def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=100):
+    """certify every configuration (parallel tasks, Engine) and write the files of `what` under root:
+    emit: Certificates/H*.lean; sw: Certificates/H*SW.lean; lifetimes: Lifetimes.lean (needs emit and sw);
+    bits: Certificates/Bits<bits>/H*.lean and Lifetimes<bits>.lean"""
+    cache_load()
+    E = Engine(jobs)
+    t0 = time.time()
+    cfgs = configs() if 'emit' in what else []
+    sws = sw_configs() if 'sw' in what else []
+    swt = {cfg: sw_tasks(*cfg) for cfg in sws}
+    # the longest tasks first: the SW covers, then the large routes of the full keys
+    for cfg in sws: E.submit(swt[cfg][1])
+    plan = {cfg: config_tasks(*cfg) for cfg in cfgs}
+    segs = [t for cfg in cfgs for t in plan[cfg][1]] + [t for cfg in sws for t in swt[cfg][2]]
+    for t in sorted(segs, key=lambda t: (t[3] != t[1], -t[7])): E.submit(t)
+    for cfg in cfgs: E.submit(plan[cfg][0])
+    for cfg in sws: E.submit(swt[cfg][0])
+    bt = bits_tasks(bits) if 'bits' in what else []
+    for _, t in bt:
+        if t: E.submit(t)
+    certs = []
+    for cfg in cfgs:
+        (h, shape, b, N, lx, k, a), (ts, tsegs) = cfg, plan[cfg]
+        s = E.get(ts)
+        assert s is not None, ('small route', cfg)
+        r = assemble_covers(b, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
+        set_config(h, shape, b, k, a)
+        assert r is not None and r[2], ('large route', cfg)
+        certs.append(dict(h=TOTAL, shape=SHAPE, d=num_layers(), K=kcredit(b), b=b, k=FK, a=FA, N=N, lx=lx,
+                          qh=s['qh'], rho=s['rho'], t=s['t'], o=s['o'], on=s['on'], covers=r[0], heavy=r[1],
+                          complete=r[2]))
+    d = os.path.join(root, 'FORS', 'Certificates')
+    os.makedirs(d, exist_ok=True)
+    for h in sorted({c['h'] for c in certs}):
+        emit([c for c in certs if c['h'] == h], os.path.join(d, 'H%d.lean' % h))
+    for cfg in sws:
+        h, N, lx, k, a = cfg
+        ts, tc, tsegs = swt[cfg]
+        s = E.get(ts)
+        part = E.get(tc)
+        assert s is not None and part is not None, ('SW', cfg)
+        if not tsegs or tsegs[0][9] != part[2]:          # the large route starts elsewhere: build it now
+            tsegs = sw_tasks(h, N, lx, k, a, part[2])[2]
+        r = assemble_covers(h, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
+        set_config(h, 'layered', h, k, a)
+        assert r is not None and r[2], ('SW large route', cfg)
+        s = dict(s, lx=lx)
+        c = sw_cert(h, N, s, part, r)
+        emit_sw(c, os.path.join(d, 'H%dSW.lean' % h))
+        certs.append(c)
+    if 'lifetimes' in what:
+        emit_lifetimes(certs, os.path.join(root, 'FORS', 'Lifetimes.lean'))
+    if bt:
+        bcerts, full = [], {}
+        for (h, shape, b, k, a, N), t in bt:
+            if t is None:
+                c = dict(full[h]); c.update(shape='layered', d=3, reuse=True, base=full[h])
+                bcerts.append(c)
+                continue
+            c = E.get(t)
+            assert c is not None, t
+            c['base'] = c
+            if shape == 'pruned' and b == h: full[h] = c
+            bcerts.append(c)
+        write_bits(bcerts, root, bits)
+    E.drain()
+    E.close()
+    cache_save()
+    print('written under %s: %.1fs wall, %.1fs in tasks' % (root, time.time() - t0, E.cpu), flush=True)
+
+def write_bits(certs, root, bits):
+    d = os.path.join(root, 'FORS', 'Certificates', 'Bits%d' % bits)
+    os.makedirs(d, exist_ok=True)
+    for h in sorted({c['h'] for c in certs}):
+        emit_bits([c for c in certs if c['h'] == h], os.path.join(d, 'H%d.lean' % h), bits)
+    emit_lifetimes_bits(certs, os.path.join(root, 'FORS', 'Lifetimes%d.lean' % bits), bits)
+
+def opt_jobs(argv):
+    """--jobs N (default: every core) and the remaining arguments"""
+    if '--jobs' in argv:
+        i = argv.index('--jobs')
+        return int(argv[i + 1]), argv[:i] + argv[i + 2:]
+    return os.cpu_count() or 1, argv
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else None
     if cmd == 'check':
@@ -2030,26 +2628,13 @@ if __name__ == '__main__':
             print('lx %s: rho %.6f 2^128B %.5f coin %.5f near %.5f lhs %.6f rate ok %s' % (
                 lx, float(rho), float(2 ** 128 * o.B), float(Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** 129)),
                 float(near), float(small_lhs(b, N, qh, rho, o.B, c)), rate <= rho - 1 - x), flush=True)
-    elif cmd in ('emit', 'emit-lifetimes'):
-        certs = []
-        for (h, shape, b, N, lx, k, a) in configs():
-            c = certify_config(h, shape, b, N, lx, k=k, a=a)
-            assert c is not None and c['complete'], (h, shape, b, N, lx, k, a)
-            certs.append(c)
-        root = sys.argv[2] if len(sys.argv) > 2 else ROOT     # another root: a regression copy
-        os.makedirs(os.path.join(root, 'FORS', 'Certificates'), exist_ok=True)
-        for h in sorted({c['h'] for c in certs}):
-            emit([c for c in certs if c['h'] == h], os.path.join(root, 'FORS', 'Certificates', 'H%d.lean' % h))
-        # the keys of the three routes (as sw-emit)
-        for (h, N, lx, k, a) in sw_configs():
-            set_config(h, 'layered', h, k, a)
-            c = certify_sw(h, N, lx)
-            assert c is not None and c['complete'], (h, N, lx, k, a)
-            emit_sw(c, os.path.join(root, 'FORS', 'Certificates', 'H%dSW.lean' % h))
-            certs.append(c)
-        # Lifetimes.lean only with emit-lifetimes
-        if cmd == 'emit-lifetimes':
-            emit_lifetimes(certs, os.path.join(root, 'FORS', 'Lifetimes.lean'))
+    elif cmd in ('emit', 'emit-lifetimes', 'regen'):
+        # emit [ROOT] [--jobs N]: Certificates/H*.lean and H*SW.lean; emit-lifetimes: and Lifetimes.lean;
+        # regen: and the certificates at 100 bits (emit-bits 100): every generated file
+        jobs, argv = opt_jobs(sys.argv[2:])
+        root = argv[0] if argv else ROOT     # another root: a regression copy
+        what = ('emit', 'sw') + (('lifetimes',) if cmd != 'emit' else ()) + (('bits',) if cmd == 'regen' else ())
+        regen(root, jobs, what)
         print('written')
     elif cmd in ('sw', 'sw-emit'):
         # sw H K A N [LX] [--cover Opt|F] [--large Opt|F] [--ckey n] [--bn ...]: the three routes of a layered key
@@ -2108,27 +2693,20 @@ if __name__ == '__main__':
         att = attack_bits(h, shape, b, k, a, bits)
         print('bits %d H %d %s b %d k %d a %d: N %d (%.3f%% of the attack %d)' % (bits, h, shape, b, k, a, N, 100.0 * N / att, att), flush=True)
     elif cmd == 'emit-bits':
-        # emit-bits BITS: write FORS/Certificates/BitsBITS/H*.lean and FORS/LifetimesBITS.lean
-        bits = int(sys.argv[2])
-        certs, full = [], {}
-        for (h, shape, b, k, a, N) in configs_bits(bits):
-            assert N is not None, ('no limit at %d bits' % bits, h, shape, b, k, a)
-            if shape == 'layered' and (k, a) == (24, 10) and h in full and full[h]['N'] == N:
-                c = dict(full[h]); c.update(shape='layered', d=3, reuse=True, base=full[h])
-                certs.append(c)
-                continue
-            set_config(h, shape, b, k, a)
-            c = certify_bits(b, N, bits)
-            assert c is not None, (h, shape, b, k, a, N)
-            c['base'] = c
-            if shape == 'pruned' and b == h:
-                full[h] = c
-            certs.append(c)
-        d = os.path.join(ROOT, 'FORS', 'Certificates', 'Bits%d' % bits)
-        os.makedirs(d, exist_ok=True)
-        for h in sorted({c['h'] for c in certs}):
-            emit_bits([c for c in certs if c['h'] == h], os.path.join(d, 'H%d.lean' % h), bits)
-        emit_lifetimes_bits(certs, os.path.join(ROOT, 'FORS', 'Lifetimes%d.lean' % bits), bits)
+        # emit-bits BITS [ROOT] [--jobs N]: write FORS/Certificates/BitsBITS/H*.lean and FORS/LifetimesBITS.lean
+        jobs, argv = opt_jobs(sys.argv[2:])
+        bits = int(argv[0])
+        regen(argv[1] if len(argv) > 1 else ROOT, jobs, ('bits',), bits)
         print('written')
+    elif cmd == 'relayout':
+        # relayout FILE [--single]: write a certificate file in the text of emit (one module per height, as before the
+        # layout) as its modules (write_layout), and remove it
+        path = sys.argv[2]
+        text = open(path).read()
+        if text.rstrip().endswith('end FORS.Security.H0'):
+            for m in write_layout(path, text, single='--single' in sys.argv):
+                print(m)
+        else:
+            sys.exit('%s is not in the text of emit' % path)
     else:
         sys.exit(__doc__)

@@ -1,4 +1,7 @@
 import FORS.SmallBudget.Contact.Weights
+import FORS.SmallBudget.Contact.NearWitness
+import FORS.SmallBudget.Contact.PaidPotential
+import FORS.SmallBudget.Contact.RevealRate
 
 /-! **The FORS contact potential (A4).** A recorded FORS leaf query is a contact with weight
 `cw` (one if decided, `2^-128` while its written coordinate is unexposed). It is *settled*
@@ -195,22 +198,23 @@ theorem hitMass_le_offMass (s : State) (m : Message) :
 theorem offMass_untouched (s : State) (m : Message) (h : ∀ ρ, s.cache (blk parameter data m ρ) = none) :
     offMass parameter data s m = 0 := by
   unfold offMass
-  rw [gv_fresh landing_le_one _ (fun ρ => by simp [stOf, pcache_none_of (h ρ)])]
+  rw [gv_fresh landing_le_one _ (fun ρ => by simp [stOf, h ρ])]
   simp
 
 /-- The mass off the identity of a message sees the state only through its digest blocks. -/
 theorem offMass_congr {s s' : State} {m : Message}
-    (h : ∀ ρ call, s'.cache (pblk parameter data (m, ρ) call) = s.cache (pblk parameter data (m, ρ) call)) :
+    (h : ∀ ρ, s'.cache (blk parameter data m ρ) = s.cache (blk parameter data m ρ)) :
     offMass parameter data s' m = offMass parameter data s m := by
   have hst : stOf parameter data m s' = stOf parameter data m s := by
     funext ρ
-    simp only [stOf, pcache, h ρ]
+    simp only [stOf]
+    rw [h ρ]
   unfold offMass
   rw [hst]
 
 /-- The mass off the identity sees the state only through the digest blocks. -/
 theorem offMass_blocks {s s' : State}
-    (h : ∀ q call, s'.cache (pblk parameter data q call) = s.cache (pblk parameter data q call))
+    (h : ∀ q, s'.cache (pblk parameter data q firstCall) = s.cache (pblk parameter data q firstCall))
     (m : Message) : offMass parameter data s' m = offMass parameter data s m :=
   offMass_congr fun ρ => h (m, ρ)
 
@@ -229,11 +233,12 @@ theorem offMass_newPair (s : State) (p : Pair) (hp0 : s.cache (pblk parameter da
   set cinv := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hcinv
   set st := stOf parameter data p.1 s with hstdef
   have hst : st p.2 = .fresh := by
-    simp [hstdef, stOf, pcache_of_uncached parameter data hp0]
+    have h : s.cache (blk parameter data p.1 p.2) = none := hp0
+    simp [hstdef, stOf, h]
   set Gh := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .hit) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit with hGh
   set Gm := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .miss) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit with hGm
   have hpt : ∀ u, offMass parameter data (withPair parameter data s p u) p.1 =
-      if Landed parameter (pairIndex u) then (fun _ : View => cinv * Gh) (viewOf u)
+      if Landed parameter (blockIndex (u firstCall)) then (fun _ : View => cinv * Gh) (viewOf u)
       else cinv * Gm := by
     intro u
     unfold offMass
@@ -380,7 +385,7 @@ theorem psiF_newPair {Cmax Lmax : ℕ} (hfair : FairS wbar Cmax Lmax) (hQ : Qtot
   have hlam : pairE (fun u => lam Lmax (livePairs L (addPair K.p P p u)).length y) ≤ lam Lmax ℓ (y + 1) := by
     by_cases hlive : MsgLive L p.1
     · have hl : ∀ u, lam Lmax (livePairs L (addPair K.p P p u)).length y =
-          if Landed K.p (pairIndex u) then lam Lmax (ℓ + 1) y else lam Lmax ℓ y := by
+          if Landed K.p (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) y else lam Lmax ℓ y := by
         intro u
         unfold addPair livePairs
         split_ifs with hl
@@ -477,17 +482,21 @@ theorem psiF_ordinary (hMp : model.parse = HiddenGraph.parse K.p (candidateActiv
     intro r hr
     have hext := ordinaryStep_extends model x s r hr
     have hblocks := same_blocks (parameter := K.p) (data := data) hext (ordinaryStep_cache_ne model x s r hr) hnew
-    have hall := same_all_blocks (parameter := K.p) (data := data) hext (ordinaryStep_cache_ne model x s r hr) hnew
-      hB.pinv.whole
+    have hcalls : ∀ q : Pair, LandedIn K.p data s q → ∀ call,
+        r.2.cache (pblk K.p data q call) = s.cache (pblk K.p data q call) := by
+      intro q hq call
+      obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 (hB.pinv.all q hq call)
+      rw [hw]
+      exact hext.1 _ w hw
     have hcoin : coinRiskF K data r.2 Ms L y = coinRiskF K data s Ms L y := by
       unfold coinRiskF
-      simp only [offMass_blocks hall]
+      simp only [offMass_blocks hblocks]
     have hgrow : ∀ j, potNF K data wbar Fail r.2 P Ms L d j ≤ potNF K data wbar Fail s P Ms L d j := fun j =>
       potG_grow wbar 0 Fail witnessNear_props (fun _ _ _ h => h) hw ENNReal.zero_ne_top hext hblocks
-        (fun q _ call => hall q call) (fun q hq => (hB.pinv.mem q).1 hq) Ms L d le_rfl
+        hcalls (fun q hq => (hB.pinv.mem q).1 hq) Ms L d le_rfl
     have hcoinP : coinPotF K data r.2 Ms L y = coinPotF K data s Ms L y := by
       unfold coinPotF
-      simp only [offMass_blocks hall]
+      simp only [offMass_blocks hblocks]
     refine add_le_add (add_le_add (wsum_mono_g K (fun f => gA_mono R ?_ f) r.2) (le_of_eq hcoinP))
       (mul_le_mul_right (Finset.sum_le_sum fun j _ => hgrow j) _)
     rw [hC0]; unfold coefU; rw [hcoin]

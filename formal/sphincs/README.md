@@ -1,11 +1,10 @@
 # leanSPHINCS proofs in Lean 4
 
 **Status: the leanSphincs signer has 127 bits of classical SUF-CMA security in the random-oracle
-model in each of its configurations, at the signature limits below: one theorem per height, shape and kept
-subtree height (and forest size for the layered keys of 2^24 and 2^26), 39 in all, stated together in [Main.lean](LeanForest/Main.lean); the FORS variant has its own 39 in
-[FORS/Main.lean](FORS/Main.lean). Both also have 100 bits at larger limits, within 0.1% of the cover attack at
-100 bits (39 more theorems each, below).** The
-proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](LeanForest/Axioms.lean)
+model in each of its configurations, at the signature limits below: one theorem per height, shape, kept
+subtree height and FORS shape, 39 in all, stated together in [Main.lean](FORS/Main.lean). It also has
+100 bits at larger limits, within 0.1% of the cover attack at 100 bits (39 more theorems, below).** The
+proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](FORS/Axioms.lean)
 pins the main theorems to their axioms and checks that no declaration of the library uses another.
 
 **Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
@@ -13,91 +12,53 @@ with the public key, signatures and at most q hash queries outputs a seed x with
 probability at most q / 2^250 (`seed_secure`, [SeedGame/Main.lean](FORS/SeedGame/Main.lean); the
 game is [SeedGame/Statement.lean](FORS/SeedGame/Statement.lean)).
 
-**To audit the statement**, read three files: [Main.lean](LeanForest/Main.lean) (what is proved,
+**To audit the statement**, read three files: [Main.lean](FORS/Main.lean) (what is proved,
 `Secure127`, and the 39 theorems, e.g. `h24_pruned12`, then `requestedSecurity`, which collects
-them), [Scheme.lean](LeanForest/Scheme.lean) (the scheme and its parameters, `Params.pruned` and
-`Params.layered`) and [Statement.lean](LeanForest/Statement.lean) (the SUF-CMA game). Every
+them), [Scheme.lean](FORS/Scheme.lean) (the scheme and its parameters, `Params.pruned` and
+`Params.layered`) and [Statement.lean](FORS/Statement.lean) (the SUF-CMA game). Every
 other file is proof: [PROOF.md](PROOF.md) maps it.
 
-`LeanForest/` models the candidate for every height `h ≤ 28`, number of layers `d` and kept subtree
-height `b` (`Params`, [Scheme.lean](LeanForest/Scheme.lean)): an index of `h` bits; a hypertree of
+`FORS/` models the scheme for every height `h ≤ 28`, number of layers `d`, kept subtree height `b`
+and FORS shape (`Params`, [Scheme.lean](FORS/Scheme.lean)): an index of `h` bits; a hypertree of
 `d` layers of WOTS+C keys (64 chains of four positions, target sum 128), whose layers below the top
-share one height `ℓ ≥ 6` (`lowerHeight`) and whose top layer has the rest; a two-level WOTS forest of `T ≤ 8` trees (its coordinates, `forestCoords`) as the few-time signature; one
-message-digest call; and pruning of the top layer with surrogate siblings. A pruned key is `d = 1`,
-`b ≤ h` (`b = h` is the full key); a layered key keeps everything, `b = h`, `d ≥ 2`. No tree of the
-forest has a root hash and the forest key is not hashed: the WOTS+C encoding of the bottom layer
-absorbs its 2T nodes with the counter last, and the encoding of a higher layer the root of the
-tree below. Every hash input is in the layout of FIPS 205: the 16-byte public parameter P (FIPS 205's
-PK.seed), FIPS 205's 32-byte address ADRS (big endian: the layer counted from the bottom, the tree,
-the type, the key pair, the chain address or tree height, the hash address or tree index) and the
-payload; types 0 to 6 are FIPS 205's, 7 is the WOTS+C encoding, 8 to 17 are this scheme's (18,
-`roots`, exists in the model and is never hashed). The forest,
-tuned for speed, hashes the address in FIPS 205's 22-byte compressed form ADRSc with every hash,
-Keccak-256 included; the FORS variant keeps FIPS 205's full ADRS with Keccak-256. In the forest, one hash
-of the seed gives two secrets, the two 16-byte halves of its output, and the signer derives R0 and the
-step δ from one hash H(P ‖ ADRS(9) ‖ seed ‖ m) per message and tries R0, R0 + δ, R0 + 2δ, … until the digest index
-lands in the kept subtree, as the Rust signer does, so a repeated request returns the same
-signature. δ is odd, so the walk does not come back within 2^128 attempts (`walk_iterate_ne`), and
-secret, so a signature does not tell which randomizers were rejected before it. The SUF-CMA game is
-[Statement.lean](LeanForest/Statement.lean): for every adversary, if the whole game makes q ≥ 1 hash
+share one height `ℓ ≥ 6` (`lowerHeight`) and whose top layer has the rest; FORS of `k` trees of `2^a`
+leaves (`forsTrees`, `forsHeight`) as the few-time signature, its key one hash of the `k` roots; a
+message digest of one or two calls (FIPS 205's H_msg in counter mode, the index first); and pruning of
+the top layer with surrogate siblings. A pruned key is `d = 1`, `b ≤ h` (`b = h` is the full key); a layered key
+keeps everything, `b = h`, `d ≥ 2`. Every tweakable hash input is in the layout of FIPS 205: the
+16-byte public parameter P (FIPS 205's PK.seed), FIPS 205's 32-byte address ADRS (big endian: the
+layer counted from the bottom, the tree, the type, the key pair, the chain address or tree height,
+the hash address or tree index) and the payload; types 0 to 6 are FIPS 205's, 7 is the WOTS+C
+encoding, 11 the surrogate. The key derivations, the randomizer and the digest calls have no address,
+as in leanVM's leanSPHINCS. The layout is leanVM's leanSPHINCS (PK.seed and SK.prf from the seed,
+FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts are derived two
+per hash (32 derivations per one-time key), the digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
+randomizer last, and the digest puts the index first, so that a grinding attempt is one hash and
+P ‖ root ‖ m one SHA-256 or BLAKE2s block per message ([FORS.md](FORS.md)). The signer derives R0 and the step δ from
+one randomizer hash H(SK.prf ‖ P ‖ M') per message and tries R0, R0 + δ, R0 + 2δ, … until the digest
+index lands in the kept subtree, so a repeated request returns the same signature. δ is odd, so the
+walk does not come back within 2^128 attempts (`walk_iterate_ne`), and secret, so a signature does
+not tell which randomizers were rejected before it. The SUF-CMA game is
+[Statement.lean](FORS/Statement.lean): for every adversary, if the whole game makes q ≥ 1 hash
 queries in total (the adversary's, and those of keygen, signing and verification), a forgery has
 probability at most q / 2^127.
 
 The proof is the same for every hash: the random oracle stands for Keccak-256, BLAKE2s or SHA-256,
-and only the costs depend on the hash ([Scheme/VerificationCost.lean](LeanForest/Scheme/VerificationCost.lean),
-[Configurations.lean](LeanForest/Configurations.lean)). So the 30 configurations of the candidate
+and only the costs depend on the hash ([Scheme/VerificationCost.lean](FORS/Scheme/VerificationCost.lean),
+[Configurations.lean](FORS/Configurations.lean)). So the 30 configurations of the scheme
 (5 lifetimes, 2 shapes, 3 hashes) take 39 lifetime theorems (per lifetime: the full key, six kept subtree
 heights, five at 2^24, and the layered key, below), 10 size theorems and 30 cost theorems.
 
-The scheme, the digest layout, the codeword table, the costs and the forest are documented in
-[FOREST.md](FOREST.md); the proof route and the modeling differences with the Rust code are in
-[PROOF.md](PROOF.md). `FORS/` is the same proof with FORS (24 trees of height 10; 19 and 23 trees of
-height 9 for the layered keys of 2^24 and 2^26) as the
-few-time signature, and with leanVM's leanSPHINCS derivations: from the same 32-byte seed, its
-default configuration (2^30, layered, Keccak-256) gives leanVM's public keys and signatures byte for
-byte (one PRF call per secret, PK.seed and SK.prf from the seed, FIPS 205's PRF_msg and H_msg). What
-FORS changes, and what that changes in the proof, is in [FORS.md](FORS.md).
+The scheme, its hash inputs, the digest layout and the costs are documented in [FORS.md](FORS.md);
+the proof route and the modeling differences are in [PROOF.md](PROOF.md).
 
 ## Proved lifetimes
 
-Signature limits N with 127 bits (one theorem each in [Main.lean](LeanForest/Main.lean), e.g.
-`h24_pruned12`). A pruned key has height h = log2(lifetime) − 4; the layered key of each lifetime is 10 + 7 + 7
-(h = 24) up to 2^28, then 10 + 8 + 8 and 10 + 9 + 9, with a forest of 6 and 7 trees at 2^24 and 2^26 (8
-otherwise).
-
-| lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2^24 | 20 | 19,830,000 | — | 371,400 | 191,200 | 98,480 | 26,080 | 6,926 | 26,670,000 |
-| 2^26 | 22 | 81,860,000 | 21,760,000 | 405,300 | 208,500 | 107,200 | 28,410 | 7,514 | 144,300,000 |
-| 2^28 | 24 | 336,700,000 | 23,830,000 | 441,500 | 226,800 | 116,600 | 30,810 | 8,154 | 336,700,000 |
-| 2^30 | 26 | 1,381,000,000 | 26,030,000 | 480,100 | 246,900 | 126,900 | 33,480 | 8,830 | 1,381,000,000 |
-| 2^32 | 28 | 5,634,000,000 | 28,350,000 | 522,000 | 267,900 | 137,400 | 36,190 | 9,541 | 5,634,000,000 |
-
-As a share of the lifetime in the cover model (the attack that covers a forest instance; at h = 24
-the best known attack, with the WOTS+C unit-neighbour route, is 91–100% of it; FOREST.md):
-
-| lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2^24 | 20 | 88.2% | — | 83.4% | 82.6% | 81.9% | 80.6% | 79.5% | 60.0% |
-| 2^26 | 22 | 91.0% | 89.2% | 84.3% | 83.6% | 82.8% | 81.5% | 80.2% | 85.6% |
-| 2^28 | 24 | 93.5% | 90.3% | 85.2% | 84.4% | 83.7% | 82.3% | 81.1% | 93.5% |
-| 2^30 | 26 | 95.9% | 91.3% | 86.1% | 85.4% | 84.7% | 83.2% | 81.9% | 95.9% |
-| 2^32 | 28 | 97.8% | 92.1% | 87.1% | 86.3% | 85.4% | 83.9% | 82.6% | 97.8% |
-
-The full key lasts about 21.45 · 2^h signatures in the cover model; a layered key of 8 trees has the
-same limit, since the proof only charges its smaller key generation. The lighter layered keys of 2^24 and 2^26
-are proved further from their cover attack than the 8-tree layered keys (60.0% and 85.6%, against 93.5–97.8%), still well above 2^24 and 2^26. A pruned key loses less than its
-pruning factor 2^(h−b): the forger must land in the kept subtree as well.
-
-These figures do not depend on how the signer picks its randomizer. The proof fixes the steps δ of
-all messages and averages only the starts R0 (`Det.forgeAdvantage_le_seedFree`): the bound holds
-for every table of steps, as if the forger knew them.
-
-## Proved lifetimes, FORS variant
-
-The same statement for the `FORS` library ([FORS.md](FORS.md)): one
-theorem per height, shape, kept subtree height and FORS shape in [Main.lean](FORS/Main.lean), 39 in all, collected by
-`requestedSecurity`, with [Axioms.lean](FORS/Axioms.lean) pinning them to the same three axioms.
+Signature limits N with 127 bits (one theorem each in [Main.lean](FORS/Main.lean), e.g.
+`h24_pruned12`, collected by `requestedSecurity`). A pruned key has height h = log2(lifetime) − 4 and
+FORS of 24 trees of height 10; the layered key of each lifetime is 10 + 7 + 7 (h = 24) up to 2^28, then
+10 + 8 + 8 and 10 + 9 + 9, with 19 and 23 trees of height 9 at 2^24 and 2^26 (`h24_layered_k19`,
+`h24_layered_k23`) and 24 trees of height 10 otherwise.
 
 | lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -107,48 +68,48 @@ theorem per height, shape, kept subtree height and FORS shape in [Main.lean](FOR
 | 2^30 | 26 | 1,182,000,000 | 22,750,000 | 419,700 | 215,400 | 110,500 | 29,130 | 7,677 | 1,182,000,000 |
 | 2^32 | 28 | 4,731,000,000 | 24,710,000 | 455,600 | 233,500 | 119,800 | 31,600 | 8,313 | 4,731,000,000 |
 
-These are 82.7–98.3% of the FORS cover attack, in every configuration a larger share than the forest's limit is
-of the forest's attack. They are 11–16% below the forest's limits, except for the layered keys of 2^24 and 2^26
-(19×9 and 23×9 against forests of 6 and 7 trees): 37% and 49% below. The layered key of 2^24 is proved
-through a third route between the small and the large one, the survival-weighted route
-(`ForsPotential.det_bitsF3`, [FORS.md](FORS.md)).
+As a share of the lifetime in the FORS cover model (the attack that covers every one of the `k`
+trees; `scripts/scheme.py`, `fors_log2_lifetime`):
+
+| lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2^24 | 20 | 93.9% | — | 88.0% | 87.1% | 86.1% | 84.4% | 82.7% | 85.5% |
+| 2^26 | 22 | 96.0% | 94.5% | 88.7% | 87.7% | 86.7% | 84.9% | 83.2% | 88.6% |
+| 2^28 | 24 | 97.4% | 95.0% | 89.4% | 88.4% | 87.3% | 85.4% | 83.9% | 97.4% |
+| 2^30 | 26 | 98.2% | 95.6% | 89.9% | 88.9% | 87.9% | 86.1% | 84.3% | 98.2% |
+| 2^32 | 28 | 98.3% | 96.2% | 90.6% | 89.5% | 88.5% | 86.8% | 84.9% | 98.3% |
+
+A layered key of 24 trees of height 10 has the full key's limit, since the proof only charges its
+smaller key generation. The layered keys of 2^24 and 2^26, with lighter FORS at h = 24 (10 + 7 + 7):
+
+| FORS | lifetime | limit | cover attack | share |
+| --- | ---: | ---: | ---: | ---: |
+| 19 trees of height 9 | `2^24` | 16,777,216 | 19,630,036 | 85.5% |
+| 23 trees of height 9 | `2^26` | 73,380,000 | 82,781,654 | 88.6% |
+
+With 1 and 4.4 signatures per instance, their limits are a smaller share of the cover attack than
+the 24×10 layered key of the same height (97.4%). The layered key of 2^24 is proved through a third
+route between the small and the large one, the survival-weighted route (`ForsPotential.det_bitsF3`,
+[PROOF.md](PROOF.md)). A pruned key loses less than its pruning factor 2^(h−b): the forger must land
+in the kept subtree as well.
+
+These figures do not depend on how the signer picks its randomizer. The proof fixes the steps δ of
+all messages and averages only the starts R0 (`Det.forgeAdvantage_le_seedFree`): the bound holds
+for every table of steps, as if the forger knew them.
 
 ## Proved lifetimes at 100 bits
 
 The same claim at a lower target, `Secure100` (forgery probability at most `q / 2^100`), for the same 39
-configurations of each variant: `requestedSecurity100` in [Main.lean](LeanForest/Main.lean) and in
-[FORS/Main.lean](FORS/Main.lean), one theorem each (e.g. `h24_pruned12_100`). A target of 100 bits
-constrains only the budgets `q < 2^100`, which the small route alone covers: `ForestPotential.det_bitsS`
-([Certificates/ClosingBits](LeanForest/Certificates/ClosingBits.lean), and `ForsPotential.det_bitsS` for
-FORS) is the small-route bound `det_smallF` compared with `q / 2^bits` instead of `q / 2^127`, with one
-rational check per configuration (`checkSmallS`, [Certificates/Bits100](LeanForest/Certificates/Bits100)).
-The generic searches that cost the 127-bit proofs up to 20% (about `2^-127` per query) are `2^-27` of
-this budget, so the limits are the cover attack at 100 bits to within 0.1%: the signature count at
-which one digest query covers an instance with probability `2^-100` (Poisson loads for the forest,
-exact binomial loads for FORS). The moment tables reach `n ≤ 255` signatures per instance for these
-loads.
-
-Forest:
-
-| lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2^24 | 20 | 59,850,000 | — | 1,135,000 | 585,900 | 302,300 | 80,480 | 21,410 | 303,300,000 |
-| 2^26 | 22 | 239,400,000 | 63,890,000 | 1,209,000 | 624,000 | 321,900 | 85,650 | 22,770 | 603,400,000 |
-| 2^28 | 24 | 957,700,000 | 68,150,000 | 1,287,000 | 664,200 | 342,600 | 91,100 | 24,210 | 957,700,000 |
-| 2^30 | 26 | 3,830,000,000 | 72,650,000 | 1,370,000 | 706,700 | 364,400 | 96,860 | 25,730 | 3,830,000,000 |
-| 2^32 | 28 | 15,320,000,000 | 77,400,000 | 1,457,000 | 751,500 | 387,400 | 102,900 | 27,340 | 15,320,000,000 |
-
-As a share of the cover attack at 100 bits:
-
-| lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2^24 | 20 | 99.99% | — | 99.97% | 99.99% | 99.98% | 99.99% | 99.99% | 100.00% |
-| 2^26 | 22 | 99.99% | 99.99% | 99.96% | 99.99% | 99.99% | 100.00% | 99.97% | 99.99% |
-| 2^28 | 24 | 100.00% | 99.99% | 99.94% | 99.99% | 100.00% | 100.00% | 99.98% | 100.00% |
-| 2^30 | 26 | 99.97% | 99.99% | 99.97% | 100.00% | 100.00% | 100.00% | 99.98% | 99.97% |
-| 2^32 | 28 | 99.97% | 99.99% | 99.95% | 99.99% | 99.99% | 99.96% | 100.00% | 99.97% |
-
-FORS variant:
+configurations: `requestedSecurity100` in [Main.lean](FORS/Main.lean), one theorem each
+(e.g. `h24_pruned12_100`). A target of 100 bits constrains only the budgets `q < 2^100`, which the
+small route alone covers: `ForsPotential.det_bitsS`
+([Certificates/ClosingBits](FORS/Certificates/ClosingBits.lean)) is the small-route bound `det_smallF`
+compared with `q / 2^bits` instead of `q / 2^127`, with one rational check per configuration
+(`checkSmallS`, [Certificates/Bits100](FORS/Certificates/Bits100)). The generic searches of the
+127-bit proofs (about `2^-127` per query) are `2^-27` of this budget, so the limits are the cover
+attack at 100 bits to within 0.1%: the signature count at which one digest query covers an instance
+with probability `2^-100` (exact binomial loads). The moment tables reach `n ≤ 255` signatures per
+instance for these loads.
 
 | lifetime | h | full key (b = h) | b = 20 | b = 14 | b = 13 | b = 12 | b = 10 | b = 8 | layered (h ≥ 24) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -172,46 +133,61 @@ As a share of the FORS cover attack at 100 bits:
 
 | Claim | Theorem / file |
 | --- | --- |
-| **127-bit SUF-CMA security at the limits above** | `requestedSecurity`, [Main](LeanForest/Main.lean) |
-| **100-bit SUF-CMA security at the limits at 100 bits** | `requestedSecurity100`, [Main](LeanForest/Main.lean) |
-| At `bits ≤ 127` bits, one small-route check at `qh ≥ 2^bits − 1` suffices | `ForestPotential.det_bitsS`, [Certificates/ClosingBits](LeanForest/Certificates/ClosingBits.lean); certificates in [Certificates/Bits100](LeanForest/Certificates/Bits100) |
-| The bound follows from rational checks on two budget routes, for any height, shape and hash | `ForestPotential.det_bitsFH`, [Certificates/Closing](LeanForest/Certificates/Closing.lean); certificates in [Certificates](LeanForest/Certificates) |
-| The deterministic signer reduces to a seed-free game of an adversary that never repeats a message | `Det.forgeAdvantage_le_seedFree`, [Reduction/SeedElimination](LeanForest/Reduction/SeedElimination.lean) |
-| An accepted forgery is classified layer by layer, from the top | `SignatureWitness.accepted_full_classification`, [Classification/Accepted](LeanForest/Classification/Accepted.lean) |
-| Key generation makes exactly 226·2^k + 2(t − k) hash calls (top layer of height t, kept height k) | `Prefix.hashCalls_keygenFromSeed`, [GraphView/HashCalls](LeanForest/GraphView/HashCalls.lean) |
-| The digest's index and the 26-bit field of each of the T trees are a bijection of its h + 26T bits | `fullDigestView_bijective`, [Scheme/DigestView](LeanForest/Scheme/DigestView.lean) |
-| A successful seeded signature verifies | `Completeness.correct`, [Scheme/Correctness](LeanForest/Scheme/Correctness.lean) |
-| Computed subtree and surrogate path recover the root, at every layer | `Completeness.eval_treeFold_pruned_path`, [Scheme/Pruning](LeanForest/Scheme/Pruning.lean) |
-| Serialized signature length = 16 + 352·T + 1028·d + 16·h bytes | `signature_size`, [Scheme/Layout](LeanForest/Scheme/Layout.lean) |
-| An accepted verification costs exactly `verifyCost` compressions of each hash (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](LeanForest/Scheme/VerificationCost.lean) |
-| The size and the three verification costs of each of the 10 shapes | [Configurations](LeanForest/Configurations.lean) |
+| **127-bit SUF-CMA security at the limits above** | `requestedSecurity`, [Main](FORS/Main.lean) |
+| **100-bit SUF-CMA security at the limits at 100 bits** | `requestedSecurity100`, [Main](FORS/Main.lean) |
+| **Proof of seed: a seed of a given public key is found with probability at most q / 2^250** | `seed_secure`, [SeedGame/Main](FORS/SeedGame/Main.lean) |
+| At `bits ≤ 127` bits, one small-route check at `qh ≥ 2^bits − 1` suffices | `ForsPotential.det_bitsS`, [Certificates/ClosingBits](FORS/Certificates/ClosingBits.lean); certificates in [Certificates/Bits100](FORS/Certificates/Bits100) |
+| The bound follows from rational checks on two budget routes, for any height, shape, FORS shape and hash | `ForsPotential.det_bitsFH`, [Certificates/Closing](FORS/Certificates/Closing.lean); certificates in [Certificates](FORS/Certificates) |
+| … or on three routes, the survival-weighted one between them | `ForsPotential.det_bitsF3`, [SWRoute/Closing](FORS/SWRoute/Closing.lean); certificate [Certificates/H24SW](FORS/Certificates/H24SW.lean) |
+| The deterministic signer reduces to a seed-free game of an adversary that never repeats a message | `Det.forgeAdvantage_le_seedFree`, [Reduction/SeedElimination](FORS/Reduction/SeedElimination.lean) |
+| An accepted forgery is classified layer by layer, from the top | `SignatureWitness.accepted_full_classification`, [Classification/Accepted](FORS/Classification/Accepted.lean) |
+| Key generation makes exactly 226·2^k + 2(t − k) + 1 hash calls (top layer of height t, kept height k) | `Prefix.hashCalls_keygenFromSeed`, [GraphView/HashCalls](FORS/GraphView/HashCalls.lean) |
+| The digest's index, its `k` leaves and its unread bits are a bijection of the digest | `digestSplit_bijective`, [Scheme/DigestView](FORS/Scheme/DigestView.lean) |
+| A successful seeded signature verifies | `Completeness.correct`, [Scheme/Correctness](FORS/Scheme/Correctness.lean) |
+| Computed subtree and surrogate path recover the root, at every layer | `Completeness.eval_treeFold_pruned_path`, [Scheme/Pruning](FORS/Scheme/Pruning.lean) |
+| Serialized signature length = 16 + 16·k·(a + 1) + 1028·d + 16·h bytes | `signature_size`, [Scheme/Layout](FORS/Scheme/Layout.lean) |
+| An accepted verification costs exactly `verifyCost` compressions of each hash (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](FORS/Scheme/VerificationCost.lean) |
+| The size and the three verification costs of each of the 10 shapes | [Configurations](FORS/Configurations.lean) |
 
 ## Build
 
 ```sh
 cd formal/sphincs
 env LEAN_NUM_THREADS=1 nice -n 19 lake exe cache get
-env LEAN_NUM_THREADS=1 nice -n 19 lake build LeanForest FORS
+env LEAN_NUM_THREADS=1 nice -n 19 lake build FORS
 ```
 
-No `sorry`, `native_decide`, or new axioms are used. The certificates of one height take about
-30–50 s and 1 GB of memory (forest), or 2.5–4 min and 7 GB (FORS); those at 100 bits, 30–55 s.
+No `sorry`, `native_decide`, or new axioms are used. A build from scratch takes about 2.5 min on 128
+cores (it was 6 min): the certificate checks depend only on the checker definitions
+([Checkers/](FORS/Checkers)), not on the proof, and each configuration's checks are split into small
+modules (`Certificates/H<h>/<config>/{Data,Small,Checks<i>,SW}.lean`, collected by
+`Certificates/H<h>.lean`), so they run in parallel with the proof chain.
 
-The numeric certificates are generated by `python3 scripts/forest_certificates.py emit` (pure
-Python, exact rationals), which rewrites `LeanForest/Certificates/H*.lean` and
-`LeanForest/Lifetimes.lean` (one proof per configuration; [Main.lean](LeanForest/Main.lean), written
-by hand, states them); the kernel re-checks them with `decide +kernel` during the build.
-`python3 scripts/fors_certificates.py emit-lifetimes` does the same for `FORS`, with the three-route
-certificate `Certificates/H24SW.lean` (plain emit writes only the certificates), from the closed-form moments of a FORS tree instead of a codeword table. `scripts/forest_table.py` writes the codeword table.
-`emit-bits 100` (both scripts) writes the certificates at 100 bits, `Certificates/Bits100/H*.lean` and
-`Lifetimes100.lean`, from the limits `PARAMS_BITS` that `maxn-bits` found.
-`lake env lean scripts/Reach.lean` writes `reach.txt`, which declarations the pinned theorems and
-the cited names reach; `python3 scripts/doc_check.py` then checks that these docs cite only existing
-files and Lean names.
+The numeric certificates are generated by `python3 scripts/fors_certificates.py regen [ROOT] [--jobs N]`
+(Python with numpy and scipy for the float searches; the certificates are exact rationals, from the
+closed-form moments of a FORS tree). It writes `FORS/Certificates/H*`, the three-route certificate
+`FORS/Certificates/H24SW*` (its chain is pinned in `scripts/sw_chains.json`), the certificates at 100
+bits (`Certificates/Bits100/`) and `FORS/Lifetimes.lean`, `FORS/Lifetimes100.lean` (one proof per
+configuration; [Main.lean](FORS/Main.lean), written by hand, states them), in about 1.5 min on 128
+cores; the searches are cached in scripts/.fors_cache.json (not committed), so after a change of a constant such as
+the key-generation credit only the cover chains are redone. The float searches can pick different (equally
+valid) options on another machine, so the files may differ byte for byte; the kernel re-checks them
+with `decide +kernel` during the build. The subcommands emit, emit-lifetimes and emit-bits write parts of
+the same output; maxn and maxn-bits find the limits.
+
+Imports between `FORS` modules are kept minimal by `python3 scripts/shake_fors.py --run` (after a
+`lake build`; it builds `scripts/shake/`, a shake that also reads proofs, and leaves Mathlib and VCVio
+imports alone); rerun it after adding modules, and record any import it gets wrong in
+`scripts/shake_fors.json`. `python3 scripts/critpath.py . TIMES` gives the build's critical path from
+the per-module times of a `lake build` log.
+
+`lake env lean scripts/Reach.lean` writes `reach.txt`, which declarations the pinned theorems and the
+cited names reach; `python3 scripts/doc_check.py` then checks that these docs cite only existing files
+and Lean names.
 
 ## Credit
 
-`LeanForest` and `FORS` adapt the security proof of leanVM's three-layer scheme
+`FORS` adapts the security proof of leanVM's three-layer scheme
 ([leanVM](https://github.com/leanEthereum/leanVM) at commit `b7a107256`, MIT OR Apache-2.0, see
 [licenses](../../licenses)); that proof, the `SphincsSecurity` library, is in this repository's
 history at commit `7269bd3`.

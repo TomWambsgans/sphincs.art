@@ -1,4 +1,4 @@
-import FORS.Scheme.Uniform
+import FORS.Scheme
 
 /-! Exact probability that a fresh message digest lands in the kept subtree. -/
 

@@ -1,6 +1,9 @@
 import FORS.SWRoute.ContactPot
 import FORS.SWRoute.Release
 import FORS.SWRoute.StepsBase
+import FORS.CoverPotential.StartValue
+import FORS.SWRoute.ContactAcct
+import FORS.SWRoute.SignBound
 
 /-! **The contact potential A4' pays the kill account.** The potential of a state is the sum, over
 its decided FORS contacts, of the contact's coefficient (the reveal rate of the remaining

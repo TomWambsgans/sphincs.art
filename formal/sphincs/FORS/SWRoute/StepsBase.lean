@@ -1,4 +1,6 @@
 import FORS.SWRoute.State
+import FORS.LargeBudget.SurvivalWeight
+import FORS.SmallBudget.Contact.Bound
 
 /-! **The SW route: basic facts of its state.** The bad set only grows along the run, so the weight
 `weightA` is at most the survival weight and a supermartingale of every step; a fresh digest block

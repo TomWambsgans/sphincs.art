@@ -74,7 +74,7 @@ jobs:
             Auto-built on every push to `main`.
 
             `leanSPHINCS.pdf` is the note describing the leanSphincs candidate,
-            `slides.pdf` the talk on the WOTS forest and the privacy of a pruned key.
+            `slides.pdf` the talk on the privacy of a pruned key.
           make_latest: false
           files: |
             leanSPHINCS.pdf

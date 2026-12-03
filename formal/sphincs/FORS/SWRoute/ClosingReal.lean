@@ -15,28 +15,8 @@ open HiddenDebt
 
 /-! ### Rational side conditions -/
 
-/-- The rational second-order saturation bound. -/
-def satUpQ (ρ x : ℚ) : ℚ := ρ * x - ρ * (ρ - 1) * x ^ 2 / 2
-
-/-- The rational coin bound at budget `q`. -/
-def coinQ (q : ℕ) : ℚ := ((q : ℚ) / 2 ^ 128) ^ 2 / 2 ^ 30 + ((q : ℚ) / 2 ^ 128) / 2 ^ 100 + 1 / 2 ^ 180
-
-/-- The contact coefficient: the reveal rate `N / (2^b 2^a)` and the cap `m` of the own-leaf near
-forecast. -/
-def cUQ (b a N : ℕ) (m : ℚ) : ℚ := (N : ℚ) / (2 ^ b * 2 ^ a) + m
-
-/-- **The side conditions, rationally**, at `x` with contact coefficient `cU`. -/
-def checkNumSW (ρ β δ x cU : ℚ) : Bool :=
-  decide (0 ≤ x) && decide (x ≤ 1 / 8) && decide (3 / 2 ≤ ρ) && decide (ρ ≤ 2) &&
-    decide (1 / 2 ≤ (ρ - 1) * (1 - ρ * x)) &&
-    decide (4032 * (2 - ρ) * x / (1 - x) ≤ ρ - 1) &&
-    decide (2 - ρ ≤ (1 - x) ^ 65) &&
-    decide (1 + (3 - ρ) * x / (1 - x) + cU / (1 - x) ^ 3 ≤ ρ) &&
-    decide (0 ≤ cU) && decide (0 ≤ β) &&
-    decide (β ≤ ρ / (1 + (ρ - 1) * x / (1 - x))) &&
-    decide (β ≤ 2 * (1 - x)) && decide (β ≤ 3 * (1 - x) ^ 2) &&
-    decide (β ≤ 66 * (1 - x) ^ 65) && decide (β ≤ 67 * (1 - x) ^ 66) &&
-    decide ((1 - ρ * x + ρ * (ρ - 1) * x ^ 2 / 2) * (2 - ρ) * x / (1 - x) ≤ δ)
+/-! The definitions of this module that the certificates evaluate (`satUpQ`, `coinQ`, `cUQ`, `checkNumSW`,
+`swMainQ`) are in `Checkers/SWRoute.lean`, which imports no proof. -/
 
 theorem checkNumSW_sound {ρ β δ x cU : ℚ} (h : checkNumSW ρ β δ x cU = true) :
     SWNumeric (ρ : ℝ) (β : ℝ) (δ : ℝ) (x : ℝ) (cU : ℝ) := by
@@ -48,12 +28,6 @@ theorem checkNumSW_sound {ρ β δ x cU : ℚ} (h : checkNumSW ρ β δ x cU = t
   have r13 := c h13; have r14 := c h14; have r15 := c h15; have r16 := c h16
   push_cast at r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16
   exact ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16⟩
-
-/-- The main inequality of an entry `[qa, qb]` with cover bound `BC`, near bound `BN`, forecast tail
-`Pb`, keygen credit `K` and limit `N`. -/
-def swMainQ (K N qa qb : ℕ) (ρ δ BC BN Pb : ℚ) : Bool :=
-  decide (satUpQ ρ ((qa : ℚ) / 2 ^ 128) + (qb : ℚ) * BC + δ * ((qb : ℚ) * BN) + coinQ qb +
-      (qb : ℚ) / 2 ^ 128 * Pb + ((qb : ℚ) + K + N) / 2 ^ 200 ≤ 2 * ((qa : ℚ) / 2 ^ 128) + (K : ℚ) / 2 ^ 127)
 
 /-! ### The real form of an entry -/
 

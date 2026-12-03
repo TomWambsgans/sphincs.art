@@ -1,9 +1,9 @@
 import FORS.Scheme.Bytes
+import FORS.Scheme.Lemmas
 
 /-! The signature's byte layout: the randomizer, then per FORS tree the secret and the `a` auth
 nodes, then per layer from the bottom up the WOTS+C counter (big-endian), chain values and
-authentication path: leanVM's `LeanSphincsSignature::to_bytes`, and the forest's layout
-(`crates/sphincs/src/scheme.rs::Signature::to_bytes`) with FORS in place of the forest. -/
+authentication path: leanVM's `LeanSphincsSignature::to_bytes`. -/
 
 namespace FORS
 

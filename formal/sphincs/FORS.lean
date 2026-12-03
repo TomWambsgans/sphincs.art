@@ -164,6 +164,10 @@ import FORS.Certificates.Bits100.H22
 import FORS.Certificates.Bits100.H24
 import FORS.Certificates.Bits100.H26
 import FORS.Certificates.Bits100.H28
+import FORS.Checkers.Basic
+import FORS.Checkers.Covers
+import FORS.Checkers.Options
+import FORS.Checkers.SWRoute
 import FORS.Certificates.Build
 import FORS.Certificates.Closing
 import FORS.Certificates.ClosingBits

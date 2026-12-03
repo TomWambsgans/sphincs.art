@@ -1,4 +1,6 @@
-import FORS.SeedGame.Wald
+import FORS.Reduction.InternalizeGame
+import FORS.Reduction.SeedFreeGame
+import FORS.SeedGame.Collision
 
 /-!
 # Proof of seed: from the graph view back to a uniform table
@@ -32,7 +34,7 @@ noncomputable def leafComp (parameter : PublicParameter) (lay : Layer) (tree : T
     (leaf : LeafIndex) (secrets : Secrets) : OracleComp HashSpec Digest := do
   let ends ← sequenceFin fun chainIdx =>
     (chainWalk parameter lay tree leaf chainIdx 0 (chainLength - 1)
-      (secrets (.ots lay tree leaf chainIdx)) : OracleComp HashSpec Digest)
+      (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))) : OracleComp HashSpec Digest)
   leafHash parameter lay tree leaf ends
 
 noncomputable def nodeComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
@@ -182,9 +184,9 @@ theorem fixedRom_collComp_congr {g g' : QueryImpl HashSpec Id} {parameter : Publ
 
 /-! ### The public root, and the transfer -/
 
-/-- The material's secrets: one per seed derivation. -/
-def materialSecrets (material : Material) : Secrets :=
-  secretsOfOutputs (fun domain => material.2 (posOf domain))
+/-- The material's secrets: the answer of every seed derivation. -/
+noncomputable def materialSecrets (material : Material) : Secrets :=
+  secretsOfOutputs (fun domain => derivedOutput material.2 (derivationOf domain))
 
 theorem tweak_not_seedHit (seed : MasterSeed) (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) : ¬SeedGuess.SeedHit (tweakableHashInput parameter domain payload) seed := by
@@ -209,9 +211,9 @@ theorem honest_root (material : Material) (answers : CanonicalGraphLabels) (tabl
   have hsecrets : secretsOf (sampleFn material seed prf answers table) (SeedModel.parameter material)
       seed = materialSecrets material := by
     funext domain
-    have h := (sample_agreement material seed prf answers table).2 (posOf domain)
-    simp only [secretInput] at h
-    rw [secretDomain_posOf] at h
+    have h := (sample_agreement material seed prf answers table).2 (derivationOf domain)
+    simp only [derivationInput] at h
+    rw [derivationDomain_derivationOf] at h
     simp only [secretsOf, materialSecrets, secretsOfOutputs]
     rw [h]
   rw [hsecrets]
@@ -276,24 +278,36 @@ theorem probEvent_collComp (g : QueryImpl HashSpec Id) (parameter : PublicParame
 noncomputable local instance transferOutputsSampleable : SampleableType SecretOutputs :=
   secretOutputsSampleableType
 
-/-- Reindexing the material's secret outputs by seed derivation keeps them uniform. -/
-theorem evalDist_reindex :
-    𝒟[(fun outputs : SecretOutputs => fun domain => outputs (posOf domain)) <$>
-        ($ᵗ SecretOutputs : ProbComp SecretOutputs)] = 𝒟[($ᵗ Outputs : ProbComp Outputs)] := by
+noncomputable local instance transferDerivedSampleable : SampleableType DerivedOutputs :=
+  derivedOutputsSampleableType
+
+/-- Reindexing a uniform table of derivation answers by seed derivation keeps it uniform. -/
+theorem evalDist_reindexDerived :
+    𝒟[(fun table : DerivedOutputs => fun domain => table (derivationOf domain)) <$>
+        ($ᵗ DerivedOutputs : ProbComp DerivedOutputs)] = 𝒟[($ᵗ Outputs : ProbComp Outputs)] := by
   refine evalDist_map_uniform_of_fiber _ 1 fun w => ?_
   rw [Finset.card_eq_one]
-  refine ⟨fun position => w (SeedModel.secretDomain position), ?_⟩
-  ext outputs
+  refine ⟨fun derivation => w (derivationDomain derivation), ?_⟩
+  ext table
   simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
   constructor
   · rintro rfl
-    funext position
-    show outputs position = outputs (posOf (SeedModel.secretDomain position))
-    rw [posOf_secretDomain]
+    funext derivation
+    show table derivation = table (derivationOf (derivationDomain derivation))
+    rw [derivationOf_derivationDomain]
   · rintro rfl
     funext domain
-    show w (SeedModel.secretDomain (posOf domain)) = w domain
-    rw [secretDomain_posOf]
+    show w (derivationDomain (derivationOf domain)) = w domain
+    rw [derivationDomain_derivationOf]
+
+/-- The answers of the derivations of uniform material, by seed derivation, are uniform. -/
+theorem evalDist_reindex :
+    𝒟[(fun outputs : SecretOutputs => fun domain => derivedOutput outputs (derivationOf domain)) <$>
+        ($ᵗ SecretOutputs : ProbComp SecretOutputs)] = 𝒟[($ᵗ Outputs : ProbComp Outputs)] := by
+  rw [show (fun outputs : SecretOutputs => fun domain => derivedOutput outputs (derivationOf domain)) =
+      (fun table : DerivedOutputs => fun domain => table (derivationOf domain)) ∘ derivedOutput from rfl,
+    comp_map, evalDist_map, evalDist_derivedOutput_uniform, ← evalDist_map]
+  exact evalDist_reindexDerived
 
 /-- Averaging the collision with a fixed table of secrets over that table is the collision of
 `Collision.sample`. -/
@@ -407,7 +421,8 @@ theorem probEvent_root_le (steps : Message → Randomness) :
         simp only [tsum_probOutput_pure_mul]
         have hreindex := evalDist_reindex
         rw [evalDist_ext_iff] at hreindex
-        calc _ = ∑' w, Pr[= w | (fun outputs : SecretOutputs => fun domain => outputs (posOf domain))
+        calc _ = ∑' w, Pr[= w | (fun outputs : SecretOutputs => fun domain =>
+                derivedOutput outputs (derivationOf domain))
               <$> ($ᵗ SecretOutputs : ProbComp SecretOutputs)] *
               Pr[fun x : Eager.Table × Outputs =>
                 rootVal (answersOf x.1) (truncateHash parameterOutput) (secretsOfOutputs x.2) =

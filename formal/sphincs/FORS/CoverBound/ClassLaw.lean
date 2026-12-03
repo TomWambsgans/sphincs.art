@@ -1,4 +1,5 @@
 import FORS.CoverBound.PerIndex
+import FORS.Checkers.Options
 
 /-! **The class law of the cover probability at `n` views.** At an index with `n` views, each FORS
 tree has `D ∈ {n, n - 1, ≤ n - 2}` distinct disclosed leaves, with the exact occupancy probabilities
@@ -21,31 +22,8 @@ set_option linter.unusedSectionVars false
 
 /-! ### The law in integers (what the kernel computes) -/
 
-/-- The numerator over `A^n` of `q0`, all `n` leaves distinct: `A (A - 1) ⋯ (A - n + 1)`. -/
-def lawW0 (a n : ℕ) : ℕ := (2 ^ a).descFactorial n
-
-/-- The numerator over `A^n` of `q1`, exactly one repeat: `C(n, 2) A (A - 1) ⋯ (A - n + 2)`. -/
-def lawW1 (a n : ℕ) : ℕ := n * (n - 1) / 2 * (2 ^ a).descFactorial (n - 1)
-
-/-- The numerator over `A^n` of `q2`, more than one repeat. -/
-def lawW2 (a n : ℕ) : ℕ := (2 ^ a) ^ n - lawW0 a n - lawW1 a n
-
-/-- `C(n, r)` through factorials. -/
-def chooseF (n r : ℕ) : ℕ := n.factorial / (r.factorial * (n - r).factorial)
-
-/-- The numerator over `A^(n k)` of the weight of the class `(w, v)`. -/
-def lawWt (k a n w v : ℕ) : ℕ :=
-  chooseF k w * chooseF w v * lawW0 a n ^ (k - w) * lawW1 a n ^ (w - v) * lawW2 a n ^ v
-
-/-- The numerator over `A^k` of the representative of the class `(w, v)`. -/
-def lawY (k n w v : ℕ) : ℕ := n ^ (k - w) * (n - 1) ^ (w - v) * (n - 2) ^ v
-
-/-- The classes `(w, v)`, `v ≤ w < T`. -/
-def lawStates (T : ℕ) : List (ℕ × ℕ) :=
-  (List.range T).flatMap fun w => (List.range (w + 1)).map fun v => (w, v)
-
-/-- The numerator over `A^(n k)` of the total weight of the classes `w < T`. -/
-def lawMass (k a n T : ℕ) : ℕ := ((lawStates T).map fun p => lawWt k a n p.1 p.2).sum
+/-! The definitions of this module that the certificates evaluate (`lawW0`, `lawW1`, `lawW2`, `chooseF`,
+`lawWt`, `lawY`, `lawStates`, `lawMass`) are in `Checkers/Options.lean`, which imports no proof. -/
 
 /-! ### The number of distinct leaves -/
 

@@ -1,5 +1,8 @@
 import FORS.GraphView.Graph
-import FORS.Seed.Coupling
+import FORS.Classification.Tree
+import FORS.GraphView.Targets
+import FORS.Scheme.RandomOracle
+import FORS.Seed.Model
 
 /-! The structural reference table of a canonical graph: active positions exempt their canonical
 input, and omitted positions carry their surrogate targets. Programmed seed material leaves every

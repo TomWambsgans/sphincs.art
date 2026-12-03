@@ -1,12 +1,11 @@
-import LeanForest
 import FORS
 import Lean
 
 /-!
 Reachability audit. `lake env lean scripts/Reach.lean` writes `reach.txt`, one line per declaration
-of a `LeanForest` or `FORS` module: module, name, source line range, whether the proof terms of
-the theorems pinned in the two `Axioms.lean` reach it, whether they or the names cited in README.md,
-PROOF.md, FOREST.md and FORS.md (any declaration whose name ends with a code span) reach it, and
+of a `FORS` module: module, name, source line range, whether the proof terms of the theorems
+pinned in `FORS/Axioms.lean` reach it, whether they or the names cited in README.md, PROOF.md and
+FORS.md (any declaration whose name ends with a code span) reach it, and
 whether it is an instance. Declarations that reachability cannot see but the elaborator needs (rfl simp lemmas,
 instances, names used only in simp lists) must be kept when pruning by hand.
 -/
@@ -38,13 +37,11 @@ def nameSuffixes (n : Name) : List Name :=
 open Elab Command in
 run_cmd do
   let env ← getEnv
-  let forestGuards ← IO.FS.lines "LeanForest/Axioms.lean"
-  let forsGuards ← IO.FS.lines "FORS/Axioms.lean"
-  let guards := forestGuards ++ forsGuards
+  let guards ← IO.FS.lines "FORS/Axioms.lean"
   let pinned := guards.filterMap fun line =>
     if line.startsWith "#print axioms " then some (line.drop 14).trimAscii.toString.toName else none
   let mut spans : NameSet := {}
-  for doc in ["README.md", "PROOF.md", "FOREST.md", "FORS.md"] do
+  for doc in ["README.md", "PROOF.md", "FORS.md"] do
     let pieces := (← IO.FS.readFile doc).splitOn "`"
     for i in [0:pieces.length] do
       if i % 2 == 1 then spans := spans.insert pieces[i]!.toName
@@ -52,7 +49,7 @@ run_cmd do
   let mut cited : Array Name := #[]
   for h : i in [0:env.header.moduleNames.size] do
     let moduleName := env.header.moduleNames[i]
-    if !((`LeanForest).isPrefixOf moduleName || (`FORS).isPrefixOf moduleName) then continue
+    if !(`FORS).isPrefixOf moduleName then continue
     for name in env.header.moduleData[i]!.constNames do
       decls := decls.push (moduleName, name)
       if (nameSuffixes name).any spans.contains then cited := cited.push name

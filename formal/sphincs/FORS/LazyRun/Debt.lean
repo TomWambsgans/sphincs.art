@@ -1,4 +1,4 @@
-import FORS.LazyRun.PreparedEncodings
+import FORS.LazyRun.Outside
 
 /-! The forced-failure comparison as a stateful simulation that records every guess made at an
 unexposed coordinate. A stopped run either stops at a correct guess or coincides with the

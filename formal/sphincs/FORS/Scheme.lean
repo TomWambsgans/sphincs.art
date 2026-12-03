@@ -3,7 +3,7 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import Mathlib.Data.BitVec
 
 /-!
-# leanSPHINCS, FORS variant: FORS under a hypertree of WOTS+C keys
+# leanSPHINCS: FORS under a hypertree of WOTS+C keys
 
 The scheme has a height `h = totalHeight` (20, 22, 24, 26 or 28) and a shape (`Params`): one tree of
 height `h` of which the key keeps a subtree of `2^b` leaves (`numLayers = 1`, `b = subtreeHeight`,
@@ -11,19 +11,24 @@ height `h` of which the key keeps a subtree of `2^b` leaves (`numLayers = 1`, `b
 one height (`lowerHeight`, at least 6) and whose key builds the top layer only (`b = h`). The few-time
 signature under every bottom leaf is **FORS** with `k = forsTrees` trees of height `a = forsHeight`:
 
-* a FORS leaf is the hash of a secret, and every secret is its own derivation from the seed (FIPS
-  205's `PRF`, truncated to 16 bytes);
+* a FORS leaf is the hash of a secret, and every FORS secret is its own derivation from the seed
+  (FIPS 205's `PRF`, truncated to 16 bytes);
 * a tree is hashed up to its root (levels `1 .. a`), and the FORS key of an instance is
   `T_k(root_0 || ... || root_{k-1})`, one 16-byte hash of the `k` roots (FIPS 205's `fors_pkFromSig`);
-* the digest is FIPS 205's `H_msg` in counter mode: the calls `H(R || P || root || m || BE32(i))`,
-  concatenated and cut to `DIGEST_BYTES = MD + TB + LB` bytes, whose fields are FIPS 205 Algorithm
-  19's: the `k` leaf indices (`a` bits each, most significant bit first), then the tree and the leaf
-  of the bottom layer (big-endian integers), which make the index `idx`;
+* the digest is FIPS 205's `H_msg` in counter mode with the randomizer last: the calls
+  `H(P || root || m || BE32(i) || R)`, concatenated and cut to `DIGEST_BYTES = TB + LB + MD` bytes,
+  whose fields are FIPS 205 Algorithm 19's with the index first: the tree and the leaf of the bottom
+  layer (big-endian integers), which make the index `idx`, then the `k` leaf indices (`a` bits each,
+  most significant bit first). The index lies in the first call, so a grinding attempt needs one call,
+  and `P || root || m`, the first 64 bytes of every call, is one SHA-256 or BLAKE2s block per
+  message;
 * an opening reveals, per tree, the secret of the selected leaf and its `a` auth nodes, the siblings
   at heights `0 .. a - 1`: the verifier folds all `a` levels to the root.
 
 At every layer a WOTS+C key (64 chains of length 4, target sum 128) signs a 16-byte message: the FORS
-key at the bottom layer, the root of the tree below at a layer above. Layers are numbered from the
+key at the bottom layer, the root of the tree below at a layer above. Its chain starts are derived two
+per hash: the derivation at `WOTS_PRF` with `word2 = 2t` gives chain `2t` (its first 16 bytes) and
+chain `2t + 1` (its last 16 bytes). Layers are numbered from the
 top (`topLayer = 0`). Every tweakable hash input is FIPS 205's `PK.seed || ADRS || M`: the 16-byte
 public parameter `P`, then the 32-byte address of the call (`fieldBytes`: the layer counted from the
 bottom, the tree on 12 bytes, the type, then the words `keypair`, `word2`, `word3`, every field
@@ -36,15 +41,16 @@ that signs the instance's key.
 Three inputs have no address, as in leanVM's leanSPHINCS: the key derivations `tag || S || 0` and
 `tag || S || 1` (44 bytes, `tag = "leanSPHINCS"`), which give `P` and the 32-byte secret `SK.prf`; the
 randomizer `SK.prf || P || M'` (93 bytes, FIPS 205's `PRF_msg` with `M'` pure SLH-DSA's framing of `m`
-under the tag); and the digest calls `R || P || root || m || BE32(i)` (84 bytes). Their lengths are
+under the tag); and the digest calls `P || root || m || BE32(i) || R` (84 bytes). Their lengths are
 not those of a tweakable input (`48 + payload`: 64, 68, 80, `48 + 16 k` and 1072) nor of each other,
-which separates them. With the same seed the scheme gives leanVM's keys and signatures (for its
-configuration, the layered key of `h = 26` with 24 trees of height 10, with Keccak-256).
+which separates them. The layout is leanVM's leanSPHINCS except for three changes: the WOTS+C chain
+starts are derived two per hash, the digest calls put the randomizer last, and the digest puts the
+index first.
 
 The model is one random oracle on these inputs. Keccak-256 hashes them as they are (FIPS 205's SHAKE
 instance); SHA-256 and BLAKE2s hash a tweakable input's `P` in a cached block, then the compressed
 address `ADRSc` (FIPS 205's SHA2 instance), a re-encoding injective on the scheme's own inputs
-(argued, not proved in Lean, in PROOF.md, as for the forest), and the address-less inputs as they
+(argued, not proved in Lean, in PROOF.md), and the address-less inputs as they
 are. So the statements cover the three hashes and only the costs (`Cost`) depend on the hash.
 -/
 
@@ -175,6 +181,8 @@ abbrev TreeIndex := Fin (2 ^ totalHeight)
 /-- `e`, a leaf of a tree. Layer `lay` only uses the values below `2^layerHeight lay`. -/
 abbrev LeafIndex := Fin (2 ^ maxLayerHeight)
 abbrev ChainIndex := Fin numChains
+/-- A pair of chains `(2t, 2t + 1)` of a one-time key, `t < 32`: one seed derivation. -/
+abbrev ChainPair := Fin 32
 abbrev Digit := Fin chainLength
 abbrev ChainStep := Fin (chainLength - 1)
 abbrev Encoding := ChainIndex → Digit
@@ -204,14 +212,20 @@ def heightBelow (lay : Layer) : Nat := lowerHeight * (numLayers - 1 - lay.val)
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- The second 16 bytes of a hash output (bytes 16 to 31): the step of the randomizer walk. -/
+/-- The second 16 bytes of a hash output (bytes 16 to 31): the start of an odd chain, and the step of
+the randomizer walk. -/
 def upperHash (output : HashOutput) : Digest :=
   output.extractLsb' digestBits digestBits
 
+/-- The half of a hash output that starts chain `n`: the first for even `n`, the second for odd `n`. -/
+def hashHalf (n : Nat) (output : HashOutput) : Digest :=
+  if n % 2 = 0 then truncateHash output else upperHash output
+
 /-! ### The message digest: `DIGEST_BYTES` bytes from `⌈DIGEST_BYTES / 32⌉` calls
 
-The digest is FIPS 205's `H_msg` output, laid out as its Algorithm 19 reads it: `MD` bytes of FORS
-leaf indices, then `TB` bytes of the bottom layer's tree, then `LB` bytes of its leaf. -/
+The digest is FIPS 205's `H_msg` output with the index first: `TB` bytes of the bottom layer's tree,
+then `LB` bytes of its leaf, then `MD` bytes of FORS leaf indices. With `TB + LB ≤ 4` the index lies in
+the first call. -/
 
 /-- `h_bottom`, the height of the bottom layer: `h` for a one-layer key, `lowerHeight` for a layered
 one. The index is the bottom layer's tree, then its leaf. -/
@@ -226,8 +240,8 @@ def treeIndexBytes : Nat := (totalHeight - bottomHeight + 7) / 8
 /-- `LB = ⌈h_bottom / 8⌉`, the bytes of the bottom layer's leaf. -/
 def leafIndexBytes : Nat := (bottomHeight + 7) / 8
 
-/-- `DIGEST_BYTES = MD + TB + LB`. -/
-def digestBytes : Nat := forsMessageBytes + treeIndexBytes + leafIndexBytes
+/-- `DIGEST_BYTES = TB + LB + MD`. -/
+def digestBytes : Nat := treeIndexBytes + leafIndexBytes + forsMessageBytes
 
 /-- The digest's length in bits. -/
 def messageDigestBits : Nat := 8 * digestBytes
@@ -432,27 +446,35 @@ def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) : HashInput :=
   bytesLE 32 prf ++ bytesLE 16 parameter ++ framedMessage message
 
-/-- `R || P || root || m || BE32(call)` (84 bytes): one call of the message digest, FIPS 205's `H_msg`
-in counter mode. -/
+/-- `P || root || m || BE32(call) || R` (84 bytes): one call of the message digest, FIPS 205's `H_msg`
+in counter mode with the randomizer last. Its first 64 bytes `P || root || m` are the same for every
+call and every randomizer of a message: one block of SHA-256 and BLAKE2s, compressed once per
+message. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++
-    bytesBE 4 (BitVec.ofNat 32 call.val)
+  bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++
+    bytesBE 4 (BitVec.ofNat 32 call.val) ++ bytesLE 16 randomness
 
-/-- The seed derivations (FIPS 205's `PRF`), one hash each, its first 16 bytes: `ots` gives the start
-of one chain of the one-time key at a leaf, `fors` the secret of one leaf of tree `κ` of instance
-`idx`, `surrogate` a surrogate sibling of the pruned top layer. -/
+/-- The pair of chains a chain of a one-time key belongs to. -/
+def chainPair (chain : ChainIndex) : ChainPair :=
+  ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; omega⟩
+
+/-- The seed derivations (FIPS 205's `PRF`), one hash each: `ots` gives the starts of the chains
+`2t` and `2t + 1` of the one-time key at a leaf (the two halves of its 32 bytes), `fors` the secret of
+one leaf of tree `κ` of instance `idx` and `surrogate` a surrogate sibling of the pruned top layer
+(their first 16 bytes). -/
 inductive KeygenDomain where
-  | ots (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex)
+  | ots (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (pair : ChainPair)
   | fors (index : Index) (κ : FTree) (leaf : FLeaf)
   | surrogate (level : Fin maxLayerHeight)
 deriving DecidableEq
 
-/-- The addresses of the seed derivations: `WOTS_PRF = 5` (key pair the leaf, `word2` the chain),
+/-- The addresses of the seed derivations: `WOTS_PRF = 5` (key pair the leaf, `word2 = 2t` the first
+chain of the pair),
 `FORS_PRF = 6` (the instance, `word3` the tree index `κ 2^a + s` of leaf `s`), `SURROGATE = 11` (`word2`
 the level). -/
 def keygenDomainFields : KeygenDomain → TweakFields
-  | .ots lay tree leaf chain => treeFields 5 lay tree leaf chain 0
+  | .ots lay tree leaf pair => treeFields 5 lay tree leaf (2 * pair.val) 0
   | .fors index κ leaf => instanceFields 6 index 0 (forsTreeIndex κ 0 leaf.val)
   | .surrogate level => globalFields 11 level 0
 
@@ -669,7 +691,7 @@ def forsRecover (parameter : PublicParameter) (index : Index) (leaves : FTree �
 
 /-! ### The message digest -/
 
-/-- One untruncated digest call, `H(R || P || root || m || BE32(call))`. -/
+/-- One untruncated digest call, `H(P || root || m || BE32(call) || R)`. -/
 def messageDigestCall (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : m HashOutput :=
   oracleHash (messageDigestInput parameter root message randomness call)
@@ -688,25 +710,26 @@ def digestByte (digest : MessageDigest) (i : Nat) : Nat := digest.toNat / 2 ^ (8
 def digestInt (digest : MessageDigest) (start count : Nat) : Nat :=
   ∑ i : Fin count, digestByte digest (start + (count - 1 - i.val)) * 256 ^ i.val
 
-/-- The leaf indices of a digest (FIPS 205's `base_2b(md, a, k)`): the leaf of tree `κ` is bits
-`a κ .. a κ + a - 1` of the first `MD` bytes, most significant bit first. -/
-def digestLeaves (digest : MessageDigest) : FTree → FLeaf := fun κ =>
-  ⟨digestInt digest 0 forsMessageBytes / 2 ^ (8 * forsMessageBytes - forsHeight * (κ.val + 1)) %
-      2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-
-/-- The bottom layer's tree: the `TB` bytes after the leaf indices, a big-endian integer cut to
-`h - h_bottom` bits. -/
+/-- The bottom layer's tree: the first `TB` bytes, a big-endian integer cut to `h - h_bottom` bits. -/
 def digestTree (digest : MessageDigest) : Nat :=
-  digestInt digest forsMessageBytes treeIndexBytes % 2 ^ (totalHeight - bottomHeight)
+  digestInt digest 0 treeIndexBytes % 2 ^ (totalHeight - bottomHeight)
 
-/-- The bottom layer's leaf: the last `LB` bytes, a big-endian integer cut to `h_bottom` bits. -/
+/-- The bottom layer's leaf: the `LB` bytes after the tree, a big-endian integer cut to `h_bottom`
+bits. -/
 def digestKeypair (digest : MessageDigest) : Nat :=
-  digestInt digest (forsMessageBytes + treeIndexBytes) leafIndexBytes % 2 ^ bottomHeight
+  digestInt digest treeIndexBytes leafIndexBytes % 2 ^ bottomHeight
+
+/-- The leaf indices of a digest (FIPS 205's `base_2b(md, a, k)`): the leaf of tree `κ` is bits
+`a κ .. a κ + a - 1` of the `MD` bytes after the index, most significant bit first. -/
+def digestLeaves (digest : MessageDigest) : FTree → FLeaf := fun κ =>
+  ⟨digestInt digest (treeIndexBytes + leafIndexBytes) forsMessageBytes /
+      2 ^ (8 * forsMessageBytes - forsHeight * (κ.val + 1)) % 2 ^ forsHeight,
+    Nat.mod_lt _ (Nat.two_pow_pos _)⟩
 
 theorem bottomHeight_le : bottomHeight ≤ totalHeight :=
   (layerHeight_le bottomLayer).trans (Nat.sub_le _ _)
 
-/-- `idx = tree · 2^h_bottom + leaf` (FIPS 205 Algorithm 19). -/
+/-- `idx = tree · 2^h_bottom + leaf` (FIPS 205's split of the index). -/
 def digestIndex (digest : MessageDigest) : Index :=
   ⟨digestTree digest * 2 ^ bottomHeight + digestKeypair digest, by
     have ht : digestTree digest < 2 ^ (totalHeight - bottomHeight) := Nat.mod_lt _ (Nat.two_pow_pos _)
@@ -720,9 +743,10 @@ def digestIndex (digest : MessageDigest) : Index :=
       _ ≤ 2 ^ (totalHeight - bottomHeight) * 2 ^ bottomHeight :=
           Nat.mul_le_mul_right _ (Nat.succ_le_of_lt ht)⟩
 
-/-- The index the outputs of the digest calls select. -/
-def pairIndex (outputs : DigestCall → HashOutput) : Index :=
-  digestIndex (truncateMessageDigest outputs)
+/-- The index the first digest call selects, its first `TB + LB` bytes: the index of every digest
+whose first call it is (`digestIndex_truncate`). -/
+def blockIndex (first : HashOutput) : Index :=
+  digestIndex (BitVec.ofNat messageDigestBits first.toNat)
 
 /-! ### Verification -/
 
@@ -813,11 +837,17 @@ def keptPosition (parameter : PublicParameter) (lay : Layer) : Nat :=
 
 end Pruning
 
-/-- One seed derivation (FIPS 205's `PRF`), its first 16 bytes: the start of a chain, the secret of a
-FORS leaf or a surrogate. -/
+/-- One seed derivation (FIPS 205's `PRF`), its first 16 bytes: the secret of a FORS leaf or a
+surrogate. -/
 def deriveKey {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m Digest := do
   return truncateHash (← Concrete.oracleHash (keygenHashInput parameter domain seed))
+
+/-- One seed derivation, all 32 bytes: the starts of two chains of a one-time key are its two
+halves. -/
+def deriveOutput {m : Type → Type} [Monad m] [HasQuery HashSpec m]
+    (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m HashOutput :=
+  Concrete.oracleHash (keygenHashInput parameter domain seed)
 
 /-- `P = Trunc16(H(tag || S || 0))`, the public parameter (FIPS 205's `PK.seed`). -/
 def deriveParameter {m : Type → Type} [Monad m] [HasQuery HashSpec m]
@@ -859,11 +889,12 @@ structure SecretKey where
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- `wots_secrets`: the starts of the 64 chains of the one-time key at a leaf, one seed derivation
-each. -/
+/-- `wots_secrets`: the starts of the 64 chains of the one-time key at a leaf, from 32 seed
+derivations. Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
 def otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
-    (leaf : LeafIndex) (seed : MasterSeed) : m (ChainIndex → Digest) :=
-  sequenceFin fun chainIdx => deriveKey parameter (.ots lay tree leaf chainIdx) seed
+    (leaf : LeafIndex) (seed : MasterSeed) : m (ChainIndex → Digest) := do
+  let outputs ← sequenceFin fun pair : ChainPair => deriveOutput parameter (.ots lay tree leaf pair) seed
+  return fun chainIdx => hashHalf chainIdx.val (outputs (chainPair chainIdx))
 
 def oneTimePublicKey (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) : m (ChainIndex → Digest) := do
@@ -994,13 +1025,13 @@ def keygenFromSeed (seed : MasterSeed) : OracleComp HashSpec (PublicKey × Secre
   let root ← treeRoot parameter topLayer rootTree seed
   return (⟨root, parameter⟩, ⟨seed, parameter, root, prf⟩)
 
-/-- One grinding attempt: the digest of the randomizer (all its calls: the index ends the digest, and
-with every configuration's `MD < 32` it starts in the first call), and its index if it lands. -/
+/-- One grinding attempt: the first digest call of the randomizer, which holds the index, and the
+index if it lands. -/
 def signAttempt (secretKey : SecretKey) (message : Message) (randomness : Randomness) :
     m (Option Index) := do
-  let digest ← messageDigest secretKey.parameter secretKey.root message randomness
-  if Landed secretKey.parameter (digestIndex digest) then
-    return some (digestIndex digest)
+  let first ← messageDigestCall secretKey.parameter secretKey.root message randomness firstCall
+  if Landed secretKey.parameter (blockIndex first) then
+    return some (blockIndex first)
   else
     return none
 

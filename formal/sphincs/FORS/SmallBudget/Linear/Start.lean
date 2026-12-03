@@ -1,4 +1,6 @@
-import FORS.SmallBudget.Linear.Run
+import FORS.Classification.Targeting
+import FORS.Classification.WinRefined
+import FORS.SmallBudget.Linear.Invariant
 
 /-! **The linear potential on the small-budget route: the sample's setting.** The targeting,
 context and payoff of the linear potential for the sample's comparison, started from the prepared

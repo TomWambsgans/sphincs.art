@@ -76,6 +76,15 @@ def digestValue (secretKey : Seeded.SecretKey) (message : Message) (randomness :
   evalWithAnswerFn f (messageDigest secretKey.parameter secretKey.root message randomness
     : OracleComp HashSpec MessageDigest)
 
+/-- The index of the digest is the index of its first call, which a grinding attempt reads. -/
+theorem digestValue_index (secretKey : Seeded.SecretKey) (message : Message)
+    (randomness : Randomness) :
+    digestIndex (digestValue f secretKey message randomness) =
+      blockIndex (evalWithAnswerFn f (messageDigestCall secretKey.parameter secretKey.root
+        message randomness firstCall : OracleComp HashSpec HashOutput)) := by
+  simp only [digestValue, messageDigest, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
+    eval_sequenceFin, Concrete.digestIndex_truncate]
+
 theorem signDigestLoop_spec (secretKey : Seeded.SecretKey) (message : Message) (step : Randomness) :
     ∀ (attempts : Nat) (start : Randomness) {randomness : Randomness} {index : Index},
       evalWithAnswerFn f (Seeded.signDigestLoop secretKey message step attempts start
@@ -98,7 +107,7 @@ theorem signDigestLoop_spec (secretKey : Seeded.SecretKey) (message : Message) (
           rw [← h.1]
           simp only [Seeded.signAttempt, evalWithAnswerFn_bind] at hatt
           split at hatt
-          next hl => exact hl
+          next hl => rw [digestValue_index]; exact hl
           next => simp at hatt
 
 theorem sequenceDep_spec : ∀ {n : Nat} {α : Fin n → Type}

@@ -1,5 +1,4 @@
 import FORS.LazyRun.GraphRows
-import FORS.Base.Prelude
 
 /-! Exact independent-coordinate decomposition of the material secret table and the graph's
 full-output labels. Every hidden digest is extracted from a distinct actual sampled answer;

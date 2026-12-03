@@ -1,4 +1,5 @@
 import FORS.Certificates.Closing
+import FORS.Checkers.Covers
 
 /-! **Fewer bits from the small route alone.** A target of `bits ≤ 127` bits only constrains the
 budgets `q < 2^bits`: above, `q / 2^bits ≥ 1` bounds every probability. So one small-route check at
@@ -151,18 +152,8 @@ theorem small_closeS (bits : ℕ) (hbits : bits ≤ 127) (q qh : ℕ) (hq1 : 1 �
 
 /-! ### The rational check -/
 
-/-- The rational small-route check at `bits` bits: `checkSmallF` with the right-hand side
-`2^(128 - bits)`, for `bits ≤ 127` and a right end `qh ≥ 2^bits - 1` of the small budgets. -/
-def checkSmallS (H b a N qh bits : ℕ) (ρ cthr B c : ℚ) : Bool :=
-  decide (bits ≤ 127) && decide (2 ^ bits ≤ qh + 1) &&
-  decide (3 / 2 ≤ ρ) && decide (ρ ≤ 2) &&
-    decide (1 + 4032 * (2 - ρ) * ((qh : ℚ) / 2 ^ 128) ≤ ρ) && decide (1 + 66 * ((qh : ℚ) / 2 ^ 128) ≤ ρ) &&
-    decide (64 * ((qh : ℚ) / 2 ^ 128) ≤ 1) && decide (qh ≤ 2 ^ 127) && decide (N ≤ 2 ^ 70) &&
-    decide (cthr ≤ ρ / 2 ^ 128) && decide (0 ≤ B) && decide (0 ≤ c) &&
-    decide ((N : ℚ) / (2 ^ b * 2 ^ a) ≤ ρ - 1 - (qh : ℚ) / 2 ^ 128) &&
-    decide (ρ + 2 ^ 128 * B + (2 * (H0.scanMb H b : ℚ) - 1) * (qh : ℚ) / ((H0.scanMb H b : ℚ) * 2 ^ 129) +
-      (2 - ρ + (qh : ℚ) / 2 ^ 128 + (N : ℚ) / (2 ^ b * 2 ^ a)) * qh * c + 1 / 2 ^ 60 ≤
-        2 ^ (128 - bits))
+/-! The definitions of this module that the certificates evaluate (`checkSmallS`) are in
+`Checkers/Covers.lean`, which imports no proof. -/
 
 omit [Params] in
 theorem checkSmallS_sound {H b a N qh bits : ℕ} {ρ cthr B c : ℚ} (h : checkSmallS H b a N qh bits ρ cthr B c = true) :
@@ -190,7 +181,7 @@ theorem checkSmallS_sound {H b a N qh bits : ℕ} {ρ cthr B c : ℚ} (h : check
 /-! ### The deterministic signer at `bits` bits -/
 
 set_option maxRecDepth 100000 in
-/-- **`bits` bits for the deterministic signer of the FORS variant, `bits ≤ 127`,** from one small-route
+/-- **`bits` bits for the deterministic signer, `bits ≤ 127`,** from one small-route
 check at a right end `qh ≥ 2^bits - 1` (with a table whose rate is checked at `qh`): every budget
 `q < 2^bits` is a small budget, and a larger budget bounds nothing. -/
 theorem det_bitsS (hb0 : 0 < keptHeight topLayer) (H b k a N bits : ℕ) (hH : totalHeight = H)

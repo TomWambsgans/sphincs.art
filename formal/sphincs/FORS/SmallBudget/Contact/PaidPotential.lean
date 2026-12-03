@@ -1,6 +1,8 @@
-import FORS.SmallBudget.Contact.RevealRate
 import FORS.SmallBudget.Linear.Payoff
-import FORS.CoverPotential.OneCoinGame
+import FORS.CoverPotential.Game
+import FORS.CoverPotential.OneCoin
+import FORS.Reduction.NoRepeat
+import FORS.SmallBudget.Contact.RunFacts
 
 /-! **Paid potentials of the lazy run.** A potential of the state, the cached landed pairs, the
 signing log, the disclosed views, the reveals and the remaining budget pays a final value of the

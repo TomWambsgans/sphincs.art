@@ -39,11 +39,13 @@ open Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- The start of one chain of a one-time key, by its own derivation. The signer calls `otsSecrets`;
-this is the value of each of its entries (`Completeness.eval_otsSecrets`). -/
+/-- The start of one chain of a one-time key: the half of its parity of the derivation of its pair
+of chains. The signer calls `otsSecrets`; this is the value of each of its entries
+(`Completeness.eval_otsSecrets`). -/
 def otsStart (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
-    (leaf : LeafIndex) (chainIdx : ChainIndex) (seed : MasterSeed) : m Digest :=
-  deriveKey parameter (.ots lay tree leaf chainIdx) seed
+    (leaf : LeafIndex) (chainIdx : ChainIndex) (seed : MasterSeed) : m Digest := do
+  let output ← deriveOutput parameter (.ots lay tree leaf (chainPair chainIdx)) seed
+  return hashHalf chainIdx.val output
 
 /-- Assemble the signature once a randomizer lands: the digest, the FORS opening and the layers. -/
 def finishSign (sk : SecretKey) (message : Message) (randomness : Randomness) :

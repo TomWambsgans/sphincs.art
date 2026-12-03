@@ -117,7 +117,8 @@ theorem potNF_ge_of_near (hw : wbar ≤ 1) {budget : ℕ} {s : State} {P : List 
       have hdig' : truncateMessageDigest u = digest := by simpa using hdig
       subst hdig'
       have hlanded : LandedIn K.p data s q :=
-        ⟨u, h0, hland⟩
+        ⟨u firstCall, cached_of_pcache K.p data (p := q) h0 firstCall,
+          by rwa [Concrete.digestIndex_truncate] at hland⟩
       have hqP := (hB.pinv.mem q).2 hlanded
       have hv : pview K.p data s q = Lifetime.localDigestView (truncateMessageDigest u) :=
         pview_of_pcache (q := q) h0

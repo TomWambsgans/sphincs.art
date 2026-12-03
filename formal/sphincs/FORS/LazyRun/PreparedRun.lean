@@ -1,5 +1,8 @@
-import FORS.CoverPotential.Game
 import FORS.LazyRun.Replay
+import FORS.Base.VirtualMono
+import FORS.CoverPotential.Basic
+import FORS.Scheme.Counter
+import FORS.Scheme.Encoding
 
 /-! Shared pieces of the routes that run saturation and the FORS potential on the same lazy run:
 the start state, from the stopped experiment to the interpreted run, failing indices of the
@@ -39,10 +42,10 @@ theorem start_pinv (hclean : ∀ p call, initial (pblk parameter data p call) = 
     exact hclean p call
   have hnot : ∀ p, ¬LandedIn parameter data (DebtState.start initial known) p := by
     rintro p ⟨u, hu, -⟩
-    rw [pcache_of_uncached parameter data (hnone p firstCall)] at hu
+    rw [hnone p firstCall] at hu
     cases hu
   exact ⟨List.nodup_nil, fun p => ⟨fun h => absurd h (by simp), fun h => absurd h (hnot p)⟩,
-    fun p h => absurd h (hnot p), fun p _ call => hnone p call, fun p h => absurd (hnone p firstCall) h⟩
+    fun p h => absurd h (hnot p), fun p _ call => hnone p call⟩
 
 theorem start_count (hclean : ∀ p call, initial (pblk parameter data p call) = none) (known : Knowledge Coordinate)
     (budget : ℕ) : CountInv parameter data budget (DebtState.start initial known) budget := by

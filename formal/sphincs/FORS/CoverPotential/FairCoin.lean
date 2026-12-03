@@ -1,5 +1,4 @@
 import FORS.CoverPotential.OneCoin
-import FORS.Base.Virtual
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-! The fair share `wbarOf q` of the grinding signer at budget `q`, its fair-share hypotheses, real

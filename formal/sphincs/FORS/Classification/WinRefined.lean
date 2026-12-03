@@ -1,6 +1,7 @@
 import FORS.Classification.RefinedEvents
 import FORS.Classification.SignedReveals
 import FORS.Classification.RecoveredFors
+import FORS.LazyRun.PreparedRun
 
 /-! Deterministic core of the refined classification: a winning non-stopped run of the rich
 program, started from knowledge that also exposes the chain values at and above the prepared

@@ -216,7 +216,25 @@ class _F:
 
 
 def make_tailCert(b, k, a, t, q, m, nmax=40, s=30, P=64, J=200):
-    """the certificate (n0, theta_D) minimizing the float tail, then the exact tail and Pb = its rounding up."""
+    """the certificate (n0, theta_D) minimizing the float tail, then the exact tail and Pb = its rounding up; the
+    chosen (n0, theta_D) are cached (fors_certificates.cache_get)"""
+    ck = fc.cache_key('tail', fc.search_tag(_F, make_tailCert_search), b, k, a, fc.tab_key(t), q, Fr(m), nmax, s, P, J)
+    v = fc.cache_get(ck)
+    if v is None:
+        c, Pb = make_tailCert_search(b, k, a, t, q, m, nmax, s, P, J)
+        fc.cache_put(ck, dict(n0=c.n0, th=[fc.fr_s(x) for x in c.th]))
+        return c, Pb
+    c = TailCert(v['n0'], [fc.s_fr(x) for x in v['th']], s, P, J)
+    tail = max(Fr(0), 1 - m) * tailQ(b, k, a, t, q, m, c)
+    return c, _pb_of_tail(b, k, a, t, q, m, c, tail)
+
+def _pb_of_tail(b, k, a, t, q, m, c, tail):
+    e = math.floor(math.log2(float(tail))) - 40
+    Pb = Fr(math.ceil(tail * 2 ** -e) if e < 0 else -(-tail.numerator // (tail.denominator * 2 ** e))) * Fr(2) ** e
+    assert checkTail(b, k, a, t, q, m, c, Pb), "the exact check failed"
+    return Pb
+
+def make_tailCert_search(b, k, a, t, q, m, nmax=40, s=30, P=64, J=200):
     F = _F(b, k, a, t.mu, q)
     mf = float(m)
     best = None
@@ -240,10 +258,7 @@ def make_tailCert(b, k, a, t, q, m, nmax=40, s=30, P=64, J=200):
         if vQ(b, k, a, t.mu, q, m, c, D) < 0:
             c.th[D] = Fr(0)
     tail = max(Fr(0), 1 - m) * tailQ(b, k, a, t, q, m, c)
-    e = math.floor(math.log2(float(tail))) - 40
-    Pb = Fr(math.ceil(tail * 2 ** -e) if e < 0 else -(-tail.numerator // (tail.denominator * 2 ** e))) * Fr(2) ** e
-    assert checkTail(b, k, a, t, q, m, c, Pb), "the exact check failed"
-    return c, Pb
+    return c, _pb_of_tail(b, k, a, t, q, m, c, tail)
 
 
 # ---------------- Lean emission ----------------

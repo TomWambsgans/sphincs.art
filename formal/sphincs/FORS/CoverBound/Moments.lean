@@ -1,4 +1,3 @@
-import FORS.CoverBound.IndexFactor
 import FORS.Scheme
 
 /-! **One FORS tree.** A target leaf of a tree is covered by a multiset `X` of disclosed leaves of

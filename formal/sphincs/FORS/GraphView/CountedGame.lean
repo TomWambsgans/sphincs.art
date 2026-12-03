@@ -1,5 +1,5 @@
 import FORS.GraphView.Cost
-import FORS.GraphView.HashCalls
+import FORS.LazyRun.Cost
 
 section
 
@@ -134,7 +134,7 @@ noncomputable def layerCostSearch (parameter : PublicParameter) (data : PublicDa
   let found ← liftM (layerSearch parameter data index lay)
   match found with
   | some pair => do
-      HiddenCost.tick (192 + treePathCost lay)
+      HiddenCost.tick (160 + treePathCost lay)
       return some pair
   | none => return none
 
@@ -295,9 +295,9 @@ noncomputable def signCostSourceLoop (parameter : PublicParameter) (data : Publi
     (message : Message) (step : Randomness) : Nat → Randomness → OracleComp CostSpec (Option Signature)
   | 0, _ => pure none
   | attempts + 1, randomness => do
-      let digest ← liftM (messageDigest parameter data.root message randomness :
-        OracleComp HashSpec MessageDigest)
-      if Landed parameter (digestIndex digest) then
+      let first ← liftM (messageDigestCall parameter data.root message randomness firstCall :
+        OracleComp HashSpec HashOutput)
+      if Landed parameter (blockIndex first) then
         finishCostSource parameter data message randomness
       else signCostSourceLoop parameter data message step attempts (randomness + step)
 

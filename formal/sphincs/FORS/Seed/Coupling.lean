@@ -2,6 +2,7 @@ import FORS.Seed.Model
 import FORS.Statement
 import FORS.Base.Prelude
 import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
+import FORS.Scheme.RandomOracle
 
 /-! Finite fresh-table preparation and the candidate's parameter-dependent derivation table.
 The generic finite-table proof is adapted from leanVM b7a107256. Preparation explicitly performs
@@ -240,27 +241,129 @@ theorem evalDist_map_uniform_of_fiber {A B : Type} [Fintype A] [Nonempty A] [Fin
     mul_comm, mul_assoc,
     ENNReal.inv_mul_cancel (Nat.cast_ne_zero.mpr hk0) (ENNReal.natCast_ne_top _), mul_one]
 
-/-- After the parameter response, the secrets' addresses are fixed independently of their own
-answers: one address per secret. The complete 256-bit responses are stored. -/
-def secretInputs (seed : MasterSeed) (parameterOutput : HashOutput)
-    (position : SecretPosition) : HashInput :=
-  keygenHashInput (truncateHash parameterOutput) (secretDomain position) seed
+/-- Uniform tables of derivation answers. -/
+@[reducible] noncomputable def derivedOutputsSampleableType : SampleableType DerivedOutputs :=
+  SampleableType.ofFintype DerivedOutputs
 
-theorem secretInputs_injective (seed : MasterSeed) (parameterOutput : HashOutput) :
-    Function.Injective (secretInputs seed parameterOutput) := by
+noncomputable local instance : SampleableType DerivedOutputs := derivedOutputsSampleableType
+
+/-! ### Uniform material gives uniform derivation answers
+
+The answer of a derivation is made of the first halves of the material at its two chain starts (or is
+the material at a FORS secret or a surrogate), and distinct derivations read distinct positions.
+Each table of answers therefore comes from the same number of materials: one free second half per
+chain start. -/
+
+/-- The hash outputs with a given first half: one per second half. The count is the same for every
+first half. (It is kept as a variable below: a closed count such as `2^128` as the cardinality of a
+type must never be evaluated.) -/
+theorem card_filter_truncateHash (value : Digest)
+    [DecidablePred fun output : HashOutput => truncateHash output = value] :
+    (Finset.univ.filter fun output : HashOutput => truncateHash output = value).card =
+      (Finset.univ : Finset Digest).card := by
+  have h : (Finset.univ.filter fun output : HashOutput => truncateHash output = value) =
+      (Finset.univ : Finset Digest).map
+        ⟨joinHalves value, fun left right heq => by
+          have := congrArg upperHash heq
+          rwa [upperHash_joinHalves, upperHash_joinHalves] at this⟩ := by
+    ext output
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
+      Function.Embedding.coeFn_mk]
+    constructor
+    · rintro rfl
+      exact ⟨upperHash output, joinHalves_halves output⟩
+    · rintro ⟨high, rfl⟩
+      exact truncateHash_joinHalves value high
+  rw [h, Finset.card_map]
+
+/-- The number of values a table of answers allows at one secret position, with `count` hash
+outputs per first half. -/
+def fiberSize (count : ℕ) : SecretPosition → ℕ
+  | .inl _ => count
+  | .inr (.inl _) => 1
+  | .inr (.inr _) => 1
+
+instance compatibleDecidable (table : DerivedOutputs) (position : SecretPosition) (value : HashOutput) :
+    Decidable (Compatible table position value) :=
+  match position with
+  | .inl p => inferInstanceAs
+      (Decidable (truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))))
+  | .inr (.inl p) => inferInstanceAs (Decidable (value = table (.inr (.inl p))))
+  | .inr (.inr level) => inferInstanceAs (Decidable (value = table (.inr (.inr level))))
+
+theorem card_compatible (count : ℕ)
+    (hcount : ∀ value : Digest,
+      (Finset.univ.filter fun output : HashOutput => truncateHash output = value).card = count)
+    (table : DerivedOutputs) (position : SecretPosition) :
+    (Finset.univ.filter fun value : HashOutput => Compatible table position value).card =
+      fiberSize count position := by
+  rcases position with p | p | level
+  · simp only [fiberSize]
+    rw [← hcount (secretHalf (.inl p) (table (secretDerivation (.inl p))))]
+    exact congrArg Finset.card (Finset.filter_congr fun value _ => Iff.rfl)
+  · simp only [fiberSize]
+    rw [Finset.card_eq_one]
+    refine ⟨table (.inr (.inl p)), ?_⟩
+    ext value
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+    exact Iff.rfl
+  · simp only [fiberSize]
+    rw [Finset.card_eq_one]
+    refine ⟨table (.inr (.inr level)), ?_⟩
+    ext value
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+    exact Iff.rfl
+
+/-- Every table of answers comes from the same number of materials. -/
+theorem card_fiber_derivedOutput (count : ℕ)
+    (hcount : ∀ value : Digest,
+      (Finset.univ.filter fun output : HashOutput => truncateHash output = value).card = count)
+    (table : DerivedOutputs)
+    [DecidablePred fun outputs : SecretOutputs => derivedOutput outputs = table] :
+    (Finset.univ.filter fun outputs : SecretOutputs => derivedOutput outputs = table).card =
+      ∏ position, fiberSize count position := by
+  have h : (Finset.univ.filter fun outputs : SecretOutputs => derivedOutput outputs = table) =
+      Fintype.piFinset (fun position => Finset.univ.filter fun value => Compatible table position value) := by
+    ext outputs
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fintype.mem_piFinset,
+      derivedOutput_eq_iff]
+  rw [h, Fintype.card_piFinset]
+  exact Finset.prod_congr rfl fun position _ => card_compatible count hcount table position
+
+/-- **The secrets are still independent and uniform.** The answers of the derivations, read off
+uniform material, are a uniform table: one uniform 256-bit answer per derivation. Conversely, the
+two halves of an answer are the secrets of its pair of chains, so uniform independent answers of
+distinct derivations give independent uniform secrets. -/
+theorem evalDist_derivedOutput_uniform :
+    𝒟[derivedOutput <$> ($ᵗ SecretOutputs : ProbComp SecretOutputs)] =
+      𝒟[($ᵗ DerivedOutputs : ProbComp DerivedOutputs)] := by
+  obtain ⟨count, hcount⟩ : ∃ count : ℕ, ∀ value : Digest,
+      (Finset.univ.filter fun output : HashOutput => truncateHash output = value).card = count :=
+    ⟨_, fun value => card_filter_truncateHash value⟩
+  exact evalDist_map_uniform_of_fiber derivedOutput _
+    (fun table => card_fiber_derivedOutput count hcount table)
+
+/-- After the parameter response, the derivations' addresses are fixed independently of their own
+answers: one address per derivation. The complete 256-bit responses are stored. -/
+def derivationInputs (seed : MasterSeed) (parameterOutput : HashOutput)
+    (derivation : Derivation) : HashInput :=
+  keygenHashInput (truncateHash parameterOutput) (derivationDomain derivation) seed
+
+theorem derivationInputs_injective (seed : MasterSeed) (parameterOutput : HashOutput) :
+    Function.Injective (derivationInputs seed parameterOutput) := by
   intro left right h
-  exact secretDomain_injective (keygenInput_injective h).2.1
+  exact derivationDomain_injective (keygenInput_injective h).2.1
 
-theorem secretInputs_ne_seed (seed : MasterSeed) (parameterOutput : HashOutput)
-    (position : SecretPosition) (domain : UInt8) :
-    secretInputs seed parameterOutput position ≠ seedHashInput seed domain :=
-  secretInput_ne_seedHashInput seed seed (parameterOutput, fun _ => 0) position domain
+theorem derivationInputs_ne_seed (seed : MasterSeed) (parameterOutput : HashOutput)
+    (derivation : Derivation) (domain : UInt8) :
+    derivationInputs seed parameterOutput derivation ≠ seedHashInput seed domain :=
+  derivationInput_ne_seedHashInput seed seed (parameterOutput, fun _ => 0) derivation domain
 
 /-- The sequential finite-cache construction implements exactly the candidate programming map. -/
 theorem cacheTable_eq_programCache (base : QueryCache HashSpec) (seed : MasterSeed)
     (material : Material) (prf : HashOutput) :
     (cacheTable (base.cacheQuery (parameterInput seed) material.1)
-      (secretInputs seed material.1) material.2).cacheQuery (prfInput seed) prf =
+      (derivationInputs seed material.1) (derivedOutput material.2)).cacheQuery (prfInput seed) prf =
       programCache base seed material prf := by
   classical
   funext input
@@ -271,23 +374,23 @@ theorem cacheTable_eq_programCache (base : QueryCache HashSpec) (seed : MasterSe
   by_cases hp : input = parameterInput seed
   · subst input
     rw [cacheTable_apply_of_not_mem _ _ _ _
-      (fun position => (show secretInputs seed material.1 position ≠ parameterInput seed from
-        secretInputs_ne_seed seed material.1 position 0).symm)]
+      (fun derivation => (show derivationInputs seed material.1 derivation ≠ parameterInput seed from
+        derivationInputs_ne_seed seed material.1 derivation 0).symm)]
     rw [QueryCache.cacheQuery_self, programCache_parameter]
-  · by_cases hs : ∃ position, input = secretInputs seed material.1 position
-    · obtain ⟨position, rfl⟩ := hs
-      rw [cacheTable_apply _ _ (secretInputs_injective seed material.1)]
-      exact (programCache_secret base seed material prf position).symm
+  · by_cases hs : ∃ derivation, input = derivationInputs seed material.1 derivation
+    · obtain ⟨derivation, rfl⟩ := hs
+      rw [cacheTable_apply _ _ (derivationInputs_injective seed material.1)]
+      exact (programCache_derivation base seed material prf derivation).symm
     · rw [cacheTable_apply_of_not_mem _ _ _ _ (by simpa only [not_exists] using hs),
         QueryCache.cacheQuery_of_ne _ _ hp, programCache_other _ _ _ _ _ hp hk]
       intro position heq
-      exact hs ⟨position, heq⟩
+      exact hs ⟨secretDerivation position, heq⟩
 
-/-- Explicitly query the parameter, then every secret's derivation at that parameter, then `SK.prf`. -/
+/-- Explicitly query the parameter, then every derivation at that parameter, then `SK.prf`. -/
 noncomputable def prepareTable (seed : MasterSeed) :
-    OracleComp HashSpec ((HashOutput × SecretOutputs) × HashOutput) := do
+    OracleComp HashSpec ((HashOutput × DerivedOutputs) × HashOutput) := do
   let parameterOutput ← liftM (HashSpec.query (parameterInput seed))
-  let outputs ← queryTable (secretInputs seed parameterOutput)
+  let outputs ← queryTable (derivationInputs seed parameterOutput)
   let prf ← liftM (HashSpec.query (prfInput seed))
   return ((parameterOutput, outputs), prf)
 
@@ -299,12 +402,13 @@ noncomputable def sampleMaterialPrf : ProbComp (Material × HashOutput) := do
   let prf ← $ᵗ HashOutput
   return (material, prf)
 
-/-- Exact joint distribution of the queried table and the cache: independently sampled material and
-`SK.prf`, and their full programmed cache.
+/-- Exact joint distribution of the queried table and the cache: the answers of the derivations of
+independently sampled material, an independent `SK.prf`, and their full programmed cache.
 No assertion about an arbitrary preexisting honest cache is needed: preparation starts empty. -/
 theorem evalDist_prepareTable (seed : MasterSeed) :
     𝒟[(simulateQ randomOracle (prepareTable seed)).run ∅] =
-      𝒟[(fun pair : Material × HashOutput => (pair, programCache ∅ seed pair.1 pair.2)) <$>
+      𝒟[(fun pair : Material × HashOutput =>
+          (((pair.1.1, derivedOutput pair.1.2), pair.2), programCache ∅ seed pair.1 pair.2)) <$>
         sampleMaterialPrf] := by
   unfold prepareTable
   simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
@@ -313,23 +417,24 @@ theorem evalDist_prepareTable (seed : MasterSeed) :
     sampleMaterialPrf, sampleMaterial, map_bind, bind_assoc]
   apply evalDist_bind_congr'
   intro parameterOutput
-  have hfresh : ∀ position, ((∅ : QueryCache HashSpec).cacheQuery
-      (parameterInput seed) parameterOutput) (secretInputs seed parameterOutput position) = none := by
-    intro position
-    rw [QueryCache.cacheQuery_of_ne _ _ (show secretInputs seed parameterOutput position ≠ parameterInput seed
-      from secretInputs_ne_seed seed parameterOutput position 0)]
+  have hfresh : ∀ derivation, ((∅ : QueryCache HashSpec).cacheQuery
+      (parameterInput seed) parameterOutput) (derivationInputs seed parameterOutput derivation) = none := by
+    intro derivation
+    rw [QueryCache.cacheQuery_of_ne _ _ (show derivationInputs seed parameterOutput derivation ≠
+      parameterInput seed from derivationInputs_ne_seed seed parameterOutput derivation 0)]
     rfl
   have htable := evalDist_queryTable_fresh (R := HashOutput)
-    (secretInputs seed parameterOutput) (secretInputs_injective seed parameterOutput)
+    (derivationInputs seed parameterOutput) (derivationInputs_injective seed parameterOutput)
     ((∅ : QueryCache HashSpec).cacheQuery (parameterInput seed) parameterOutput) hfresh
-  rw [evalDist_bind, htable, ← evalDist_bind, bind_map_left]
+  rw [evalDist_bind, htable, ← evalDist_bind, bind_map_left, evalDist_bind,
+    ← evalDist_derivedOutput_uniform, ← evalDist_bind, bind_map_left]
   apply evalDist_bind_congr'
   intro outputs
   have hprf : (cacheTable ((∅ : QueryCache HashSpec).cacheQuery (parameterInput seed) parameterOutput)
-      (secretInputs seed parameterOutput) outputs) (prfInput seed) = none := by
+      (derivationInputs seed parameterOutput) (derivedOutput outputs)) (prfInput seed) = none := by
     rw [cacheTable_apply_of_not_mem _ _ _ _
-      (fun position => (show secretInputs seed parameterOutput position ≠ prfInput seed from
-        secretInputs_ne_seed seed parameterOutput position 1).symm),
+      (fun derivation => (show derivationInputs seed parameterOutput derivation ≠ prfInput seed from
+        derivationInputs_ne_seed seed parameterOutput derivation 1).symm),
       QueryCache.cacheQuery_of_ne _ _ (parameterInput_ne_prfInput seed).symm]
     rfl
   rw [QueryImpl.withCaching_run_none _ hprf]
@@ -467,9 +572,10 @@ theorem evalDist_prepared_continuation {α : Type} (computation : OracleComp Ora
       𝒟[sampleMaterial >>= fun material => ($ᵗ HashOutput : ProbComp HashOutput) >>= fun prf =>
         (simulateQ romImpl computation).run' (programCache ∅ seed material prf)] := by
   rw [evalDist_presample_computation computation
-    (liftM (prepareTable seed) : OracleComp OracleWorld ((HashOutput × SecretOutputs) × HashOutput)) ∅,
+    (liftM (prepareTable seed) : OracleComp OracleWorld ((HashOutput × DerivedOutputs) × HashOutput)) ∅,
     simulate_lift_hash]
-  trans 𝒟[((fun pair : Material × HashOutput => (pair, programCache ∅ seed pair.1 pair.2)) <$>
+  trans 𝒟[((fun pair : Material × HashOutput =>
+      (((pair.1.1, derivedOutput pair.1.2), pair.2), programCache ∅ seed pair.1 pair.2)) <$>
       sampleMaterialPrf) >>= fun result => (simulateQ romImpl computation).run' result.2]
   · rw [evalDist_bind, evalDist_prepareTable, evalDist_bind]
   · rw [bind_map_left]

@@ -4,14 +4,15 @@ Exploring leanSphincs: a hash-based stateless signature scheme for Post-Quantum 
 
 - [Website](https://sphincs.art/)
 - [Note (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf)
-- [Slides (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/slides.pdf): the WOTS forest, and the privacy of a pruned key.
+- [Slides (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/slides.pdf): the privacy of a pruned key.
 - [Security proofs in Lean 4](formal/sphincs/README.md)
+- [Rust implementation](crates/sphincs): FORS under WOTS+C, pruned or layered keys, over Keccak-256, BLAKE2s or
+  SHA-256; leanVM's leanSPHINCS with two changes for speed (two WOTS+C chain starts per derivation, and a
+  digest whose index comes first and randomizer last, so that a grinding attempt is one compression).
 
 ## Credits
 
 - [leanVM](https://github.com/leanEthereum/leanVM): the `sphincs` crate and the Lean security proof are adapted from it.
 - Conduition: [hypertree pruning](https://conduition.io/cryptography/hypertree-pruning/).
-- Jonas Nick: the WOTS forest, from his
-  [sig.golf submission](https://github.com/Layr-Labs/sig.golf/commit/3321b777a511a6b454aad7ab721e8ab1af21c4d0).
 - [Riva Labs](https://www.riva.xyz/): preparing FTS instances before the message, for hardware wallets
   and threshold signing.

@@ -1,6 +1,4 @@
-import FORS.Certificates.Closing
-import FORS.CoverBound.MomentTable
-import FORS.CoverBound.IntTables
+import FORS.Checkers.Covers
 
 section
 

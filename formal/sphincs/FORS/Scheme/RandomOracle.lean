@@ -1,4 +1,4 @@
-import FORS.Scheme.Lemmas
+import FORS.Scheme
 
 /-! The uncounted shared random-oracle interpreter, and the replay of a lazy random-oracle run by
 any answer function that extends its cache. -/

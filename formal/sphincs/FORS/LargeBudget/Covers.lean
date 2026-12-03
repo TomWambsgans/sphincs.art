@@ -12,49 +12,9 @@ variable [Params]
 
 open Concrete ForsPrice FORS.Base.H0 FORS.Base.Domination
 
-/-- A cover entry: budgets `[qa, qb]` and the index of its option. -/
-abbrev EntryF := ℕ × ℕ × ℕ
-
-/-- A cover certificate: a Poisson table, options, entries. -/
-structure CoverW where
-  qtop : ℕ
-  tab : PoisT
-  opts : List Opt
-  entries : List EntryF
-
-/-- The inverse landing probability at total height `H` and kept height `b`. -/
-def scanMb (H b : ℕ) : ℕ := 2 ^ (H - b)
-
-/-- The cap on the landed pairs at heights `H`, `b` and budget `q`. -/
-def lmaxB (H b q : ℕ) : ℕ := 65 * ((q + 64 * scanMb H b - 1) / (64 * scanMb H b)) + 2 ^ 15
-
-/-- The identity mass of a group, times `2^128`, at heights `H`, `b` and budget `q`. -/
-def denB (H b q : ℕ) : ℕ := 2 ^ 128 - (q + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b q)
-
-/-- The scan coin is fair up to the budget `qtop`, and the table rate covers the signatures and the
-creations of the scan signer (`(2 − landing) q / denB` per unit) at every budget `q ≤ qtop`. -/
-def checkRate (H b N qtop : ℕ) (t : PoisT) : Bool :=
-  decide (qtop + 2 ^ 32 + (scanMb H b - 1) * lmaxB H b qtop + (2 * scanMb H b - 1) ≤ 2 ^ 128) &&
-    decide ((N : ℚ) / 2 ^ b + ((2 * scanMb H b - 1 : ℕ) : ℚ) * qtop / (scanMb H b * denB H b qtop * 2 ^ b) ≤ t.mu)
-
-/-- The check of one entry, with the keygen credit `K`. -/
-def checkEntryF (K N : ℕ) (opts : List Opt) (e : EntryF) : Bool :=
-  match opts[e.2.2]? with
-  | none => false
-  | some o =>
-      decide (2 * e.2.1 ≤ 2 ^ 128) && decide (o.cthr ≤ ForsPotential.betaWQ e.2.1) &&
-        decide ((e.2.1 : ℚ) * o.B + ((e.2.1 : ℚ) + K + N) / 2 ^ 200 ≤
-          ((e.1 : ℚ) / 2 ^ 128) ^ 2 + (K : ℚ) / 2 ^ 127)
-
-/-- Consecutive entries cover `[last, 2^127]`. -/
-def chainF (K N qtop : ℕ) (opts : List Opt) : ℕ → List EntryF → Bool
-  | last, [] => decide (qtop < last)
-  | last, e :: rest => decide (e.1 ≤ last) && checkEntryF K N opts e && chainF K N qtop opts (e.2.1 + 1) rest
-
-/-- A cover of every budget `qstart ≤ q ≤ qtop`. -/
-def checkCoverW (H b k a K N qstart : ℕ) (c : CoverW) : Bool :=
-  checkRate H b N c.qtop c.tab && checkPT c.tab && c.opts.all (checkOpt H b k a c.tab) &&
-    chainF K N c.qtop c.opts qstart c.entries
+/-! The definitions of this module that the certificates evaluate (`EntryF`, `CoverW`, `scanMb`, `lmaxB`,
+`denB`, `checkRate`, `checkEntryF`, `chainF`, `checkCoverW`) are in `Checkers/Covers.lean`, which imports no
+proof. -/
 
 theorem chainF_sound (K N qtop : ℕ) (opts : List Opt) : ∀ (cover : List EntryF) (last : ℕ),
     chainF K N qtop opts last cover = true →

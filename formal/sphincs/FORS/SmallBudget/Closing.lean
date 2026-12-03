@@ -254,17 +254,8 @@ end Close
 
 /-! ### The rational check -/
 
-/-- The rational small-route check at the right end `qh` of the small budgets: the coin term is
-`(2 M − 1) qh / (M 2^129)` with `M = 2^(H − b)` (the creation rate of the scan signer), the near term
-is multiplied by `κ = 2 - ρ + qh / 2^128 + N / (2^b 2^a)`. -/
-def checkSmallF (H b a N qh : ℕ) (ρ cthr B c : ℚ) : Bool :=
-  decide (3 / 2 ≤ ρ) && decide (ρ ≤ 2) &&
-    decide (1 + 4032 * (2 - ρ) * ((qh : ℚ) / 2 ^ 128) ≤ ρ) && decide (1 + 66 * ((qh : ℚ) / 2 ^ 128) ≤ ρ) &&
-    decide (64 * ((qh : ℚ) / 2 ^ 128) ≤ 1) && decide (qh ≤ 2 ^ 127) && decide (N ≤ 2 ^ 70) &&
-    decide (cthr ≤ ρ / 2 ^ 128) && decide (0 ≤ B) && decide (0 ≤ c) &&
-    decide ((N : ℚ) / (2 ^ b * 2 ^ a) ≤ ρ - 1 - (qh : ℚ) / 2 ^ 128) &&
-    decide (ρ + 2 ^ 128 * B + (2 * (H0.scanMb H b : ℚ) - 1) * (qh : ℚ) / ((H0.scanMb H b : ℚ) * 2 ^ 129) +
-      (2 - ρ + (qh : ℚ) / 2 ^ 128 + (N : ℚ) / (2 ^ b * 2 ^ a)) * qh * c + 1 / 2 ^ 60 ≤ 2)
+/-! The definitions of this module that the certificates evaluate (`checkSmallF`) are in
+`Checkers/Covers.lean`, which imports no proof. -/
 
 theorem checkSmallF_sound {H b a N qh : ℕ} {ρ cthr B c : ℚ}
     (h : checkSmallF H b a N qh ρ cthr B c = true) :

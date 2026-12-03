@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%2726 -86 372 372%27%3E%3Cpath d=%27M54%20176%20C42%20150%2054%20114%2096%20108%20C150%20102%20200%20106%20236%20104%20C246%2080%20252%2052%20262%2038%20C272%2024%20296%2026%20302%2042%20L305%2055%20L317%2072%20L310%2075%20L312%2083%20L306%2094%20L296%2097%20L302%20134%20C304%20146%20302%20150%20308%20152%20L382%20152%20C394%20152%20394%20176%20382%20176%20Z%27 fill=%27%23111%27/%3E%3C/svg%3E">
 <meta name="color-scheme" content="light">
 <title>leanSphincs exploration</title>
-<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with a two-level WOTS forest, uniform or pruned keys, three hashes, threshold and hardware-wallet signing, proved in Lean.">
+<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with FORS and WOTS+C, uniform or pruned keys, three hashes, threshold and hardware-wallet signing, proved in Lean.">
 <style>
 :root {
   color-scheme: light;
@@ -70,9 +70,7 @@ figure { margin: 0; position: relative; min-height: 18rem; }
 figure svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .titlerow { position: relative; }
 
-/* The FTS variant: FORS or the WOTS forest. Each figure is shown for the selected variant alone. */
-body:not([data-v="forest"]) .forest-only, body[data-v="forest"] .fors-only { display: none !important; }
-/* the versions, at the bottom: v1 (the old page, at /v1/), v2.1 (this page), v3? (a tip asking for feedback) */
+/* the versions, at the bottom: v1 (at /v1/), v2.1 (at /v2/), v3 (this page), v4? (a tip asking for feedback) */
 .versions { display: flex; gap: 0.4rem; font-size: 0.85rem; }
 .ver { border: 1px solid var(--tree); border-radius: 6px; padding: 0.05rem 0.55rem; line-height: 1.5; color: var(--muted); }
 a.ver { text-decoration: none; }
@@ -227,6 +225,7 @@ footer .versions { justify-self: end; }
 .hashrow { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 footer p { margin: 0; }
 footer a + a { margin-left: 1.25rem; }
+footer .versions a + a { margin-left: 0; }
 
 @media (hover: none), (max-width: 600px) {
   #tip, #tip.w { left: 1rem !important; right: 1rem; top: auto !important; bottom: 1.25rem; width: auto; max-width: none; white-space: pre-wrap; text-align: justify; }
@@ -331,7 +330,7 @@ footer a + a { margin-left: 1.25rem; }
 }
 </style>
 </head>
-<body data-v="fors">
+<body>
 <main>
 
 <div class="page">
@@ -345,8 +344,6 @@ footer a + a { margin-left: 1.25rem; }
         <div class="seg" role="radiogroup" aria-labelledby="tl-h" data-key="lt"><button type="button" role="radio" data-val="24" aria-label="2 to the 24">2<sup>24</sup></button><button type="button" role="radio" data-val="26" aria-label="2 to the 26">2<sup>26</sup></button><button type="button" role="radio" data-val="28" aria-label="2 to the 28">2<sup>28</sup></button><button type="button" role="radio" data-val="30" aria-label="2 to the 30">2<sup>30</sup></button><button type="button" role="radio" data-val="32" aria-label="2 to the 32">2<sup>32</sup></button></div>
         <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Uniform&#10;Standard signing (the randomizer selects a random FTS among the 2ʰ possible ones).&#10;&#10;# Pruning&#10;Use a single, large, XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves, and use pseudorandom nodes for the rest, and signing grinds until its index lands in it (An idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verifier algo is unaffected.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FTS at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the previously signed FTS, and when grinding lands on a FTS of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FTS repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-shape" data-key="shape"><button type="button" role="radio" data-val="layered">Uniform</button><button type="button" role="radio" data-val="pruned">Pruning</button></div>
-        <span class="sl"><span id="tl-v">FTS variant</span><span class="info w dn" id="v-tip" tabindex="0" role="button" aria-label="More information" data-tip="">i</span></span>
-        <div class="seg" role="radiogroup" aria-labelledby="tl-v" data-key="v"><button type="button" role="radio" data-val="fors">FORS</button><button type="button" role="radio" data-val="forest">WOTS forest</button></div>
       </div>
       <div class="scroll">
       <table>
@@ -354,6 +351,7 @@ footer a + a { margin-left: 1.25rem; }
           <tr><th><i>h</i></th><td data-f="h">&hellip;</td></tr>
           <tr><th><i>k</i></th><td data-f="k">&hellip;</td></tr>
           <tr><th><i>a</i></th><td data-f="a">&hellip;</td></tr>
+          <tr><th>FTS</th><td>FORS</td></tr>
           <tr><th>OTS</th><td>WOTS+C<span class="info" tabindex="0" role="button" aria-label="More information" data-tip="v&#160;=&#160;64 chains of length w&#160;=&#160;4, target sum T&#160;=&#160;128">i</span></td></tr>
         </tbody>
         <tbody class="out">
@@ -926,7 +924,7 @@ footer a + a { margin-left: 1.25rem; }
 
       <h2>Threshold, <i>t</i>-of-(2<i>t</i>&nbsp;&minus;&nbsp;1)</h2>
       <div class="thr-pair" data-stable>
-      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its <span class="forest-only">WOTS forest</span><span class="fors-only">FORS key</span><span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> hashes), and open via the context-aware threshold PRF only the <span class="forest-only">forest chain values</span><span class="fors-only"><i>k</i> FORS secrets</span> the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
+      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its FORS key<span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> attempts, one compression each), and open via the context-aware threshold PRF only the <i>k</i> FORS secrets the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
       <div class="thr">
         <div class="scroll">
         <table class="cmp plain">
@@ -944,7 +942,7 @@ footer a + a { margin-left: 1.25rem; }
 <footer>
   <p><a href="https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf">Note</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main">Code</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs">Proofs</a></p>
   <div class="hashrow"><span class="sl" id="tl-hash">Hash</span><div class="seg" role="radiogroup" aria-labelledby="tl-hash" data-key="hash"><button type="button" role="radio" data-val="Keccak-256">Keccak-256</button><button type="button" role="radio" data-val="SHA-256">SHA-256</button><button type="button" role="radio" data-val="BLAKE2s">BLAKE2s</button></div></div>
-  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><span class="ver cur" aria-current="page">v2.1</span><span class="ver info" tabindex="0" role="button" aria-label="v3?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v3?</span></div>
+  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><a class="ver" href="/v2/">v2.1</a><span class="ver cur" aria-current="page">v3</span><span class="ver info" tabindex="0" role="button" aria-label="v4?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v4?</span></div>
 </footer>
 
 </main>
@@ -1025,25 +1023,17 @@ footer a + a { margin-left: 1.25rem; }
 </script>
 <script>
 // The figures: every number comes from data.json (python3 scripts/scheme.py --json > site/data.json),
-// for the configuration chosen with the four toggles (height, shape, hash, FTS variant).
+// for the configuration chosen with the three toggles (lifetime, shape, hash).
 (function () {
   // every load starts from the defaults: choices are not remembered
   // lt: log2 of the lifetime; the pruned key of a lifetime is lt - 4 high, the layered key 24 to 28 (its config's h)
-  var S = { lt: 30, shape: 'layered', hash: 'Keccak-256', v: 'fors' }, D = null;
+  var S = { lt: 30, shape: 'layered', hash: 'Keccak-256' }, D = null;
   try { localStorage.removeItem('leanSphincs.config'); } catch (e) {}   // a choice saved by an earlier version
   // the devices: hashes per second for each hash, from data.json (rates[device][hash])
   function rate(dev) { return D.rates[dev][S.hash]; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
-  // the two FTS, for the tip of the FTS variant
-  function forestTip(T) { return '# WOTS forest\n' + T + ' trees of height 4. Each leaf hashes the top nodes of two subtrees of height 3 over WOTS keys of 6 chains of length 5, with target sum 5\n(credit: Jonas Nick, [sig.golf](https://github.com/Layr-Labs/sig.golf/commit/3321b777a511a6b454aad7ab721e8ab1af21c4d0))'; }
-  function forsTip(v) {
-    return '# FORS\nk = ' + v.k + ' trees of height a = ' + v.a;
-  }
-  function isForest() { return S.v === 'forest'; }
-  // a figure that depends on the variant: the selected variant's value
-  function vs(a, b) { return isForest() ? b : a; }
 
   // a cost: two significant digits, rounded up, with K, M, B
   function fmt(x) {
@@ -1053,10 +1043,10 @@ footer a + a { margin-left: 1.25rem; }
     return String(x);
   }
   // a lifetime: the limit proved in Lean, to two significant digits rounded down (150K, 31M, 1.4B)
-  function lifeOf(c) { return life1(isForest() ? c.lifetime : c.fors.lifetime); }
+  function lifeOf(c) { return life1(c.lifetime); }
   // the limit proved in Lean at 100 bits, in the (i) next to a lifetime
   function deg(c) {
-    return info(life1(isForest() ? c.lifetime100 : c.fors.lifetime100) +
+    return info(life1(c.lifetime100) +
       ' signatures still at 100 bits of security, [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)');
   }
   function life1(n) {
@@ -1121,7 +1111,8 @@ footer a + a { margin-left: 1.25rem; }
   var offChosen = null, OFF_MAX = 2 * 3600;
   function assistCell(cell, tt, d, W, assist, alone) {
     var per = tt.ledger_prep / d.rate, host = W.host_rate[S.hash], fixed = W.stark_verify_s + tt.device_online / d.rate;
-    var online = function (np) { return Math.max(1, Math.round(Math.pow(2, tt.h) / np)) / host + fixed; };
+    // the host proves every digest call of each randomizer it tries (grind_attempt compressions)
+    var online = function (np) { return Math.max(1, Math.round(Math.pow(2, tt.h) / np)) * tt.grind_attempt / host + fixed; };
     // the least count that beats signing alone, visibly (as displayed, the online time is below the signing time):
     // a binary search, the online time falling with the count; none where even 2^h prepared FTS do not beat it
     var pays = function (np) { return online(np) < alone && time(online(np)) !== time(alone); };
@@ -1167,8 +1158,7 @@ footer a + a { margin-left: 1.25rem; }
   }
 
   function render(quiet) {
-    var W = D.wallet, main = cfg(S.shape), lay = cfg('layered'), V = main.fors;
-    document.body.dataset.v = S.v;
+    var W = D.wallet, main = cfg(S.shape), lay = cfg('layered');
 
     // the toggles
     [].forEach.call(document.querySelectorAll('.seg'), function (g) {
@@ -1181,12 +1171,12 @@ footer a + a { margin-left: 1.25rem; }
 
     // the parameter table
     set('h', S.shape === 'layered' ? split(main) : String(main.h));
-    set('k', vs(String(V.k), String(main.coords)));
-    set('a', vs(String(V.a), '4 + 3'));
-    set('size', vs(comma(V.size), comma(main.size)) + ' bytes');
+    set('k', String(main.k));
+    set('a', String(main.a));
+    set('size', comma(main.size) + ' bytes');
     // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations, 750K SHA-256 or 1M BLAKE2s
     // compressions per second (rounded down)
-    var ver = isForest() ? main.verify : V.verify;
+    var ver = main.verify;
     set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate[S.hash] / ver)) + ' signatures aggregated per second, at ' +
       prover() + ' proven per second, neglecting glue overhead'));
     set('dia-h', String(main.h));
@@ -1209,10 +1199,10 @@ footer a + a { margin-left: 1.25rem; }
     var assist = function (tt) {
       return 'Offline: the Ledger prepares X FTS and their ' + (lay_ ? 'hypertree' : 'authentication') + ' paths once (' + fmt(tt.ledger_prep) +
         ' ' + unit() + ' each), then one per signature in idle time. ' +
-        'Online: the host finds the first randomizer that lands on one of them (≈\u00a0' + pow2t(tt.h) + '/X hashes) and proves it in a STARK (at ' +
+        'Online: the host finds the first randomizer that lands on one of them (≈\u00a0' + pow2t(tt.h) + '/X attempts of ' + tt.grind_attempt + ' ' +
+        (tt.grind_attempt === 1 ? unit().slice(0, -1) : unit()) + ') and proves it in a STARK (at ' +
         prover() + ' proven per second), which the Ledger verifies (optimistically ≈ ' + time(W.stark_verify_s) +
-        ' after a Ledger OS update; [benchmark](https://github.com/TomWambsgans/hardware-wallet-benchmark)), then opens the ' +
-        (isForest() ? 'forest chain values' : 'FORS secrets') + ' itself. Idea from [Riva Labs](https://www.riva.xyz/).';
+        ' after a Ledger OS update; [benchmark](https://github.com/TomWambsgans/hardware-wallet-benchmark)), then opens the FORS secrets itself. Idea from [Riva Labs](https://www.riva.xyz/).';
     };
     // the layered key has the same lifetime on every device: one cell for all
     var lifeTip = LIFE_TIP;
@@ -1236,14 +1226,13 @@ footer a + a { margin-left: 1.25rem; }
       set('life-' + k, mlab('Lifetime (pruned)', lifeTip) + '<div>' + lifeOf(c) + ' signatures' + deg(c) +
         (what ? ' <span class="note">(' + what + ')</span>' : '') + '</div>');
       set('keygen-' + k, '<div class="hd"><span>' + fmt(c.keygen) + '&nbsp;' + unit() + '</span>' + t(c.keygen) + '</div>');
-      var sv = c.fors.sign[d.kib], sn = isForest() ? c.sign[d.kib] : sv;
-      set('sign-' + k, '<div class="hd"><span>' + vs(fmt(sv), fmt(c.sign[d.kib])) + '&nbsp;' + unit() + ' <span class="note">(' + d.cache + ' cache)</span></span>' + t(sn) + '</div>');
+      var sn = c.sign[d.kib];
+      set('sign-' + k, '<div class="hd"><span>' + fmt(sn) + '&nbsp;' + unit() + ' <span class="note">(' + d.cache + ' cache)</span></span>' + t(sn) + '</div>');
       if (!d.host) return;
       // the Ledger can also sign with the host: offline, it prepares FTS; online, the host grinds and proves it in a STARK
       // always shown
       // online: the better of signing alone and the host grinding and proving, the Ledger verifying and opening
       var tt = lay_ ? thr('layered') : thr('pruned', d.b);
-      if (!isForest()) tt = Object.assign({}, tt, tt.fors);
       assistCell(document.querySelector('[data-f="assist-' + k + '"]'), tt, d, W, assist, sn / d.rate);
     });
 
@@ -1254,29 +1243,18 @@ footer a + a { margin-left: 1.25rem; }
     var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + (keccak() ? 'Keccak-f permutation' : S.hash + ' compression') + '), for 2-of-3') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
     set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
-      life1(isForest() ? th.lifetime : th.fors.lifetime) + ' signatures' + deg(th) + '.');
+      life1(th.lifetime) + ' signatures' + deg(th) + '.');
     // hidden for a layered key but keeping its place, so that switching the shape does not move the page
     var thLife = document.querySelector('[data-f="th-life"]');
     thLife.style.visibility = lay_ ? 'hidden' : ''; thLife.setAttribute('aria-hidden', lay_ ? 'true' : 'false');
-    set('th-traffic', '<tr>' + MPC + '<td>' + bytes(th.keygen_gb) + '</td><td>' + vs(bytes(th.fors.prep_mb / 1000), bytes(th.prep_mb / 1000)) + '</td></tr>' +
-      '<tr>' + ROUNDS + '<td>' + comma(th.keygen_rounds) + '</td><td>' + vs(comma(th.fors.prep_rounds), comma(th.prep_rounds)) + '</td></tr>');
-
-    // what the forest changes, against the FORS figures of the same configuration (gains rounded down, losses up)
-    document.getElementById('v-tip').setAttribute('data-tip', forsTip(V) + '\n\n' + forestTip(main.coords) + '\n\n' +
-      'The WOTS forest, against FORS:\n' +
-      '+ ' + Math.floor(100 * (1 - main.size / V.size)) + '% smaller signatures\n' +
-      '+ ' + Math.floor(100 * (1 - main.verify / V.verify)) + '% faster verification\n' +
-      '− novel\n' +
-      '− security in the standard model will require a new property of the hash, in the same way "interleaved ' +
-      'target subset resilience" has been created ad-hoc for FORS\n' +
-      '− higher variance of the security degradation\n' +
-      '− ' + String(Math.ceil(10 * th.prep / th.fors.prep - 1e-9) / 10) + '× slower threshold signing');
+    set('th-traffic', '<tr>' + MPC + '<td>' + bytes(th.keygen_gb) + '</td><td>' + bytes(th.prep_mb / 1000) + '</td></tr>' +
+      '<tr>' + ROUNDS + '<td>' + comma(th.keygen_rounds) + '</td><td>' + comma(th.prep_rounds) + '</td></tr>');
 
     if (quiet) return;
     stabilize();
 
     // the diagram: one pruned tree, or the layers
-    if (window.sigDiagram) window.sigDiagram(main.h, S.shape, main.layers, S.v, V.k, V.a, main.coords);
+    if (window.sigDiagram) window.sigDiagram(main.h, S.shape, main.layers, main.k, main.a);
 
     window.dispatchEvent(new Event('resize'));   // the sphinx finds its place again
   }
@@ -1341,10 +1319,10 @@ footer a + a { margin-left: 1.25rem; }
 (function () {
   var svg = document.querySelector('figure svg');
   if (!svg) return;
-  var NS = 'http://www.w3.org/2000/svg', X = 237.2, TIP = 239;   // the column of the path, the tip of the forest brace
+  var NS = 'http://www.w3.org/2000/svg', X = 237.2, TIP = 239;   // the column of the path, the tip of the brace over the FORS trees
   var pruned = svg.querySelector('.xmss.pruned'), layered = svg.querySelector('.xmss.layered');
   var motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var shown = 'pruned', shownV = 'fors', geo = null;          // geo: the layers as drawn, top first (null for a pruned key)
+  var shown = 'pruned', geo = null;          // geo: the layers as drawn, top first (null for a pruned key)
 
   function el(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -1361,7 +1339,7 @@ footer a + a { margin-left: 1.25rem; }
   }
 
   // The layers, top first: each a tree whose path ends at a leaf, the hash of a WOTS+C key that signs the
-  // root of the tree below; the last leaf's key signs the forest drawn under it.
+  // root of the tree below; the last leaf's key signs the FORS key drawn under it.
   // Each tree shows its top DRAWN levels as edges (the path in ink, with its nodes), and below
   // them thin branches that fade out toward the leaf row. A level's height shrinks with its spread, so the
   // branches taper down to the leaf row. The roots stand on one vertical line, the column of
@@ -1375,14 +1353,6 @@ footer a + a { margin-left: 1.25rem; }
     for (i = 0; i < 64; i++) m.push(0);
     while (k < 64) { i = Math.random() * 64 | 0; if (m[i] < 3) { m[i]++; k++; } }
     return m.slice(0, 8);
-  }
-  // A codeword of the forest's WOTS keys: 6 digits of 0 to 4 with sum 5, uniform
-  function codeword() {
-    for (;;) {
-      var d = [], t = 0;
-      for (var i = 0; i < 6; i++) { d.push(Math.random() * 5 | 0); t += d[i]; }
-      if (t === 5) return d;
-    }
   }
   function drawLayered(layers, h) {
     while (layered.firstChild) layered.removeChild(layered.firstChild);
@@ -1462,21 +1432,13 @@ footer a + a { margin-left: 1.25rem; }
     return ls;
   }
 
-  // The forest, under the bottom leaf (whose small WOTS+C key signs it): FT trees of height 4 (8, or 6 and 7 for the
-  // layered keys of 2^24 and 2^26); under the opened leaf of each, its two subtrees of height 3; under one of the
-  // 2 FT opened subtree leaves (KI, below the middle tree), its WOTS key of 6 chains of 5, drawn large. Every tree is
-  // drawn whole, its path in ink.
-  var fts = svg.querySelector('.fts'), forest = null;
-  var FX = 250, FS = 54;                                  // the centre of the forest, the spacing of its trees
-  var TY = [258, 274, 287, 297, 305], TO = 11.5;           // a tree: its levels, root first, and its first offset
-  var SY = [317, 327, 334, 340], SO = 5, SD = 11.5;        // a subtree: the same, and its offset from the tree
-  var FT = 8, KI = 7, KS = 17, KP = 13, KT = 370, KX;     // the trees; the key: its subtree, chain and position spacing, top
-  var WT = LEAF + 7;                                      // the top of the small WOTS+C key that signs the forest
-  var VN = 4, VY = [258, 281, 301, 317, 330, 340, 348, 354], VO = 20;   // FORS: the trees drawn; a tree's levels, root first, and its first offset
-  function tc(i) { return FX + (i - (FT - 1) / 2) * FS; }
-  function vc(i) { return FX + (i - (VN - 1) / 2) * 88 + (i < VN / 2 ? -6 : 6); }   // a FORS tree, around the dots
-  function sc(j) { return tc(j >> 1) + (j & 1 ? SD : -SD); }
-  KX = sc(KI);
+  // FORS, under the bottom leaf (whose small WOTS+C key signs it): 4 of its k trees of height a, drawn whole, the
+  // path of each in ink.
+  var fts = svg.querySelector('.fts');
+  var FX = 250;                                           // the centre of the FORS trees
+  var WT = LEAF + 7;                                      // the top of the small WOTS+C key that signs the FORS key
+  var VN = 4, VY = [258, 281, 301, 317, 330, 340, 348, 354], VO = 20;   // the trees drawn; a tree's levels, root first, and its first offset
+  function vc(i) { return FX + (i - (VN - 1) / 2) * 88 + (i < VN / 2 ? -6 : 6); }   // a tree, around the dots
   function edges(g, cx, ys, o) {                          // every edge of a tree
     var row = [cx];
     for (var j = 1; j < ys.length; j++) {
@@ -1493,7 +1455,7 @@ footer a + a { margin-left: 1.25rem; }
     return nodes;
   }
   (function () {                                          // what does not change: the trees, the key's chains, the labels
-    var x0 = FX - 3.5 * FS, x1 = FX + 3.5 * FS;            // the brace keeps the width of 8 trees, in both variants
+    var x0 = FX - 189, x1 = FX + 189, i, t;
     el('path', { 'class': 'brace', d: 'M' + n1(x0) + ',' + (TIP + 14) + ' Q' + n1(x0) + ',' + (TIP + 7) + ' ' + n1(x0 + 7) + ',' + (TIP + 7) +
       ' L' + n1(X - 7) + ',' + (TIP + 7) + ' Q' + X + ',' + (TIP + 7) + ' ' + X + ',' + TIP + ' Q' + X + ',' + (TIP + 7) + ' ' + n1(X + 7) + ',' + (TIP + 7) +
       ' L' + n1(x1 - 7) + ',' + (TIP + 7) + ' Q' + n1(x1) + ',' + (TIP + 7) + ' ' + n1(x1) + ',' + (TIP + 14) }, fts);
@@ -1504,73 +1466,27 @@ footer a + a { margin-left: 1.25rem; }
       for (var m = 0; m < 4; m++) el('circle', { cx: n1(X + (c - 3.5) * 6), cy: WT + 4 * m, r: 1.1 }, wd);
     }
     el('text', { x: n1(X + 30), y: WT + 11, 'class': 'lb' }, fts).textContent = 'WOTS+C';
-    fts.won = el('g', { 'class': 'on' }, fts);            // the encoding of that key, in both variants
-    var fg = el('g', { 'class': 'forest-only' }, fts);         // the forest
-    fts.fstat = el('g', {}, fg);                              // its trees, its key and their measures (drawForest)
-    var i, t;
-    // what each signature picks
-    fts.conn = el('g', { 'class': 'conn' }, fg);
-    fts.paths = el('g', {}, fg);
-    fts.dot = el('g', { 'class': 'dot' }, fg);
-    fts.on = el('g', { 'class': 'on' }, fg);
-    // FORS: 4 of its k trees, the dots between the two pairs standing for the others; the opened leaf
-    // of each and its path up to the root; the k roots hash into the key the WOTS+C key signs
-    var vg = el('g', { 'class': 'fors-only' }, fts), vt = el('g', { 'class': 'tree' }, vg);
+    fts.won = el('g', { 'class': 'on' }, fts);            // the encoding of that key
+    // 4 of the k trees, the dots between the two pairs standing for the others; the opened leaf of each and its
+    // path up to the root; the k roots hash into the key the WOTS+C key signs
+    var vt = el('g', { 'class': 'tree' }, fts);
     for (i = 0; i < VN; i++) edges(vt, vc(i), VY, VO);
-    el('text', { x: FX, y: VY[4] + 5, 'class': 'pv', 'text-anchor': 'middle' }, vg).textContent = '…';
-    var vm = el('g', { 'class': 'tree' }, vg), vl = vc(0) - 2 * VO - 10, vx = vc(VN - 1) + 2 * VO, vb = VY[VY.length - 1] + 14;
+    el('text', { x: FX, y: VY[4] + 5, 'class': 'pv', 'text-anchor': 'middle' }, fts).textContent = '…';
+    var vm = el('g', { 'class': 'tree' }, fts), vl = vc(0) - 2 * VO - 10, vx = vc(VN - 1) + 2 * VO, vb = VY[VY.length - 1] + 14;
     bar(vm, vl, VY[0], VY[VY.length - 1]);
-    t = el('text', { x: n1(vl - 8), y: n1((VY[0] + VY[VY.length - 1]) / 2 + 5), 'class': 'pv', 'text-anchor': 'end' }, vg);
+    t = el('text', { x: n1(vl - 8), y: n1((VY[0] + VY[VY.length - 1]) / 2 + 5), 'class': 'pv', 'text-anchor': 'end' }, fts);
     el('tspan', { 'class': 'it' }, t).textContent = 'a'; t.appendChild(document.createTextNode(' = '));
     fts.va = el('tspan', {}, t);
     el('line', { x1: n1(vc(0) - 2 * VO), y1: vb, x2: n1(vx), y2: vb }, vm);
     el('line', { x1: n1(vc(0) - 2 * VO), y1: vb - 4, x2: n1(vc(0) - 2 * VO), y2: vb + 4 }, vm);
     el('line', { x1: n1(vx), y1: vb - 4, x2: n1(vx), y2: vb + 4 }, vm);
-    t = el('text', { x: FX, y: vb + 22, 'class': 'pv', 'text-anchor': 'middle' }, vg);
+    t = el('text', { x: FX, y: vb + 22, 'class': 'pv', 'text-anchor': 'middle' }, fts);
     el('tspan', { 'class': 'it' }, t).textContent = 'k'; t.appendChild(document.createTextNode(' = '));
     fts.vk = el('tspan', {}, t);
-    el('text', { x: n1(vx + 14), y: n1((VY[0] + VY[VY.length - 1]) / 2 + 5), 'class': 'nm' }, vg).textContent = 'FORS';
-    fts.vpaths = el('g', {}, vg);
-    fts.von = el('g', { 'class': 'on' }, vg);
+    el('text', { x: n1(vx + 14), y: n1((VY[0] + VY[VY.length - 1]) / 2 + 5), 'class': 'nm' }, fts).textContent = 'FORS';
+    fts.vpaths = el('g', {}, fts);
+    fts.von = el('g', { 'class': 'on' }, fts);
   })();
-  // The forest's trees, subtrees and key, with their measures: drawn again when the number of trees changes.
-  function drawForest() {
-    clear(fts.fstat);
-    var x0 = tc(0), x1 = tc(FT - 1), kb = KT - 7, kw = 2.5 * KS + 4, i, j, t;
-    var g = el('g', { 'class': 'tree' }, fts.fstat);
-    for (i = 0; i < FT; i++) edges(g, tc(i), TY, TO);
-    for (j = 0; j < 2 * FT; j++) edges(g, sc(j), SY, SO);
-    el('path', { 'class': 'brace', d: 'M' + n1(KX - kw) + ',' + kb + ' Q' + n1(KX - kw) + ',' + (kb - 7) + ' ' + n1(KX - kw + 7) + ',' + (kb - 7) +
-      ' L' + n1(KX - 7) + ',' + (kb - 7) + ' Q' + n1(KX) + ',' + (kb - 7) + ' ' + n1(KX) + ',' + (kb - 14) + ' Q' + n1(KX) + ',' + (kb - 7) + ' ' + n1(KX + 7) + ',' + (kb - 7) +
-      ' L' + n1(KX + kw - 7) + ',' + (kb - 7) + ' Q' + n1(KX + kw) + ',' + (kb - 7) + ' ' + n1(KX + kw) + ',' + kb }, fts.fstat);
-    var ch = el('g', { 'class': 'chain' }, fts.fstat);
-    for (j = 0; j < 6; j++) el('line', { x1: n1(KX + (j - 2.5) * KS), y1: KT, x2: n1(KX + (j - 2.5) * KS), y2: KT + 4 * KP }, ch);
-    // the measures: the heights on the left, the key's w and ℓ around it
-    var m = el('g', { 'class': 'tree' }, fts.fstat), lx = x0 - 2 * TO - 10;
-    bar(m, lx, TY[0], TY[4]); bar(m, lx, SY[0], SY[3]);
-    el('text', { x: n1(lx - 8), y: n1((TY[0] + TY[4]) / 2 + 5), 'class': 'pv', 'text-anchor': 'end' }, fts.fstat).textContent = '4';
-    el('text', { x: n1(lx - 8), y: n1((SY[0] + SY[3]) / 2 + 5), 'class': 'pv', 'text-anchor': 'end' }, fts.fstat).textContent = '3';
-    var nm = el('text', { x: n1(x1 + 2 * TO + 14), y: n1((TY[0] + SY[3]) / 2 - 3), 'class': 'nm' }, fts.fstat);
-    el('tspan', {}, nm).textContent = 'WOTS';
-    el('tspan', { x: n1(x1 + 2 * TO + 14), dy: '1.2em' }, nm).textContent = 'forest';
-    bar(m, KX - kw - 10, KT, KT + 4 * KP);
-    t = el('text', { x: n1(KX - kw - 20), y: n1(KT + 2 * KP + 5), 'class': 'pv', 'text-anchor': 'end' }, fts.fstat);
-    el('tspan', { 'class': 'it' }, t).textContent = 'w'; t.appendChild(document.createTextNode(' = 5'));
-    var yl = KT + 4 * KP + 14;
-    el('line', { x1: n1(KX - kw), y1: yl, x2: n1(KX + kw), y2: yl }, m);
-    el('line', { x1: n1(KX - kw), y1: yl - 4, x2: n1(KX - kw), y2: yl + 4 }, m);
-    el('line', { x1: n1(KX + kw), y1: yl - 4, x2: n1(KX + kw), y2: yl + 4 }, m);
-    t = el('text', { x: n1(KX), y: yl + 22, 'class': 'pv', 'text-anchor': 'middle' }, fts.fstat);
-    el('tspan', { 'class': 'it' }, t).textContent = 'ℓ'; t.appendChild(document.createTextNode(' = 6'));
-  }
-  // the number of trees of the chosen configuration: true when it changed (the forest is drawn again)
-  function setForest(T) {
-    if (T === FT) return false;
-    FT = T; KI = 2 * Math.floor((FT - 1) / 2) + 1; KX = sc(KI);
-    drawForest();
-    return true;
-  }
-  drawForest();
   // The drawing is taller than the text beside it: on a wide screen the figure grows in height so that the drawing
   // keeps the width it would have in the height of the text. The same height for every configuration.
   function fit() {
@@ -1587,9 +1503,8 @@ footer a + a { margin-left: 1.25rem; }
   fit();
 
   // Called by the figures with the chosen configuration: draws it (and restarts the animation) when the shape changes.
-  // Picks the signature that is drawn: the leaf of the tree (of each layer), the encoding of each WOTS+C key, the
-  // leaf of each forest tree and of each of its subtrees, and the codeword of the WOTS key drawn. Each cycle of
-  // the animation picks again.
+  // Picks the signature that is drawn: the leaf of the tree (of each layer), the encoding of each WOTS+C key and the
+  // opened leaf of each FORS tree drawn. Each cycle of the animation picks again.
   var cur = null;
   function clear(g) { while (g.firstChild) g.removeChild(g.firstChild); }
   function pick() {
@@ -1602,35 +1517,15 @@ footer a + a { margin-left: 1.25rem; }
     el('circle', { cx: 256, cy: -108, r: 4.2 }, on);
     var link = pruned.querySelector('line.conn');   // from the leaf to its WOTS+C key
     link.setAttribute('x1', n1(pp[pl][0])); link.setAttribute('y1', n1(pp[pl][1])); link.setAttribute('x2', X); link.setAttribute('y2', WT - 1);
-    // the forest: the path to a leaf of each tree, and to a leaf of each of the two subtrees under it
-    clear(fts.conn); clear(fts.paths); clear(fts.dot); clear(fts.on); clear(fts.won); clear(fts.vpaths); clear(fts.von);
-    forest = { trees: [], subs: [], key: [], wc: [] };
+    // the encoding of the WOTS+C key of the bottom leaf, and the path from the opened leaf of each FORS tree drawn
+    clear(fts.won); clear(fts.vpaths); clear(fts.von);
+    wc = [];
     wotsc().forEach(function (p, j) {
       el('circle', { cx: n1(X + (j - 3.5) * 6), cy: WT + 4 * p, r: 1.9 }, fts.won);
-      forest.wc.push([X + (j - 3.5) * 6, WT + 4 * p]);
+      wc.push([X + (j - 3.5) * 6, WT + 4 * p]);
     });
-    for (var i = 0; i < FT; i++) forest.trees.push(walk(tc(i), TY, TO));
-    for (i = 0; i < 2 * FT; i++) {
-      var s = walk(sc(i), SY, SO), lf = forest.trees[i >> 1][4];
-      forest.subs.push(s);
-      el('line', { x1: n1(lf[0]), y1: n1(lf[1]), x2: n1(s[0][0]), y2: n1(s[0][1]) }, fts.conn);
-    }
-    forest.trees.concat(forest.subs).forEach(function (t, i) {
-      el('polyline', { points: pts(t), 'class': 'path thin' }, fts.paths);
-      t.forEach(function (q, j) { el('circle', { cx: n1(q[0]), cy: n1(q[1]), r: i < FT ? (j ? 1.6 : 2.1) : 1.25 }, fts.on); });
-    });
-    // the WOTS key under one subtree leaf: 6 chains of 5, its codeword's digits the steps to the top
-    var kl = forest.subs[KI][3];
-    el('line', { x1: n1(kl[0]), y1: n1(kl[1]), x2: n1(KX), y2: KT - 21 }, fts.conn);
-    codeword().forEach(function (p, j) {
-      var cx = KX + (j - 2.5) * KS;
-      for (var m = 0; m < 5; m++) el('circle', { cx: n1(cx), cy: KT + KP * m, r: 1.6 }, fts.dot);
-      el('circle', { cx: n1(cx), cy: KT + KP * p, r: 2.7 }, fts.on);
-      forest.key.push([cx, KT + KP * p]);
-    });
-    // FORS: the path from the opened leaf of each tree drawn
     fors = [];
-    for (i = 0; i < VN; i++) {
+    for (var i = 0; i < VN; i++) {
       var ft = walk(vc(i), VY, VO);
       fors.push(ft);
       el('polyline', { points: pts(ft), 'class': 'path thin' }, fts.vpaths);
@@ -1638,29 +1533,24 @@ footer a + a { margin-left: 1.25rem; }
     }
     if (cur && cur.shape === 'layered') geo = drawLayered(cur.layers, cur.h);
   }
-  var fors = null;
+  var fors = null, wc = null;
   pick();
 
-  window.sigDiagram = function (h, shape, layers, v, k, a, coords) {
+  window.sigDiagram = function (h, shape, layers, k, a) {
     cur = { h: h, shape: shape, layers: layers };
     fts.vk.textContent = String(k); fts.va.textContent = String(a);
     var tree = shape === 'layered' ? 'layered ' + layers.join('+') : 'pruned';
-    var trees = setForest(coords || 8);                 // the forest drawn again: a new signature on it
-    if (trees) pick();
-    if (!trees && tree === shown && v === shownV) return;
-    var redraw = tree !== shown;
-    shown = tree; shownV = v;
-    if (redraw) {
-      if (shape === 'layered') {
-        geo = drawLayered(layers, h);
-        layered.removeAttribute('display'); pruned.setAttribute('display', 'none');
-      } else {
-        geo = null;
-        while (layered.firstChild) layered.removeChild(layered.firstChild);
-        pruned.removeAttribute('display'); layered.setAttribute('display', 'none');
-      }
-      fit();
+    if (tree === shown) return;
+    shown = tree;
+    if (shape === 'layered') {
+      geo = drawLayered(layers, h);
+      layered.removeAttribute('display'); pruned.setAttribute('display', 'none');
+    } else {
+      geo = null;
+      while (layered.firstChild) layered.removeChild(layered.firstChild);
+      pruned.removeAttribute('display'); layered.setAttribute('display', 'none');
     }
+    fit();
     if (motion) build();
   };
   if (!motion) return;
@@ -1681,26 +1571,15 @@ footer a + a { margin-left: 1.25rem; }
       });
       t += ms;
     }
-    // the forest: the key's chains to their ends, which hash into its subtree leaf; each subtree up to its root,
-    // which with its sibling hashes into the opened leaf of its tree; each tree up to its root; the roots into
-    // the bottom leaf of the hypertree
     // FORS: each opened leaf up its tree
-    var fo = forest, ks = fo.subs[KI][3], tops = fors;
-    if (document.body.dataset.v === 'forest') {
-      stage(700, fo.key.map(function (c) { return [c, [c[0], KT]]; }), true, 2.2);
-      stage(300, fo.key.map(function (c) { return [[c[0], KT], [KX, KT - 21]]; }), false, 1.8);
-      stage(200, [[[KX, KT - 21], ks]], true, 1.8, 'conn');   // the link appears, in grey
-      stage(600, fo.subs.map(function (q) { return q.slice().reverse(); }), true, 1.6, 'thin');
-      stage(300, fo.subs.map(function (q, i) { return [q[0], fo.trees[i >> 1][4]]; }), true, 1.6, 'conn');   // the link appears, in grey
-      tops = fo.trees;
-    }
+    var tops = fors;
     stage(750, tops.map(function (q) { return q.slice().reverse(); }), true, 2, 'thin');
     // the roots into the WOTS+C key of the bottom leaf: its chains to their ends, which hash into that leaf
     function up(leaf) {
       stage(450, tops.map(function (q) { return [q[0], [X, TIP]]; }), false, 2);
-      stage(300, fo.wc.map(function (c) { return [[X, TIP], c]; }), false, 1.4);
-      stage(400, fo.wc.map(function (c) { return [c, [c[0], WT]]; }), true, 1.6);
-      stage(300, fo.wc.map(function (c) { return [[c[0], WT], leaf]; }), false, 1.6);
+      stage(300, wc.map(function (c) { return [[X, TIP], c]; }), false, 1.4);
+      stage(400, wc.map(function (c) { return [c, [c[0], WT]]; }), true, 1.6);
+      stage(300, wc.map(function (c) { return [[c[0], WT], leaf]; }), false, 1.6);
       t -= 300; stage(300, [[[X, WT - 1], leaf]], true, 0.01, 'conn');   // the link appears, in grey
     }
     var root;
@@ -1776,30 +1655,25 @@ footer a + a { margin-left: 1.25rem; }
   // The sphinx sits on the line, in the widest free place: it never overlaps the text or the diagram.
   var line = document.querySelector('.sphinx-line'), box = document.querySelector('.sphinx'), ratio = D.w / D.h;
   function obstacles() {
-    var out = [], keep = document.body.dataset.v;
-    // in both variants, so that the sphinx does not move when switching
-    ['fors', 'forest'].forEach(function (v) {
-      document.body.dataset.v = v;
-      // the title, the toggles and the parameter table: what is written in each cell, not the cell
-      [].forEach.call(document.querySelectorAll('.titlerow, .toggles .sl, .toggles .seg'), function (e) {
-        var r = e.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) out.push(r);
-      });
-      [].forEach.call(document.querySelectorAll('.params th, .params td'), function (e) {
-        var rg = document.createRange(); rg.selectNodeContents(e);
-        var r = rg.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) out.push(r);
-      });
-      // the diagram: what is drawn, kept to the frame of its viewBox
-      var fs = document.querySelector('figure svg'), f = fs.getBoundingClientRect(), vb = fs.viewBox.baseVal;
-      var visLeft = f.right - vb.width * Math.min(f.width / vb.width, f.height / vb.height);
-      [].forEach.call(fs.querySelectorAll(':scope > *:not(.anim):not(defs):not(title):not(.part), :scope > .part > *'), function (e) {
-        var r = e.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0 && r.right > visLeft)
-          out.push({ left: Math.max(r.left, visLeft), right: r.right, top: Math.max(r.top, f.top), bottom: Math.min(r.bottom, f.bottom) });
-      });
+    var out = [];
+    // the title, the toggles and the parameter table: what is written in each cell, not the cell
+    [].forEach.call(document.querySelectorAll('.titlerow, .toggles .sl, .toggles .seg'), function (e) {
+      var r = e.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push(r);
     });
-    document.body.dataset.v = keep;
+    [].forEach.call(document.querySelectorAll('.params th, .params td'), function (e) {
+      var rg = document.createRange(); rg.selectNodeContents(e);
+      var r = rg.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push(r);
+    });
+    // the diagram: what is drawn, kept to the frame of its viewBox
+    var fs = document.querySelector('figure svg'), f = fs.getBoundingClientRect(), vb = fs.viewBox.baseVal;
+    var visLeft = f.right - vb.width * Math.min(f.width / vb.width, f.height / vb.height);
+    [].forEach.call(fs.querySelectorAll(':scope > *:not(.anim):not(defs):not(title):not(.part), :scope > .part > *'), function (e) {
+      var r = e.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.right > visLeft)
+        out.push({ left: Math.max(r.left, visLeft), right: r.right, top: Math.max(r.top, f.top), bottom: Math.min(r.bottom, f.bottom) });
+    });
     return out;
   }
   function place() {

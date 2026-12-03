@@ -1,5 +1,5 @@
-import FORS.Base.Virtual
 import FORS.Scheme.LandedDigest
+import FORS.Base.Domination
 
 /-! The FORS price over multisets of disclosed kept views. A target view is covered when, in every
 tree, the leaf it selects is disclosed by a disclosed view at the same index. The cover indicator is

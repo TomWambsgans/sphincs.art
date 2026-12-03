@@ -1,4 +1,4 @@
-import FORS.Scheme.Lemmas
+import FORS.Scheme
 
 /-!
 # How many digests the target-sum code accepts

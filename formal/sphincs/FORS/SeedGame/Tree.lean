@@ -5,10 +5,11 @@ import FORS.Scheme.Recovery
 
 Key generation builds the root of the top layer from the seed's derivations (`Seeded.treeRoot`).
 Under a fixed answer function `g`, this file writes that root as a plain function of `g` and of a
-table of secrets, one per seed derivation (`rootVal`), and proves:
+table of the 32-byte answers of the seed derivations (`rootVal`): a chain start is the half of its
+parity of the answer of its pair of chains, a surrogate the first half of its answer. It proves:
 
 * `eval_keygenFromSeed`: key generation from a seed reads `P` from `tag || S || 0`, then the root
-  of the secrets `⌊g (P || ADRS || S)⌋` under `P` (`secretsOf`);
+  of the answers `g (P || ADRS || S)` under `P` (`secretsOf`);
 * `rootVal_congr`: the root reads `g` only at tweakable inputs under `P`, never at a seed
   derivation, so two seeds with the same secrets under `g` get the same root.
 -/
@@ -23,13 +24,13 @@ open Concrete Completeness Seeded
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
-/-- A table of secrets: the 16-byte value of each seed derivation. -/
-abbrev Secrets := KeygenDomain → Digest
+/-- A table of secrets: the 32-byte answer of each seed derivation. -/
+abbrev Secrets := KeygenDomain → HashOutput
 
 /-- The secrets of a seed under `P`, read from `g`. -/
 def secretsOf (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (seed : MasterSeed) :
     Secrets :=
-  fun domain => truncateHash (g (keygenHashInput parameter domain seed))
+  fun domain => g (keygenHashInput parameter domain seed)
 
 /-- One tweakable hash under `g`. -/
 def th (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (domain : HashDomain)
@@ -51,7 +52,7 @@ def leafVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Lay
     (tree : TreeIndex) (leaf : LeafIndex) (secrets : Secrets) : Digest :=
   th g parameter (.leaf lay tree leaf) (leafPayload fun chainIdx =>
     chainVal g parameter lay tree leaf chainIdx 0 (chainLength - 1)
-      (secrets (.ots lay tree leaf chainIdx)))
+      (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))))
 
 /-- A node of the tree of the secrets (`Seeded.treeNode`). -/
 def nodeVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
@@ -64,7 +65,7 @@ def nodeVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Lay
 
 /-- A surrogate of the secrets (`Seeded.surrogate`). -/
 def surVal (secrets : Secrets) (level : Nat) : Digest :=
-  if hlevel : level < maxLayerHeight then secrets (.surrogate ⟨level, hlevel⟩) else 0
+  if hlevel : level < maxLayerHeight then truncateHash (secrets (.surrogate ⟨level, hlevel⟩)) else 0
 
 /-- The spine of the secrets (`Seeded.spineNode`). -/
 def spineVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
@@ -108,8 +109,13 @@ theorem eval_leaf (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay
         leafHash parameter lay tree leaf endpoints : OracleComp HashSpec Digest) =
       leafVal g parameter lay tree leaf (secretsOf g parameter seed) := by
   rw [evalWithAnswerFn_bind, eval_oneTimePublicKey]
-  simp only [leafHash, eval_tweakableHash, leafVal, th]
-  congr 3
+  have hends : otsEndpoint g parameter lay tree leaf seed = fun chainIdx =>
+      chainVal g parameter lay tree leaf chainIdx 0 (chainLength - 1)
+        (hashHalf chainIdx.val (secretsOf g parameter seed (.ots lay tree leaf (chainPair chainIdx)))) := by
+    funext chainIdx
+    rw [otsEndpoint, walk_eq, otsSecret_eq]
+    rfl
+  simp only [leafHash, eval_tweakableHash, leafVal, th, hends]
 
 theorem eval_treeNode (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
     (tree : TreeIndex) (seed : MasterSeed) (level nodeIdx : Nat) :
@@ -185,8 +191,8 @@ theorem leafVal_congr {g g' : QueryImpl HashSpec Id} {parameter : PublicParamete
     (secrets : Secrets) :
     leafVal g parameter lay tree leaf secrets = leafVal g' parameter lay tree leaf secrets := by
   have hc : ∀ chainIdx, chainVal g parameter lay tree leaf chainIdx 0 (chainLength - 1)
-      (secrets (.ots lay tree leaf chainIdx)) = chainVal g' parameter lay tree leaf chainIdx 0
-        (chainLength - 1) (secrets (.ots lay tree leaf chainIdx)) :=
+      (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))) = chainVal g' parameter lay tree leaf chainIdx 0
+        (chainLength - 1) (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))) :=
     fun chainIdx => chainVal_congr h _ _ _ _ _ _ _
   unfold TweakAgree at h
   rw [leafVal, leafVal, funext hc]

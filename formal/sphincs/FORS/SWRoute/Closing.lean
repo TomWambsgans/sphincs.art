@@ -26,44 +26,8 @@ set_option maxRecDepth 10000
 
 /-! ### The checker -/
 
-/-- A SW entry: budgets `[qa, qb]`, the rate `ρ`, the digest decrement `β`, the arming bound `δ`, the
-cap `m` of the own-leaf near forecast and its tail `Pb`, the index of its cover option, of its near
-option and of its tail certificate. -/
-abbrev EntrySW := ℕ × ℕ × ℚ × ℚ × ℚ × ℚ × ℚ × ℕ × ℕ × ℕ
-
-/-- A SW cover certificate. -/
-structure CoverSW where
-  qtop : ℕ
-  tab : PoisT
-  opts : List Opt
-  nopts : List OptNB
-  tails : List TailCert
-  entries : List EntrySW
-
-/-- The check of one SW entry. -/
-def checkEntrySW (b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (nopts : List OptNB)
-    (tails : List TailCert) : EntrySW → Bool
-  | (qa, qb, ρ, β, δ, m, Pb, ic, inr, itl) =>
-    match opts[ic]?, nopts[inr]?, tails[itl]? with
-    | some o, some n, some tc =>
-        decide (qa ≤ qb) && decide (qb ≤ qtop) && checkTail b k a t qb m tc Pb && checkNumSW ρ β δ ((qb : ℚ) / 2 ^ 128) (cUQ b a N m) &&
-          decide (0 ≤ δ) && decide (0 ≤ o.cthr) && decide (0 ≤ n.cthr) &&
-          decide (o.cthr + δ * n.cthr ≤ β / 2 ^ 128) && decide (0 ≤ o.B) && decide (0 ≤ n.B) &&
-          decide (0 ≤ Pb) && decide (0 ≤ m) && swMainQ K N qa qb ρ δ o.B n.B Pb
-    | _, _, _ => false
-
-/-- Consecutive SW entries cover `[last, qtop]`. -/
-def chainSW (b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (nopts : List OptNB) (tails : List TailCert) :
-    ℕ → List EntrySW → Bool
-  | last, [] => decide (qtop < last)
-  | last, e :: rest => decide (e.1 ≤ last) && checkEntrySW b k a K N qtop t opts nopts tails e &&
-      chainSW b k a K N qtop t opts nopts tails (e.2.1 + 1) rest
-
-/-- A SW cover of every budget `qstart ≤ q ≤ qtop`. -/
-def checkCoverSW (H b k a K N qstart : ℕ) (c : CoverSW) : Bool :=
-  decide (H = b) && decide (31 ≤ b + a) && decide ((k * a + 7) / 8 + (H + 7) / 8 + 1 ≤ 32) && checkRate H b N c.qtop c.tab && checkPT c.tab &&
-    c.opts.all (checkOpt H b k a c.tab) && c.nopts.all (checkOptNB H b k a c.tab) &&
-    chainSW b k a K N c.qtop c.tab c.opts c.nopts c.tails qstart c.entries
+/-! The definitions of this module that the certificates evaluate (`EntrySW`, `CoverSW`, `checkEntrySW`,
+`chainSW`, `checkCoverSW`) are in `Checkers/SWRoute.lean`, which imports no proof. -/
 
 /-! ### Soundness of the checker -/
 

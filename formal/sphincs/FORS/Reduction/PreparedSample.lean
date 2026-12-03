@@ -1,5 +1,7 @@
 import FORS.Reduction.EagerOracle
-import FORS.GraphView.CountedGame
+import FORS.GraphView.Correctness
+import FORS.GraphView.HashCalls
+import FORS.LazyRun.GraphRows
 
 /-! One sample of the short-query experiment: independent seed material and `SK.prf`, canonical graph
 labels and a uniform table on all remaining short inputs give a prepared cache and a fixed answer
@@ -106,12 +108,12 @@ theorem preparedCache_prf (material : Material) (seed : MasterSeed) (prf : HashO
   rw [preparedCache_other material seed prf answers (prfInput seed)
     (fun position => seedHashInput_ne_tweakable _ _ _ _ _), programCache_prf]
 
-theorem preparedCache_secret (material : Material) (seed : MasterSeed) (prf : HashOutput)
-    (answers : CanonicalGraphLabels) (position : SecretPosition) :
-    preparedCache material seed prf answers (secretInput seed material position) =
-      some (material.2 position) := by
-  rw [preparedCache_other material seed prf answers (secretInput seed material position)
-    (fun other => keygenInput_ne_hashInput _ _ _ _ _ _), programCache_secret]
+theorem preparedCache_derivation (material : Material) (seed : MasterSeed) (prf : HashOutput)
+    (answers : CanonicalGraphLabels) (derivation : Derivation) :
+    preparedCache material seed prf answers (derivationInput seed material derivation) =
+      some (derivedOutput material.2 derivation) := by
+  rw [preparedCache_other material seed prf answers (derivationInput seed material derivation)
+    (fun other => keygenInput_ne_hashInput _ _ _ _ _ _), programCache_derivation]
 
 theorem preparedCache_label (material : Material) (seed : MasterSeed) (prf : HashOutput)
     (answers : CanonicalGraphLabels)
@@ -129,7 +131,7 @@ noncomputable def sampleFn (material : Material) (seed : MasterSeed) (prf : Hash
 theorem sample_agreement (material : Material) (seed : MasterSeed) (prf : HashOutput) (answers : CanonicalGraphLabels)
     (table : Eager.Table) : PreparedAgreement (sampleFn material seed prf answers table) seed material :=
   ⟨extend_cached (preparedCache_parameter material seed prf answers),
-    fun position => extend_cached (preparedCache_secret material seed prf answers position)⟩
+    fun derivation => extend_cached (preparedCache_derivation material seed prf answers derivation)⟩
 
 theorem sample_prf (material : Material) (seed : MasterSeed) (prf : HashOutput) (answers : CanonicalGraphLabels)
     (table : Eager.Table) : sampleFn material seed prf answers table (prfInput seed) = prf :=

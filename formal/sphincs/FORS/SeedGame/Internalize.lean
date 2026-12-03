@@ -1,5 +1,6 @@
 import FORS.SeedGame.Statement
 import FORS.Reduction.InternalizeGame
+import FORS.GraphView.Signer
 
 /-!
 # Proof of seed: long inputs, and the fixed-function form

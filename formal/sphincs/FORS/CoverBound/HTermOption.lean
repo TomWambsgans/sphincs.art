@@ -1,6 +1,7 @@
 import FORS.CoverBound.HTermCertificate
 import FORS.CoverBound.MomentTable
 import FORS.CoverPotential.FairCoin
+import FORS.Checkers.Options
 
 /-! **One option of the FORS H-term certificate.** An option fixes the cap `c1`, the Chernoff
 parameter `θ` and the threshold `cthr`, and carries the leaf tables `ḡ` (the excess part) and
@@ -17,49 +18,8 @@ open Concrete ForsPrice FORS.Base.H0 FORS.Base.Domination H0Avg
 
 set_option linter.unusedSectionVars false
 
-/-- The per-index weight `2^-H` of the cover probability, `H` the total height. -/
-def κQ (H : ℕ) : ℚ := 1 / 2 ^ H
-
-/-- One option of the certificate. -/
-structure OptF where
-  c1 : ℚ
-  θ : ℚ
-  cthr : ℚ
-  s : ℕ
-  eC : ℚ
-  A2 : ℚ
-  gt : List ℚ
-  Jg : ℚ
-  ht : List ℚ
-  Jh : ℚ
-  Eg : ℚ
-  Ee : ℚ
-  B : ℚ
-
-/-- The excess part bound at `n` from the moment tables. -/
-def gBound (H k a : ℕ) (o : OptF) (n : ℕ) : ℚ :=
-  min (κQ H * (P1tab a).getD n 0 ^ k) (κQ H ^ 2 * (P2tab a).getD n 0 ^ k / (4 * o.c1))
-
-/-- The Chernoff factor bound (minus one) at `n` from the moment tables. -/
-def hBound (H k a : ℕ) (o : OptF) (n : ℕ) : ℚ :=
-  min (o.eC - 1) (o.θ * κQ H * (P1tab a).getD n 0 ^ k + o.A2 * κQ H ^ 2 * (P2tab a).getD n 0 ^ k)
-
-/-- The check of an option against a Poisson table, for subtree height `b`. -/
-def checkOptF (H b k a : ℕ) (t : PoisT) (o : OptF) : Bool :=
-  decide (0 < o.c1) && decide (0 < o.θ) && decide (0 ≤ o.cthr) && decide (o.θ * o.c1 < 2 ^ o.s) &&
-    decide (expUp (o.θ * o.c1) o.s t.P ≤ o.eC) &&
-    decide ((o.eC - 1 - o.θ * o.c1) / o.c1 ^ 2 ≤ o.A2) &&
-    decide (t.n1 ≤ 255) && decide (o.gt.length = t.n1 + 1) && decide (o.ht.length = t.n1 + 1) &&
-    checkLeaf o.gt o.Jg && checkLeaf o.ht o.Jh &&
-    decide (∀ n < t.n1 + 1, gBound H k a o n ≤ o.gt.getD n 0) &&
-    decide (∀ n < t.n1 + 1, hBound H k a o n ≤ o.ht.getD n 0) &&
-    decide (κQ H ≤ o.gt.getD t.n1 0 + o.Jg) && decide (o.eC - 1 ≤ o.ht.getD t.n1 0 + o.Jh) &&
-    decide ((((List.range (t.n1 + 1)).map fun n => t.pb n * o.gt.getD n 0).sum +
-      t.pb (t.n1 + 1) * (o.gt.getD t.n1 0 / (1 - t.r) + o.Jg / (1 - t.r) ^ 2)) ≤ o.Eg) &&
-    decide ((((List.range (t.n1 + 1)).map fun n => t.pb n * o.ht.getD n 0).sum +
-      t.pb (t.n1 + 1) * (o.ht.getD t.n1 0 / (1 - t.r) + o.Jh / (1 - t.r) ^ 2)) ≤ o.Ee) &&
-    decide (2 ^ b * o.Eg + sqUp t.P b (1 + o.Ee) / (expLow (o.θ * o.cthr) t.J t.P * eLowQ * o.θ) ≤ o.B) &&
-    decide (0 ≤ o.Eg) && decide (0 ≤ o.Ee)
+/-! The definitions of this module that the certificates evaluate (`κQ`, `OptF`, `gBound`, `hBound`,
+`checkOptF`) are in `Checkers/Options.lean`, which imports no proof. -/
 
 
 theorem checkOptF_parts {H b k a : ℕ} {t : PoisT} {o : OptF} (h : checkOptF H b k a t o = true) :

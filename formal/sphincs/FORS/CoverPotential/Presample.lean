@@ -1,4 +1,5 @@
 import FORS.LazyRun.Presample
+import FORS.LazyRun.Interpreter
 
 /-! Fixing the answer to an untargeted, unparsed outside input in advance commutes with the
 interpreted lazy comparison: the lazy oracle would draw the same uniform value on first use. So

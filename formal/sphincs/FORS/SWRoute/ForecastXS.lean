@@ -1,5 +1,7 @@
 import FORS.SWRoute.ForecastStep
 import FORS.SWRoute.ContactGood
+import FORS.SWRoute.ForecastStart
+import FORS.SWRoute.WeightAbs
 
 /-! **The excess account is paid by the tail potential: `xs_bound`** (WP-F-B, the WP-F contract of
 `notes/CORE-P.md`).
@@ -296,16 +298,16 @@ theorem ghostP_new {s : State} {p : Pair} (c : DigestCall) (hp0 : s.cache (pblk 
   have hc : Classical.choose hh = p :=
     ((pblk_injective K.p data (Classical.choose_spec hh).choose_spec.1).1).symm
   rw [hc]
-  have hl : LandedIn K.p data (withPair K.p data s p u) p ↔ Landed K.p (pairIndex u) := by
+  have hl : LandedIn K.p data (withPair K.p data s p u) p ↔ Landed K.p (blockIndex (u firstCall)) := by
     constructor
     · rintro ⟨u0, h, hl⟩
-      rw [pcache_of_cached K.p data (withPair_self s p u)] at h
+      rw [withPair_self] at h
       cases h
       exact hl
     · intro hl
-      exact ⟨u, pcache_of_cached K.p data (withPair_self s p u), hl⟩
+      exact ⟨u firstCall, withPair_self s p u firstCall, hl⟩
   unfold addPair
-  by_cases hL : Landed K.p (pairIndex u)
+  by_cases hL : Landed K.p (blockIndex (u firstCall))
   · rw [if_pos (hl.2 hL), if_pos hL]
   · rw [if_neg (fun h => hL (hl.1 h)), if_neg hL]
 
@@ -341,7 +343,7 @@ theorem lam_addPair (L : QueryLog SigningSpec) (P : List Pair) (p : Pair) (budge
   by_cases hlive : MsgLive L p.1
   · have hl : ∀ u : DigestCall → HashOutput,
         lam Lmax (livePairs L (addPair K.p P p u)).length (budget - 1) =
-        if Landed K.p (pairIndex u) then lam Lmax (ℓ + 1) (budget - 1)
+        if Landed K.p (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) (budget - 1)
         else lam Lmax ℓ (budget - 1) := by
       intro u
       unfold addPair livePairs

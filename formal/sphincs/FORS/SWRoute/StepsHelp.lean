@@ -1,5 +1,5 @@
-import FORS.SWRoute.StepsBudget
 import FORS.SWRoute.Steps
+import FORS.SWRoute.StepsStore
 
 /-! **The SW route: helpers of the class steps.** The payments of a step by its input shape, the
 means over a fresh answer, the two-valued means over a truncated answer, the step of a state in the

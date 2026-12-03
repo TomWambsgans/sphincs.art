@@ -1,4 +1,6 @@
-import FORS.SWRoute.ContactAcct
+import FORS.CoverPotential.OneCoin
+import FORS.SmallBudget.Contact.RevealRate
+import FORS.SmallBudget.Linear.Potential
 
 /-! **The contact potential A4': cell counts and the coin cap.** With one digest call per pair and
 `M = 1`, a signing call uses a cached landed pair of its message only when its uniform start is that
@@ -56,7 +58,7 @@ theorem ncell_withPair {s : State} {P : List Pair} (hP : PInv parameter data s P
     (u : DigestCall → HashOutput) (c : Cell) :
     ncell parameter data c (withPair parameter data s p u) (addPair parameter P p u) L =
       ncell parameter data c s P L +
-        (if Landed parameter (pairIndex u) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then 1 else 0) := by
+        (if Landed parameter (blockIndex (u firstCall)) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then 1 else 0) := by
   have hpP := not_mem_of_fresh hP hp0
   have hold : (livePairs L P).filter (fun q => decide (OpensC c (pview parameter data (withPair parameter data s p u) q))) =
       (livePairs L P).filter (fun q => decide (OpensC c (pview parameter data s q))) := by
@@ -65,7 +67,7 @@ theorem ncell_withPair {s : State} {P : List Pair} (hP : PInv parameter data s P
     have hqp : q ≠ p := fun h => hpP (h ▸ hqP)
     rw [pview_withPair_other s p q hqp u]
   unfold ncell addPair
-  by_cases hl : Landed parameter (pairIndex u)
+  by_cases hl : Landed parameter (blockIndex (u firstCall))
   · rw [if_pos hl]
     unfold livePairs
     rw [List.filter_cons]
@@ -91,9 +93,9 @@ theorem ncell_newPair {s : State} {P : List Pair} (hP : PInv parameter data s P)
   rw [pairE_add, pairE_const]
   refine add_le_add le_rfl ?_
   have hpt : ∀ u : DigestCall → HashOutput,
-      (((if Landed parameter (pairIndex u) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then 1 else 0 : ℕ)
+      (((if Landed parameter (blockIndex (u firstCall)) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then 1 else 0 : ℕ)
         : ℝ≥0∞)) ≤
-      if Landed parameter (pairIndex u) then (fun v : View => if OpensC c v then (1 : ℝ≥0∞) else 0)
+      if Landed parameter (blockIndex (u firstCall)) then (fun v : View => if OpensC c v then (1 : ℝ≥0∞) else 0)
         (viewOf u) else 0 := by
     intro u
     split_ifs with h1 h2 h3 <;> simp_all
@@ -161,7 +163,7 @@ theorem capC_newPair {s : State} {P : List Pair} (hP : PInv parameter data s P) 
   have hpt : ∀ u : DigestCall → HashOutput,
       ((3 : ℝ≥0∞) / 2) ^ ncell parameter data c (withPair parameter data s p u) (addPair parameter P p u) L =
         ((3 : ℝ≥0∞) / 2) ^ ncell parameter data c s P L *
-          (1 + (if Landed parameter (pairIndex u) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u)
+          (1 + (if Landed parameter (blockIndex (u firstCall)) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u)
             then 1 / 2 else 0)) := by
     intro u
     rw [ncell_withPair parameter data hP hp0 L u c, pow_add]
@@ -171,12 +173,12 @@ theorem capC_newPair {s : State} {P : List Pair} (hP : PInv parameter data s P) 
         ENNReal.div_self (by norm_num) (by norm_num)]
     · simp
   have hmean : pairE (fun u : DigestCall → HashOutput =>
-      (if Landed parameter (pairIndex u) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then (1 : ℝ≥0∞) / 2
+      (if Landed parameter (blockIndex (u firstCall)) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then (1 : ℝ≥0∞) / 2
         else 0)) ≤ revRate / 2 := by
     have hpt2 : ∀ u : DigestCall → HashOutput,
-        (if Landed parameter (pairIndex u) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then (1 : ℝ≥0∞) / 2
+        (if Landed parameter (blockIndex (u firstCall)) ∧ MsgLive L p.1 ∧ OpensC c (viewOf u) then (1 : ℝ≥0∞) / 2
           else 0) ≤
-        if Landed parameter (pairIndex u) then
+        if Landed parameter (blockIndex (u firstCall)) then
           (fun v : View => (1 / 2 : ℝ≥0∞) * (if OpensC c v then 1 else 0)) (viewOf u) else 0 := by
       intro u
       split_ifs with h1 h2 h3 <;> simp_all
@@ -198,7 +200,7 @@ theorem capC_newPair {s : State} {P : List Pair} (hP : PInv parameter data s P) 
         (((3 : ℝ≥0∞) / 2) ^ ncell parameter data c (withPair parameter data s p u) (addPair parameter P p u) L *
           (1 + revRate / 2) ^ k * ((2 : ℝ≥0∞) / 3) ^ T)
       = ((3 : ℝ≥0∞) / 2) ^ ncell parameter data c s P L * (1 + revRate / 2) ^ k * ((2 : ℝ≥0∞) / 3) ^ T *
-          pairE (fun u : DigestCall → HashOutput => 1 + (if Landed parameter (pairIndex u) ∧
+          pairE (fun u : DigestCall → HashOutput => 1 + (if Landed parameter (blockIndex (u firstCall)) ∧
             MsgLive L p.1 ∧ OpensC c (viewOf u) then (1 : ℝ≥0∞) / 2 else 0)) := by
         unfold pairE
         rw [← ENNReal.tsum_mul_left]

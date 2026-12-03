@@ -1,4 +1,6 @@
 import FORS.SmallBudget.Linear.Step
+import FORS.Classification.Targeting
+import FORS.SmallBudget.Linear.Payments
 
 /-! The linear potential on the interpreted comparison: every step of the cost-level lazy
 comparison keeps the potential in expectation while paying the digest baseline, the invariant

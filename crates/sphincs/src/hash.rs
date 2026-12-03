@@ -1,13 +1,11 @@
 //! `Th` over the three hash functions, the address that names every hash call, and the compression
 //! counter.
 //!
-//! Every call hashes `P | ADRSc | payload`, after FIPS 205 (SLH-DSA): the 16-byte public parameter `P`
-//! (FIPS 205's `PK.seed`), then FIPS 205's 22-byte compressed address `ADRSc`, then the payload.
+//! Every tweakable call hashes `P | ADRS | payload`, after FIPS 205 (SLH-DSA): the 16-byte public
+//! parameter `P` (FIPS 205's `PK.seed`), then the address of the call, then the payload.
 //!
-//! - Keccak-256: `P | ADRSc | payload` inline; `n` bytes cost `n / 136 + 1` permutations. FIPS 205's
-//!   SHAKE instance hashes the full 32-byte address `ADRS`, as the FORS variant does
-//!   (scripts/scheme.py, formal/sphincs/FORS); the forest takes the compressed one so that a forest
-//!   WOTS-key leaf, `P | ADRSc` and 96 bytes, is 134 bytes: one permutation, not two.
+//! - Keccak-256: FIPS 205's SHAKE instance, `P | ADRS | payload` inline with the full 32-byte address;
+//!   `n` bytes cost `n / 136 + 1` permutations.
 //! - SHA-256: FIPS 205's SHA2 instance: `P` alone in its own zero-padded 64-byte block, compressed once
 //!   by [`Pp::new`] (once per key for the signer, once per verification for the verifier), then
 //!   `ADRSc | payload`; a call costs `ceil((n + 9) / 64)` compressions for its `n` bytes after that
@@ -20,13 +18,20 @@
 //! type, then three words: the key pair, the chain address or tree height, the hash address or tree
 //! index. `ADRSc` (its section 11.2) keeps the low byte of the layer and of the type and the low 8
 //! bytes of the tree, big endian. The types are FIPS 205's (0 to 6), leanVM's WOTS+C encoding (7), then
-//! this scheme's own.
+//! this scheme's surrogate (11).
+//!
+//! The key derivations, the randomizer and the message digest have no address and no cached block of
+//! `P`: each hashes its bytes as they are ([`hash_raw`], [`Midstate::raw`]). Their lengths (44, 93 and
+//! 84 bytes) are not those of a tweakable input, which separates them.
 
 use std::cell::Cell;
 
 use crate::*;
 
-/// Bytes of FIPS 205's compressed address (its SHA2 instance), which every hash call here carries.
+/// Bytes of FIPS 205's address `ADRS`, which every tweakable call carries with Keccak-256.
+pub const ADRS_LEN: usize = 32;
+/// Bytes of FIPS 205's compressed address `ADRSc` (its SHA2 instance), which every tweakable call
+/// carries with SHA-256 and BLAKE2s.
 pub const ADRSC_LEN: usize = 22;
 
 // Hash types (the type word of the address), FIPS 205 numbering first.
@@ -37,28 +42,21 @@ pub const WOTS_HASH: u8 = 0;
 pub const WOTS_PK: u8 = 1;
 /// A hypertree node: the tree height is the level of the node, the tree index its index.
 pub const TREE: u8 = 2;
-// FIPS 205's FORS_TREE (3) and FORS_ROOTS (4) are used by the FORS variant only (scripts/scheme.py,
-// formal/sphincs/FORS), FORS_PRF (6) too.
+/// A FORS leaf (tree height 0) or node: the tree height is its height `z`, the tree index
+/// `κ 2^(a - z) + j` for node `j` of tree `κ`.
+pub const FORS_TREE: u8 = 3;
+/// `T_k` over the `k` roots of a FORS instance: the FORS key.
+pub const FORS_ROOTS: u8 = 4;
 /// The seed derivation of two chain starts, `2t` and `2t + 1`: the chain address is `2t`.
 pub const WOTS_PRF: u8 = 5;
+/// The seed derivation of a FORS secret: the tree index is `κ 2^a + s` for leaf `s` of tree `κ`.
+pub const FORS_PRF: u8 = 6;
 /// The WOTS+C encoding (leanVM's type 7).
 pub const WOTS_ENC: u8 = 7;
-pub const PARAMETER: u8 = 8;
-pub const RANDOMIZER: u8 = 9;
-pub const MSG: u8 = 10;
+// 8 to 10 are unused.
 /// A pruned key's surrogate siblings (the kept subtree's position comes from the low bits of `P`);
 /// the tree height is the level.
 pub const SURROGATE: u8 = 11;
-// The forest: seed derivation, chains, child leaves, sub-tree nodes, super-children, top-tree nodes.
-// Their addresses are the instance's, the (tree, key pair) of the bottom WOTS+C key that signs its
-// key, with the packed position in the chain-address word and a chain step in the hash-address word.
-pub const FOREST_PRF: u8 = 12;
-pub const FCHAIN: u8 = 13;
-pub const CHILD_LEAF: u8 = 14;
-pub const SUB_NODE: u8 = 15;
-pub const SUPER_CHILD: u8 = 16;
-pub const TOP_NODE: u8 = 17;
-// No type hashes the forest key: the encoding absorbs its nodes (two per coordinate).
 
 /// The hash function of a configuration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -85,13 +83,14 @@ impl HashFn {
         !matches!(self, HashFn::Keccak256)
     }
 
-    /// Bytes of a call's input that are hashed per call before its payload: `P | ADRSc`, or `ADRSc`
-    /// alone after the cached block of `P`.
+    /// Bytes of a tweakable call's input that are hashed per call before its payload: `P | ADRS`
+    /// (Keccak-256), or `ADRSc` alone after the cached block of `P`.
     pub const fn prefix(self) -> usize {
-        if self.caches_p() { ADRSC_LEN } else { PUBLIC_PARAM_LEN + ADRSC_LEN }
+        if self.caches_p() { ADRSC_LEN } else { PUBLIC_PARAM_LEN + ADRS_LEN }
     }
 
-    /// Compressions of a call whose input after the cached part is `len` bytes.
+    /// Compressions of a call whose input after the cached part is `len` bytes (all of it for an
+    /// input without an address).
     pub const fn cost(self, len: usize) -> u64 {
         match self {
             HashFn::Keccak256 => keccak::permutations(len),
@@ -103,24 +102,6 @@ impl HashFn {
     /// Compressions of `Th` with a payload of `payload` bytes.
     pub const fn call(self, payload: usize) -> u64 {
         self.cost(self.prefix() + payload)
-    }
-
-    /// Zero bytes between a payload's fixed part of `fixed` bytes and a `tail` that changes from one
-    /// try to the next (the digest's randomizer, the encoding's counter), so that the tail never
-    /// straddles two blocks: none when the tail (and SHA-256's padding) fits in the block where the
-    /// fixed part ends, else up to the end of that block. A try then costs one compression, and the
-    /// whole input as many as without them. Nonzero for the digest with BLAKE2s and SHA-256 (10 bytes:
-    /// `ADRSc | m` is 54 bytes after the block of `P`) and for the encoding of a forest key of 7
-    /// coordinates with SHA-256 (10 bytes too), zero otherwise.
-    /// The tail must fit one block with the hash's padding (the scheme's are 4 and 16 bytes).
-    pub const fn tail_pad(self, fixed: usize, tail: usize) -> usize {
-        let rest = (self.prefix() + fixed) % self.block();
-        if self.cost(rest + tail) == 1 { 0 } else { self.block() - rest }
-    }
-
-    /// Compressions of `Th` with a payload of `fixed` bytes, the tail pad and `tail` bytes.
-    pub const fn call_with_tail(self, fixed: usize, tail: usize) -> u64 {
-        self.call(fixed + self.tail_pad(fixed, tail) + tail)
     }
 
     pub const fn name(self) -> &'static str {
@@ -143,11 +124,7 @@ pub struct Pp {
 
 impl Pp {
     pub fn new(hash: HashFn, bytes: PublicParam) -> Self {
-        let mut state = match hash {
-            HashFn::Keccak256 => Hasher::Keccak(keccak::Hasher::new()),
-            HashFn::Blake2s => Hasher::Blake2s(blake2s::Hasher::new()),
-            HashFn::Sha256 => Hasher::Sha256(sha256::Hasher::new()),
-        };
+        let mut state = Hasher::new(hash);
         if hash.caches_p() {
             let mut block = [0u8; 64];
             block[..PUBLIC_PARAM_LEN].copy_from_slice(&bytes);
@@ -214,9 +191,22 @@ impl Tweak {
     }
 }
 
+/// FIPS 205's 32-byte address `ADRS` (its section 4.2): `layer:4 | tree:12 | type:4 | keypair:4 |
+/// word2:4 | word3:4`, big endian.
+pub fn adrs(tw: &Tweak) -> [u8; ADRS_LEN] {
+    let mut out = [0u8; ADRS_LEN];
+    out[3] = tw.layer;
+    out[12..16].copy_from_slice(&tw.tree.to_be_bytes());
+    out[19] = tw.t;
+    out[20..24].copy_from_slice(&tw.keypair.to_be_bytes());
+    out[24..28].copy_from_slice(&tw.word2.to_be_bytes());
+    out[28..32].copy_from_slice(&tw.word3.to_be_bytes());
+    out
+}
+
 /// FIPS 205's 22-byte compressed address `ADRSc` (its section 11.2): `layer:1 | tree:8 | type:1 |
-/// keypair:4 | word2:4 | word3:4`, big endian. The full `ADRS` widens the layer and the type to 4 bytes
-/// and the tree to 12.
+/// keypair:4 | word2:4 | word3:4`, big endian: [`adrs`] with the layer and the type cut to their low
+/// byte and the tree to its low 8 bytes.
 pub fn adrs_c(tw: &Tweak) -> [u8; ADRSC_LEN] {
     let mut out = [0u8; ADRSC_LEN];
     out[0] = tw.layer;
@@ -240,6 +230,14 @@ enum Hasher {
 }
 
 impl Hasher {
+    fn new(hash: HashFn) -> Self {
+        match hash {
+            HashFn::Keccak256 => Hasher::Keccak(keccak::Hasher::new()),
+            HashFn::Blake2s => Hasher::Blake2s(blake2s::Hasher::new()),
+            HashFn::Sha256 => Hasher::Sha256(sha256::Hasher::new()),
+        }
+    }
+
     fn update(&mut self, data: &[u8]) -> &mut Self {
         match self {
             Hasher::Keccak(h) => {
@@ -272,16 +270,21 @@ impl Hasher {
     }
 }
 
-/// A hasher that has absorbed `P | address`.
+/// A hasher that has absorbed `P | address`: the full address with Keccak-256, the compressed one
+/// after the cached block of `P` with SHA-256 and BLAKE2s.
 fn start(pp: &Pp, tw: &Tweak) -> Hasher {
     #[cfg(test)]
     ADDRESSES.with(|log| {
         if let Some(log) = log.borrow_mut().as_mut() {
-            log.push(adrs_c(tw));
+            log.push(adrs(tw));
         }
     });
     let mut hasher = pp.state.clone();
-    hasher.update(&adrs_c(tw));
+    if pp.hash.caches_p() {
+        hasher.update(&adrs_c(tw));
+    } else {
+        hasher.update(&adrs(tw));
+    }
     hasher
 }
 
@@ -290,7 +293,7 @@ thread_local! {
 }
 
 /// Compressions (Keccak-f permutations for Keccak-256) this thread has spent in [`th`],
-/// [`th_pair`], [`th_digests`], [`Midstate`] and [`Pp::new`].
+/// [`th_pair`], [`th_digests`], [`Midstate`], [`hash_raw`] and [`Pp::new`].
 pub fn compressions() -> u64 {
     COMPRESSIONS.with(Cell::get)
 }
@@ -310,15 +313,16 @@ fn th_full(pp: &Pp, tw: &Tweak, parts: &[&[u8]]) -> [u8; 32] {
     hasher.finalize()
 }
 
-/// `Th(P, tw, payload)`: the hash of `P | ADRS | payload`, truncated.
-pub fn th(pp: &Pp, tw: &Tweak, payload: &[u8]) -> Digest {
-    th_full(pp, tw, &[payload])[..N].try_into().unwrap()
-}
-
-/// Two secrets for one hash: the two 16-byte halves of the untruncated hash of `P | address | payload`.
+/// Two chain starts for one derivation: the two 16-byte halves of the untruncated hash of
+/// `P | ADRS | payload`.
 pub fn th_pair(pp: &Pp, tw: &Tweak, payload: &[u8]) -> [Digest; 2] {
     let out = th_full(pp, tw, &[payload]);
     [out[..N].try_into().unwrap(), out[N..].try_into().unwrap()]
+}
+
+/// `Th(P, tw, payload)`: the hash of `P | ADRS | payload`, truncated.
+pub fn th(pp: &Pp, tw: &Tweak, payload: &[u8]) -> Digest {
+    th_full(pp, tw, &[payload])[..N].try_into().unwrap()
 }
 
 /// `Th` over a concatenation of digests: a Merkle node or a one-time leaf.
@@ -327,10 +331,11 @@ pub fn th_digests(pp: &Pp, tw: &Tweak, values: &[Digest]) -> Digest {
     th_full(pp, tw, &parts)[..N].try_into().unwrap()
 }
 
-/// The state after the whole blocks of `P | ADRSc | fixed | pad`, for inputs that differ only in a
-/// tail of `tail` bytes that follows, the pad being [`HashFn::tail_pad`]. Every whole block of the fixed
-/// part is compressed here, once, and each [`Midstate::finish`] pays for the rest and the padding: one
-/// compression.
+/// The state after the whole blocks of a fixed part, for inputs that differ only in a tail of `tail`
+/// bytes that follows: `P | ADRS | message` before the encoding's counter, `P | root | m` before a
+/// digest call's `BE32(i) | R`. Every whole block of the fixed part is compressed here, once, and each
+/// [`Midstate::finish`] pays for the rest and the padding: one compression (the tail must fit the
+/// block where the fixed part ends, with the hash's padding).
 #[derive(Clone)]
 pub struct Midstate {
     hasher: Hasher,
@@ -341,18 +346,27 @@ pub struct Midstate {
 }
 
 impl Midstate {
+    /// A tweakable input, `P | ADRS | fixed`.
     pub fn new(pp: &Pp, tw: &Tweak, fixed: &[u8], tail: usize) -> Self {
+        Self::absorb(start(pp, tw), pp.hash, pp.hash.prefix(), &[fixed], tail)
+    }
+
+    /// An input without an address, the parts of `fixed` one after the other.
+    pub fn raw(hash: HashFn, fixed: &[&[u8]], tail: usize) -> Self {
+        Self::absorb(Hasher::new(hash), hash, 0, fixed, tail)
+    }
+
+    fn absorb(mut hasher: Hasher, hash: HashFn, absorbed: usize, fixed: &[&[u8]], tail: usize) -> Self {
         assert!(tail > 0);
-        let pad = pp.hash.tail_pad(fixed.len(), tail);
-        let mut hasher = start(pp, tw);
-        hasher.update(fixed);
-        hasher.update(&[0u8; keccak::RATE][..pad]);
+        for part in fixed {
+            hasher.update(part);
+        }
         hasher.flush();
-        let len = pp.hash.prefix() + fixed.len() + pad;
-        let block = pp.hash.block();
-        assert_eq!(pp.hash.cost(len % block + tail), 1, "a tail longer than a block");
+        let len = absorbed + fixed.iter().map(|p| p.len()).sum::<usize>();
+        let block = hash.block();
+        assert_eq!(hash.cost(len % block + tail), 1, "a tail longer than a block");
         count_blocks((len / block) as u64);
-        Self { hasher, hash: pp.hash, rest: len % block, tail }
+        Self { hasher, hash, rest: len % block, tail }
     }
 
     /// The untruncated 32-byte hash of the input completed by `tail`, of the length given to [`Midstate::new`].
@@ -363,6 +377,18 @@ impl Midstate {
         hasher.update(tail);
         hasher.finalize()
     }
+}
+
+/// `H(parts)` for an input without an address (the key derivations, the randomizer, the digest
+/// calls), untruncated, counted.
+pub fn hash_raw(hash: HashFn, parts: &[&[u8]]) -> [u8; 32] {
+    let len: usize = parts.iter().map(|p| p.len()).sum();
+    count_blocks(hash.cost(len));
+    let mut hasher = Hasher::new(hash);
+    for part in parts {
+        hasher.update(part);
+    }
+    hasher.finalize()
 }
 
 /// One-shot hash of `data` with `hash`, for the configured seed and tests (not counted).
@@ -377,12 +403,12 @@ pub fn hash_bytes(hash: HashFn, data: &[u8]) -> [u8; 32] {
 #[cfg(test)]
 thread_local! {
     /// In tests, when set, the address of every hash call, in order ([`addresses_of`]).
-    static ADDRESSES: std::cell::RefCell<Option<Vec<[u8; ADRSC_LEN]>>> = const { std::cell::RefCell::new(None) };
+    static ADDRESSES: std::cell::RefCell<Option<Vec<[u8; ADRS_LEN]>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// In tests: runs `f` and returns the address of every hash call it made, in order.
 #[cfg(test)]
-pub(crate) fn addresses_of(f: impl FnOnce()) -> Vec<[u8; ADRSC_LEN]> {
+pub(crate) fn addresses_of(f: impl FnOnce()) -> Vec<[u8; ADRS_LEN]> {
     ADDRESSES.with(|log| *log.borrow_mut() = Some(Vec::new()));
     f();
     ADDRESSES.with(|log| log.borrow_mut().take().unwrap())
@@ -428,43 +454,51 @@ mod tests {
         let mut input = pp.to_vec();
         if hash.caches_p() {
             input.resize(64, 0);
+            input.extend_from_slice(&adrs_c(tw));
+        } else {
+            input.extend_from_slice(&adrs(tw));
         }
-        input.extend_from_slice(&adrs_c(tw));
         input.extend_from_slice(payload);
         input
     }
 
-    /// Pins the byte layout of the address (FIPS 205's `ADRSc`) and of a hash input for each hash.
+    /// Pins the byte layout of the address (FIPS 205's `ADRS` and `ADRSc`) and of a hash input for
+    /// each hash.
     #[test]
     fn address_layout() {
-        let tw = tweak(SUB_NODE).at(2, 0x0a0b0c0d).keypair(0x89abcdef).word2(0x123456).step(5);
+        let tw = tweak(FORS_TREE).at(2, 0x0a0b0c0d).keypair(0x89abcdef).word2(0x123456).step(5);
+        assert_eq!(adrs(&tw), [
+            0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0x0a, 0x0b, 0x0c, 0x0d, 0, 0, 0, FORS_TREE, 0x89, 0xab, 0xcd, 0xef,
+            0, 0x12, 0x34, 0x56, 0, 0, 0, 5,
+        ]);
         assert_eq!(adrs_c(&tw), [
-            2, 0, 0, 0, 0, 0x0a, 0x0b, 0x0c, 0x0d, SUB_NODE, 0x89, 0xab, 0xcd, 0xef, 0, 0x12, 0x34, 0x56, 0, 0, 0, 5,
+            2, 0, 0, 0, 0, 0x0a, 0x0b, 0x0c, 0x0d, FORS_TREE, 0x89, 0xab, 0xcd, 0xef, 0, 0x12, 0x34, 0x56, 0, 0, 0, 5,
         ]);
         let bytes: PublicParam = std::array::from_fn(|i| i as u8 + 1);
         let payload = [9u8; N];
         for hash in HashFn::ALL {
             let pp = Pp::new(hash, bytes);
             let input = raw_input(hash, &bytes, &tw, &payload);
-            assert_eq!(input.len(), if hash.caches_p() { 64 + 22 + N } else { 16 + 22 + N });
+            assert_eq!(input.len(), if hash.caches_p() { 64 + 22 + N } else { 16 + 32 + N });
             assert_eq!(th(&pp, &tw, &payload)[..], hash_bytes(hash, &input)[..N], "{hash:?}");
         }
     }
 
-    /// The costs of the calls the scheme makes, per hash: a chain step, a node, a forest WOTS leaf,
-    /// a super-child, a one-time leaf. With Keccak-256 the forest WOTS leaf, `P | ADRSc` and 96 bytes,
-    /// is 134 bytes: one permutation (two with the full 32-byte `ADRS`).
+    /// The costs of the calls the scheme makes, per hash: a chain step or FORS leaf, a node, an
+    /// encoding, a seed derivation, `T_k` over 24 roots, a one-time leaf (FORS.md: 64, 80, 68, 80,
+    /// 432 and 1,072 bytes with Keccak-256's 48-byte prefix).
     #[test]
     fn call_costs() {
-        let costs = |hash: HashFn| [16, 32, 96, 64, 1024].map(|payload| hash.call(payload));
-        assert_eq!(costs(HashFn::Keccak256), [1, 1, 1, 1, 8]);
-        assert_eq!(costs(HashFn::Blake2s), [1, 1, 2, 2, 17]);
-        assert_eq!(costs(HashFn::Sha256), [1, 1, 2, 2, 17]);
+        const PAYLOADS: [usize; 6] = [16, 32, 20, 32, 384, 1024];
+        let costs = |hash: HashFn| PAYLOADS.map(|payload| hash.call(payload));
+        assert_eq!(costs(HashFn::Keccak256), [1, 1, 1, 1, 4, 8]);
+        assert_eq!(costs(HashFn::Blake2s), [1, 1, 1, 1, 7, 17]);
+        assert_eq!(costs(HashFn::Sha256), [1, 1, 1, 1, 7, 17]);
         for hash in HashFn::ALL {
             let before = Counted::start();
             let pp = Pp::new(hash, [1; PUBLIC_PARAM_LEN]);
             assert_eq!(before.spent(), hash.caches_p() as u64, "the block of P, {hash:?}");
-            for (payload, cost) in [16usize, 32, 96, 64, 1024].into_iter().zip(costs(hash)) {
+            for (payload, cost) in PAYLOADS.into_iter().zip(costs(hash)) {
                 let before = Counted::start();
                 th(&pp, &tweak(WOTS_PK), &vec![3u8; payload]);
                 assert_eq!(before.spent(), cost, "{hash:?}, {payload} bytes");
@@ -472,32 +506,45 @@ mod tests {
         }
     }
 
-    /// A midstate gives the same hash as one pass over the fixed part, the tail pad and the tail, and
-    /// pays for each whole block once, whether the fixed part ends on a block boundary, early in a
-    /// block (no pad) or too late for the tail (zero bytes up to the block's end), and a try costs
-    /// one compression; the pad does not change the cost of the whole input.
+    /// A midstate gives the same hash as one pass over the fixed part and the tail, and pays for each
+    /// whole block once, whether the fixed part ends on a block boundary or early in a block, and a
+    /// try costs one compression.
     #[test]
     fn midstate_matches_one_pass() {
         let bytes: PublicParam = std::array::from_fn(|i| 3 * i as u8);
-        let tw = tweak(MSG).word3(1);
+        let tw = tweak(WOTS_ENC).word3(1);
         for hash in HashFn::ALL {
             let pp = Pp::new(hash, bytes);
             let block = hash.block();
-            for (fixed_len, pad) in [(block - hash.prefix(), 0), (2 * block - hash.prefix() - 32, 0), (block - hash.prefix() - 8, 8)] {
-                assert_eq!(hash.tail_pad(fixed_len, 16), pad, "{hash:?}, {fixed_len} bytes");
-                assert_eq!(hash.call_with_tail(fixed_len, 16), hash.call(fixed_len + 16), "{hash:?}");
-                let (fixed, tail) = (vec![7u8; fixed_len], [9u8; 16]);
-                let padded = [fixed.clone(), vec![0; pad]].concat();
-                let input = [raw_input(hash, &bytes, &tw, &padded), tail.to_vec()].concat();
+            for fixed_len in [block - hash.prefix(), 2 * block - hash.prefix() - 32, N] {
+                let (fixed, tail) = (vec![7u8; fixed_len], [9u8; COUNTER_LEN]);
+                let input = [raw_input(hash, &bytes, &tw, &fixed), tail.to_vec()].concat();
                 let before = Counted::start();
                 let state = Midstate::new(&pp, &tw, &fixed, tail.len());
-                assert_eq!(before.spent(), (fixed_len + pad + hash.prefix()) as u64 / block as u64);
+                assert_eq!(before.spent(), (fixed_len + hash.prefix()) as u64 / block as u64);
                 let expected = hash_bytes(hash, &input);
                 for _ in 0..3 {
                     let before = Counted::start();
                     assert_eq!(state.finish(&tail), expected, "{hash:?}");
                     assert_eq!(before.spent(), 1, "one compression per tail, {hash:?}");
                 }
+            }
+        }
+    }
+
+    /// A raw input costs its bytes as they are: the 84-byte digest call is one Keccak-f permutation
+    /// and two SHA-256 or BLAKE2s compressions, the 93-byte randomizer and the 44-byte derivations
+    /// one, two and one.
+    #[test]
+    fn raw_costs() {
+        for (hash, costs) in [(HashFn::Keccak256, [1, 1, 1]), (HashFn::Blake2s, [2, 2, 1]), (HashFn::Sha256, [2, 2, 1])] {
+            for (len, cost) in [84usize, 93, 44].into_iter().zip(costs) {
+                let data = vec![5u8; len];
+                let expected = hash_bytes(hash, &data);
+                let before = Counted::start();
+                let out = hash_raw(hash, &[&data[..10], &data[10..]]);
+                assert_eq!(before.spent(), cost, "{hash:?}, {len} bytes");
+                assert_eq!(out, expected, "{hash:?}");
             }
         }
     }

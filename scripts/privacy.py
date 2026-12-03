@@ -76,7 +76,7 @@ from fractions import Fraction as Fr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "formal", "sphincs", "scripts"))
-import forest_certificates as fc
+import fors_certificates as vc
 
 HEIGHTS = (20, 22, 24, 26, 28)
 PRUNED = (8, 10, 12, 13, 14, 20)
@@ -194,7 +194,7 @@ def main():
     for h in a.h:
         for b in [x for x in PRUNED if x < h]:
             n = signatures_until(b, h, a.delta)
-            life = fc.lifetime(h, "pruned", b)
+            life = vc.lifetime(h, "pruned", b)
             budget = 2 ** (b - 1)
             adv = "%.3f" % state_advantage(budget, b, h, "const") if budget <= 4096 else "-"
             print("  %2d %3d  %9d  %12.3g  %6.2f%%   %10d  %10s"

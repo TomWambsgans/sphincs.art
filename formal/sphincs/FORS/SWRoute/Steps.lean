@@ -1,4 +1,7 @@
-import FORS.SWRoute.StepsBase
+import FORS.Checkers.Covers
+import FORS.LazyRun.SaturationE
+import FORS.SWRoute.State
+import FORS.ScanSigner.FairShare
 
 /-! **The SW route: one step.** For every input of the interpreted run, the budget at the route's
 exponent times the weight, the payments of the step (the digest baseline `β`, the contact

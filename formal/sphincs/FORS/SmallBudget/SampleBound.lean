@@ -1,4 +1,6 @@
 import FORS.SmallBudget.SampleEvents
+import FORS.CoverBound.NearOption
+import FORS.CoverPotential.OneCoinGame
 
 /-! **One sample of the small-budget route.** The stopped experiment with the
 above-word values exposed is at most the linear potential `ρ q / 2^128`, the one-coin cover

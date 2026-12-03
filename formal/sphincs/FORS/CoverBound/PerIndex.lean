@@ -1,7 +1,8 @@
 import FORS.CoverBound.SecondMoment
-import FORS.CoverPotential.Price
 import FORS.CoverPotential.Basic
 import FORS.Base.Split
+import FORS.CoverBound.FirstMoment
+import FORS.CoverBound.IndexFactor
 
 /-! **From the FORS price to per-index moments.** The cover price of a multiset of disclosed views
 is a sum over the indices of the probability that a uniform mark is covered by the marks at the

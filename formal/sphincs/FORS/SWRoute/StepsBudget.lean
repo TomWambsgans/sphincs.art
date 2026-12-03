@@ -1,5 +1,6 @@
-import FORS.SWRoute.StepsStore
 import FORS.SWRoute.StepReal
+import FORS.SWRoute.State
+import FORS.SmallBudget.Linear.Invariant
 
 /-! **The SW route: budget steps by class.** The exponent of a state with positive weight is one of
 `ρ, 2, 3, 66`; a digest query frees `β / 2^128` at each of them; arming costs at most `δ`; a step

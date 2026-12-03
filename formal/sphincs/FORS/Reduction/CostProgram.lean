@@ -1,4 +1,5 @@
 import FORS.Reduction.InternalizeGame
+import FORS.GraphView.CountedGame
 
 /-! The graph-view cost program of the deterministic-randomizer game. The randomizer base
 `R0` of a message is read from a table `rnd` of full hash outputs indexed by message; its one
@@ -130,10 +131,10 @@ theorem hashCalls_deriveRandomizer (f : QueryImpl HashSpec Id) (prf : HashOutput
 theorem eval_signAttempt (f : QueryImpl HashSpec Id) (sk : Seeded.SecretKey) (message : Message)
     (randomness : Randomness) :
     evalWithAnswerFn f (Seeded.signAttempt sk message randomness : OracleComp HashSpec (Option Index)) =
-      if Landed sk.parameter (digestIndex (evalWithAnswerFn f
-          (messageDigest sk.parameter sk.root message randomness : OracleComp HashSpec MessageDigest)))
-      then some (digestIndex (evalWithAnswerFn f
-          (messageDigest sk.parameter sk.root message randomness : OracleComp HashSpec MessageDigest)))
+      if Landed sk.parameter (blockIndex (evalWithAnswerFn f
+          (messageDigestCall sk.parameter sk.root message randomness firstCall : OracleComp HashSpec HashOutput)))
+      then some (blockIndex (evalWithAnswerFn f
+          (messageDigestCall sk.parameter sk.root message randomness firstCall : OracleComp HashSpec HashOutput)))
       else none := by
   simp only [Seeded.signAttempt, evalWithAnswerFn_bind]
   split <;> rfl
@@ -165,13 +166,17 @@ theorem fixed_signCostDetLoop (f : QueryImpl HashSpec Id) (parameter : PublicPar
       simp only [signCostSourceLoop, simulateQ_bind, fixedCostSource_lift_hash,
         fixedWorldCost_lift_hash]
       simp only [evalWithAnswerFn_bind, hashCalls_bind, hashCalls_signAttempt, eval_signAttempt,
-        hashCalls_messageDigest]
-      by_cases hland : Landed parameter (digestIndex (evalWithAnswerFn f
-        (messageDigest parameter data.root message start : OracleComp HashSpec MessageDigest)))
-      · apply WriterT.ext
+        hashCalls_messageDigestCall]
+      by_cases hland : Landed parameter (blockIndex (evalWithAnswerFn f
+        (messageDigestCall parameter data.root message start firstCall : OracleComp HashSpec HashOutput)))
+      · have hland' : Landed parameter (digestIndex (evalWithAnswerFn f
+            (messageDigest parameter data.root message start : OracleComp HashSpec MessageDigest))) := by
+          simpa only [messageDigest, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
+            Completeness.eval_sequenceFin, digestIndex_truncate] using hland
+        apply WriterT.ext
         simp only [WriterT.run_bind, WriterT.run_mk, ← PMF.monad_pure_eq_pure, pure_bind]
         simp only [hland, ↓reduceIte,
-          finishCostSource_correct f parameter seed data table hdata htable message start hland prf,
+          finishCostSource_correct f parameter seed data table hdata htable message start hland' prf,
           fixedWorldCost_lift_hash, WriterT.run_mk, ← PMF.monad_pure_eq_pure, map_pure, ← ofAdd_add]
       · apply WriterT.ext
         simp only [WriterT.run_bind, WriterT.run_mk, ← PMF.monad_pure_eq_pure, pure_bind]

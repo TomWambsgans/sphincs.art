@@ -1,5 +1,5 @@
-import FORS.Reduction.SeedFreeGame
 import FORS.LazyRun.Outside
+import FORS.Reduction.UntilSeed
 
 /-! The fixed-function cost run of a hidden-row oracle agrees with the existing stopped
 execution until the first ordinary query names a still-hidden canonical input. -/

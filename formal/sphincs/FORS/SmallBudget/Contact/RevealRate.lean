@@ -1,6 +1,6 @@
-import FORS.SmallBudget.Contact.RunFacts
-import FORS.SmallBudget.Contact.NearWitness
 import FORS.ScanSigner.ScanReveals
+import FORS.CoverBound.IndexFactor
+import FORS.CoverPotential.Groups
 
 /-! **One signing call opens a given FORS leaf rarely.** A fresh landed digest selects leaf `leaf` of
 tree `κ` at the index of a given secret with probability `2^-b · 2^-a`: the digest picks the index
@@ -187,7 +187,7 @@ theorem reveal_scan_all (hparse : ∀ p call, model.parse (pblk parameter data p
   have hVfin : ∀ (ρ : Randomness) (s' : State) (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data m s s' ρ →
       (∀ call, s'.cache (pblk parameter data (m, ρ) call) = some (u call)) →
-      Landed parameter (pairIndex u) →
+      Landed parameter (blockIndex (u firstCall)) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data m ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data m s g gp ρ u := by
     intro ρ s' u b _ hc hl out hout

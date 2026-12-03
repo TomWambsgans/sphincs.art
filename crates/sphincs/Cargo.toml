@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "The leanSphincs candidate: a two-level WOTS forest under WOTS+C (64 chains of length 4, T = 128), pruned (heights 20 to 28) or layered (24 to 28, with 6 to 8 forest coordinates), over Keccak-256, BLAKE2s or SHA-256"
+description = "The leanSphincs candidate: FORS (24 trees of height 10; 19 and 23 of height 9 for the layered keys of 2^24 and 2^26) under WOTS+C (64 chains of length 4, T = 128), pruned (heights 20 to 28) or layered (24 to 28), over Keccak-256, BLAKE2s or SHA-256"
 
 [lints]
 workspace = true

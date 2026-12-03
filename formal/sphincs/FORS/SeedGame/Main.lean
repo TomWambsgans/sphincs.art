@@ -1,4 +1,3 @@
-import FORS.SeedGame.Statement
 import FORS.SeedGame.Bound
 
 /-!

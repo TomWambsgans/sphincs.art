@@ -1,6 +1,5 @@
-import FORS.Scheme.Uniform
 import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
-import FORS.Base.Prelude
+import FORS.Scheme
 
 /-! Reveal/guess experiments on independently sampled candidate digest coordinates. The exposed
 coordinates form a knowledge cache and `completion` samples the others uniformly; revealing a

@@ -1,4 +1,4 @@
-import FORS.LazyRun.Interpreter
+import FORS.LazyRun.Saturation
 
 /-! Storing the answer to an untargeted, unparsed outside input changes neither the debts nor the
 realized values of the interpreted lazy comparison (`debts_store_untargeted`,

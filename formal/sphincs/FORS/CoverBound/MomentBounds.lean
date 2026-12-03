@@ -1,4 +1,9 @@
 import FORS.CoverBound.SecondMoment
+import FORS.Checkers.Basic
+import Mathlib.Algebra.Order.Ring.Star
+import Mathlib.Data.Int.Star
+import Mathlib.Data.List.GetD
+import FORS.CoverBound.FirstMoment
 
 /-! **Rational upper bounds of the per-tree moments.** The closed forms of `Ψ1(n)` and `Ψ2(n)`
 (`CoverBound/FirstMoment`, `CoverBound/SecondMoment`) are exact fractions over `A^n` and `A^(n+1)`,
@@ -29,8 +34,8 @@ theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) : ∀ n,
 
 /-! ### Rounding up -/
 
-/-- `⌈a / b⌉`. -/
-def cdiv (a b : ℕ) : ℕ := (a + b - 1) / b
+/-! The definitions of this module that the certificates evaluate (`cdiv`, `cdivZ`, `le_cdivZ`,
+`le_cdivZ_div`, `p1N`, `z2N`, `p2N`) are in `Checkers/Basic.lean`, which imports no proof. -/
 
 theorem self_le_cdiv_mul (a b : ℕ) (hb : 0 < b) : a ≤ cdiv a b * b := by
   unfold cdiv
@@ -50,21 +55,6 @@ theorem div_le_cdiv_div {x d : ℕ} (hd : 0 < d) :
   calc (x : ℝ) / d * 2 ^ 128 = ((2 ^ 128 * x : ℕ) : ℝ) / d := by push_cast; ring
     _ ≤ _ := le_cdiv hd
 
-/-- `⌈x / y⌉` for `y > 0`. -/
-def cdivZ (x y : ℤ) : ℤ := -((-x) / y)
-
-theorem le_cdivZ {x y : ℤ} (hy : 0 < y) : (x : ℚ) / y ≤ cdivZ x y := by
-  have h := Int.ediv_mul_le (-x) (ne_of_gt hy)
-  have h' : x ≤ cdivZ x y * y := by unfold cdivZ; linarith
-  rw [div_le_iff₀ (by exact_mod_cast hy)]
-  exact_mod_cast h'
-
-/-- `q ≤ ⌈x / y⌉ / 2^P` once `q 2^P = x / y`. -/
-theorem le_cdivZ_div {q : ℚ} {x y : ℤ} {P : ℕ} (hy : 0 < y) (h : q * 2 ^ P = x / y) :
-    q ≤ (cdivZ x y : ℚ) / 2 ^ P := by
-  rw [le_div_iff₀ (by positivity), h]
-  exact le_cdivZ hy
-
 /-- The quotient of two integers, below its numerator rounded up over `2^128`. -/
 theorem div_le_cdivZ_div {x d : ℤ} (hd : 0 < d) :
     (x : ℝ) / d ≤ (((cdivZ (2 ^ 128 * x) d).toNat : ℕ) : ℝ) / 2 ^ 128 := by
@@ -78,17 +68,6 @@ theorem div_le_cdivZ_div {x d : ℤ} (hd : 0 < d) :
     _ ≤ _ := le_trans h' h''
 
 /-! ### The numerators of the moments -/
-
-/-- The numerator over `2^128` of the bound of `Ψ1(n)`, for trees of height `a`. -/
-def p1N (a n : ℕ) : ℕ := cdiv (2 ^ 128 * ((2 ^ a) ^ n - (2 ^ a - 1) ^ n)) ((2 ^ a) ^ n)
-
-/-- The exact numerator of `Ψ2(n)` over `A^(n+1)`, `A = 2^a`. -/
-def z2N (a n : ℕ) : ℤ :=
-  (2 ^ a : ℤ) ^ (n + 1) - 2 * 2 ^ a * (2 ^ a - 1) ^ n + (2 ^ a - 1) ^ n +
-    (2 ^ a - 1) * (2 ^ a - 2) ^ n
-
-/-- The numerator over `2^128` of the bound of `Ψ2(n)`, for trees of height `a`. -/
-def p2N (a n : ℕ) : ℕ := (cdivZ (2 ^ 128 * z2N a n) ((2 ^ a : ℤ) ^ (n + 1))).toNat
 
 /-- The bound of `Ψ1(n)`. -/
 def P1Q (a n : ℕ) : ℚ := (p1N a n : ℚ) / 2 ^ 128

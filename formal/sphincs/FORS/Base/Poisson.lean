@@ -1,4 +1,3 @@
-import FORS.Base.Virtual
 import FORS.Base.VirtualOnce
 
 /-! Poisson domination of the one-coin H-term at the level of count functions

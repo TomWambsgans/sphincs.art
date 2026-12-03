@@ -1,6 +1,4 @@
-import FORS.LazyRun.PreparedRun
-import FORS.Reduction.Memo
-import FORS.CoverPotential.OneCoinGame
+import FORS.CoverPotential.OneCoin
 
 /-! The one-coin excess forecast of a new pair at the start of the run (`startExcessO`), which is
 the start value of the future-pair term of the one-coin FORS potential. -/

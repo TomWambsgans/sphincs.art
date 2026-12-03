@@ -1,4 +1,4 @@
-import FORS.Scheme.Lemmas
+import FORS.Scheme
 
 /-! Uniform bit extraction; adapted from leanVM b7a107256. -/
 namespace FORS

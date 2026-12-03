@@ -1,5 +1,6 @@
 import FORS.LazyRun.Presample
-import FORS.CoverPotential.Price
+import Mathlib.AlgebraicTopology.SimplexCategory.Basic
+import FORS.LazyRun.Interpreter
 
 /-! The signer inside the interpreted lazy comparison. Lifted private randomness is drawn as is;
 lifted hash computations that avoid a set of inputs leave the cache unchanged there. These are

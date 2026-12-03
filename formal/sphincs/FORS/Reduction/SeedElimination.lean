@@ -1,5 +1,4 @@
 import FORS.Reduction.WinValue
-import FORS.Reduction.SeedFreeGame
 
 /-! **Seed elimination for the deterministic-randomizer game.** The SUF-CMA advantage against
 `Seeded.sign` is at most the seed-free, budget-capped win probability of the internalized

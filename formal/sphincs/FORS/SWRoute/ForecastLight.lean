@@ -1,4 +1,5 @@
 import FORS.CoverBound.NearOption
+import FORS.Checkers.SWRoute
 
 /-! **Per-index forecasts: the light cap.** A per-index base `perIndex g` applies `g` to the number of
 disclosed views at every index and sums over the indices. If `g` is below a separable good majorant
@@ -196,10 +197,8 @@ theorem lightFail_le_leafQ {n1 : ℕ} (h1 : 1 ≤ n1) (nstar n : ℕ) :
     exact_mod_cast hq
   · exact zero_le
 
-/-- **The light tail** of a Poisson table: the mean of `(n - n*)⁺`, head up to `n1` and geometric tail. -/
-def lightTail (t : PoisT) (nstar : ℕ) : ℚ :=
-  ((List.range (t.n1 + 1)).map fun n => t.pb n * ((n - nstar : ℕ) : ℚ)).sum +
-    t.pb (t.n1 + 1) * (((t.n1 - nstar : ℕ) : ℚ) / (1 - t.r) + 1 / (1 - t.r) ^ 2)
+/-! The definitions of this module that the certificates evaluate (`lightTail`) are in
+`Checkers/SWRoute.lean`, which imports no proof. -/
 
 theorem lightTail_nonneg {t : PoisT} (ht : checkPT t = true) (nstar : ℕ) : 0 ≤ lightTail t nstar := by
   have hr1 : t.r < 1 := (checkPT_parts ht).2.2.2

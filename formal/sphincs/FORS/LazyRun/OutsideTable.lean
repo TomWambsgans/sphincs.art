@@ -1,8 +1,6 @@
-import FORS.LazyRun.Resample
 import FORS.LazyRun.Outside
-import FORS.LazyRun.Cost
-import FORS.Seed.Guess
 import FORS.LazyRun.Graph
+import FORS.Reduction.EagerOracle
 
 /-! Inside the stopped hidden-row execution, a uniformly sampled outside table over the short
 inputs is exactly the lazy outside random oracle started from the structural cache. -/

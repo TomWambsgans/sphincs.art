@@ -1,5 +1,6 @@
 import FORS.SWRoute.ContactGood
 import FORS.SWRoute.StepsStore
+import FORS.SWRoute.WeightAbs
 
 /-! **The contact potential A4': the hash-query steps.** The step obligations `hhash` (one ordinary
 query of the adversary) and `hpure` (the verifier's hash queries) of `goodK_advProg`, from one
@@ -61,7 +62,8 @@ theorem release_ownW (hw : wbar ≤ 1) {s : State} {P : List Pair} {Ms : List Me
       have hdig : truncateMessageDigest u = digest := by simpa using hcd
       subst hdig
       have hlanded : LandedIn K.p data s q :=
-        ⟨u, h0, hland⟩
+        ⟨u firstCall, cached_of_pcache K.p data (p := q) h0 firstCall,
+          by rwa [Concrete.digestIndex_truncate] at hland⟩
       have hqP := (hP.mem q).2 hlanded
       have hv : pview K.p data s q = Lifetime.localDigestView (truncateMessageDigest u) :=
         pview_of_pcache (q := q) h0
@@ -382,16 +384,16 @@ theorem ghostP_withPair {s : State} {p : Pair} {c : DigestCall} (hp0 : s.cache (
     obtain ⟨call, heq, -⟩ := Classical.choose_spec hex
     exact ((pblk_injective K.p data heq).1).symm
   rw [hch]
-  have hl : LandedIn K.p data (withPair K.p data s p U) p ↔ Landed K.p (pairIndex U) := by
+  have hl : LandedIn K.p data (withPair K.p data s p U) p ↔ Landed K.p (blockIndex (U firstCall)) := by
     constructor
     · rintro ⟨u0, hu0, hl⟩
-      rw [pcache_of_cached K.p data (withPair_self s p U)] at hu0
+      rw [withPair_self] at hu0
       cases hu0
       exact hl
     · intro hl
-      exact ⟨U, pcache_of_cached K.p data (withPair_self s p U), hl⟩
+      exact ⟨U firstCall, withPair_self s p U firstCall, hl⟩
   unfold addPair
-  by_cases h : Landed K.p (pairIndex U)
+  by_cases h : Landed K.p (blockIndex (U firstCall))
   · rw [if_pos (hl.2 h), if_pos h]
   · rw [if_neg (fun h' => h (hl.1 h')), if_neg h]
 
@@ -459,7 +461,7 @@ theorem lam_newPairK {P : List Pair} (p : Pair) (L : QueryLog SigningSpec) (k : 
   by_cases hlive : MsgLive L p.1
   · have hl : ∀ u : DigestCall → HashOutput,
         lam Lmax (livePairs L (addPair K.p P p u)).length k =
-          if Landed K.p (pairIndex u) then lam Lmax (ℓ + 1) k else lam Lmax ℓ k := by
+          if Landed K.p (blockIndex (u firstCall)) then lam Lmax (ℓ + 1) k else lam Lmax ℓ k := by
       intro u
       unfold addPair livePairs
       split_ifs with hl
@@ -645,7 +647,7 @@ theorem core_notNew (hcalls : digestCalls = 1) (hw : wbar ≤ 1)
     have hother := ordinaryStep_cache_ne model x s r hr
     have hblocks := same_blocks (parameter := K.p) (data := data) hext hother hnew
     obtain ⟨-, hpv⟩ := same_items K.p data hext hother hnew hP
-    have hland : ∀ q, s.cache (pblk K.p data q firstCall) ≠ none → ∀ call,
+    have hland : ∀ q, LandedIn K.p data s q → ∀ call,
         r.2.cache (pblk K.p data q call) = s.cache (pblk K.p data q call) :=
       fun q hq call => landed_blocks hext hP hq call
     refine ⟨hext, fun c => ncell_congr K data hpv c L, fun c => ?_, fun g hg => fck_congr K (hother _ (Ne.symm hg)),

@@ -77,47 +77,11 @@ theorem freshK_cast (b k a : ℕ) (μ : ℚ) (q D : ℕ) :
 
 /-! ### The certificate -/
 
-/-- An upper bound for `e^u - 1`: `u / (1 - u)` below `1/2`, `expUp u s P - 1` above. -/
-def excessUp (u : ℚ) (s P : ℕ) : ℚ := if u < 1 / 2 then u / (1 - u) else expUp u s P - 1
-
-/-- A tail certificate: the cap `n0`, `θ_D` for `D < n0`, and the precision (`s` squarings, `P`
-bits, `J` series terms). -/
-structure TailCert where
-  n0 : ℕ
-  th : List ℚ
-  s : ℕ
-  P : ℕ
-  J : ℕ
-
-/-- `Γ_D - 1 ≤ lam1Q`. -/
-def lam1Q (b k a : ℕ) (mu : ℚ) (D : ℕ) (th : ℚ) (s P : ℕ) : ℚ :=
-  ((List.range k).map fun j => if 1 ≤ j then
-    chooseK (k - 1) j * ((D : ℚ) / 2 ^ a) ^ (k - 1 - j) * excessUp (th * phiK a mu j) s P else 0).sum / 2 ^ (b + a)
-
-/-- The Chernoff exponent of `D`. -/
-def vQ (b k a : ℕ) (mu : ℚ) (q : ℕ) (m : ℚ) (c : TailCert) (D : ℕ) : ℚ :=
-  c.th.getD D 0 * (m - freshK b k a mu q D - 1 / 2 ^ 10) - q * lam1Q b k a mu D (c.th.getD D 0) c.s c.P
-
-/-- The term of `D`. -/
-def termQ (b k a : ℕ) (mu : ℚ) (q : ℕ) (m : ℚ) (c : TailCert) (D : ℕ) : ℚ :=
-  k * 2 ^ a * 2 ^ b * (mu ^ D / D.factorial) / expLow (vQ b k a mu q m c D) c.J c.P
-
-/-- The tail sum, before the excess factor. -/
-def tailQ (b k a : ℕ) (t : PoisT) (q : ℕ) (m : ℚ) (c : TailCert) : ℚ :=
-  2 ^ b * lightTail t (c.n0 - 1) + ((List.range c.n0).map (termQ b k a t.mu q m c)).sum + 1 / 2 ^ 99
+/-! The definitions of this module that the certificates evaluate (`excessUp`, `TailCert`, `lam1Q`, `vQ`,
+`termQ`, `tailQ`, `capFloorN`, `checkCoin`, `checkTail`) are in `Checkers/SWRoute.lean`, which imports no
+proof. -/
 
 /-! ### The coin condition -/
-
-/-- The cap floor at heights `b`, `a` and `k` trees (`capFloor` of the parameters). -/
-def capFloorN (b k a : ℕ) : ℕ := 2 * (b + (a + 1) * k + 101)
-
-/-- **The check of the coin condition** at budget `q` and cap `n0`. -/
-def checkCoin (b k a : ℕ) (t : PoisT) (q n0 : ℕ) : Bool :=
-  decide (0 < t.mu) &&
-    decide (∀ r < k, 1 ≤ r → 4 * ((patCapN b a (capFloorN b k a) q 1 : ℕ) : ℚ) * coinR b a (capFloorN b k a) q t.mu r ≤
-      (1 / 2 ^ 10) * (1 + ((patCapN b a (capFloorN b k a) q 1 : ℕ) : ℚ) * phiK a t.mu r)) &&
-    decide (((1 + coinRateK b a (capFloorN b k a) q / t.mu) ^ (k - 1) - 1) * (1 + freshK b k a t.mu q n0) ≤
-      (1 / 2 ^ 10) / 2)
 
 theorem checkCoin_parts {b k a : ℕ} {t : PoisT} {q n0 : ℕ} (h : checkCoin b k a t q n0 = true) :
     0 < t.mu ∧
@@ -129,13 +93,6 @@ theorem checkCoin_parts {b k a : ℕ} {t : PoisT} {q n0 : ℕ} (h : checkCoin b 
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   exact ⟨h1, h2, h3⟩
 
-
-/-- **The check of a tail certificate.** -/
-def checkTail (b k a : ℕ) (t : PoisT) (q : ℕ) (m : ℚ) (c : TailCert) (Pb : ℚ) : Bool :=
-  decide (1 ≤ c.n0) && decide (c.th.length = c.n0) && decide (1 ≤ t.n1) &&
-    decide (∀ D < c.n0, 0 ≤ c.th.getD D 0 ∧ (∀ j < k, c.th.getD D 0 * phiK a t.mu j < 2 ^ c.s) ∧
-      0 ≤ vQ b k a t.mu q m c D) &&
-    decide (max 0 (1 - m) * tailQ b k a t q m c ≤ Pb) && checkCoin b k a t q c.n0
 
 theorem checkTail_parts {b k a : ℕ} {t : PoisT} {q : ℕ} {m : ℚ} {c : TailCert} {Pb : ℚ}
     (h : checkTail b k a t q m c Pb = true) :

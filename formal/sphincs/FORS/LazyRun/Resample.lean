@@ -1,4 +1,5 @@
 import FORS.LazyRun.HiddenOracle
+import FORS.LazyRun.UntilHidden
 
 /-! Resampling the hidden coordinates: the seed-free experiment is an average, over every
 public and structural sample, of the hidden-row run whose coordinate table is an exact

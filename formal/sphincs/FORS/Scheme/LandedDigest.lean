@@ -1,6 +1,4 @@
 import FORS.Scheme.DigestView
-import FORS.Scheme.Bytes
-import FORS.Scheme.Search
 import FORS.Scheme.Landing
 
 section

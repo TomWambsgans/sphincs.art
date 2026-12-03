@@ -1,5 +1,5 @@
-import FORS.SWRoute.Interface
-import FORS.SmallBudget.SampleEvents
+import FORS.LazyRun.Interpreter
+import FORS.SmallBudget.Linear.Potential
 
 /-! **The SW route: its state.** The route runs on the small route's comparison (`PotentialA.Ctx`,
 the targeting `tgA` under which second-order inputs are untargeted). This file fixes

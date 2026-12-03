@@ -1,7 +1,6 @@
-import FORS.Statement
-import FORS.Classification.Signature
-import FORS.Scheme.Domains
 import FORS.Base.Prelude
+import FORS.Scheme.Recovery
+import FORS.Scheme.Uniform
 
 section
 

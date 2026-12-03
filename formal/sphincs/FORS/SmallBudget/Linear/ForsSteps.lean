@@ -1,5 +1,5 @@
-import FORS.SmallBudget.Linear.Payoff
-import FORS.SmallBudget.Linear.Payments
+import FORS.SmallBudget.Linear.Run
+import FORS.SmallBudget.Linear.Start
 
 /-! The linear potential of the small-budget route pays, besides the digest baseline, a fixed
 amount at every FORS leaf query (the hash of a FORS secret). A fresh FORS leaf query costs the

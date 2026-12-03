@@ -40,36 +40,31 @@
 \section{The scheme}
 \label{sec:scheme}
 
-A SPHINCS-style scheme with four toggles, 60 configurations in all. Its components:
+A SPHINCS-style scheme with three toggles, 30 configurations in all. Its components:
 \begin{itemize}
-  \item few-time signature (FTS, T4): a \emph{two-level WOTS forest} (\cref{sec:twolevel}, after
-        sig.golf~\cite{siggolf}), or FORS
-  \item one-time signature: WOTS$^+$C~\cite{HK22C}, 64 chains of length $w=4$, target sum 128
-  \item the forest's public key is the nodes just below the roots, two per tree (16 digests for 8 trees), signed
-        directly by WOTS$^+$C; FORS's is FIPS~205's, its $k$ roots hashed by $T_k$ into 16 bytes
-  \item the FORS variant is leanVM's leanSPHINCS~\cite{leanvm}: at its parameters ($2^{30}$, layered, Keccak-256), the
-        same secret key gives the same keys and signatures, byte for byte
+  \item few-time signature (FTS): FORS~\cite{FIPS205} (\cref{sec:fts}), 24 trees of height 10; the layered keys of
+        $2^{24}$ and $2^{26}$ take 19 and 23 trees of height 9
+  \item one-time signature: WOTS$^+$C~\cite{HK22C}, 64 chains of length $w=4$, target sum 128 (against 120: 8 fewer
+        chain steps at verification, for about 14\,700 counter tries instead of 830 when signing)
+  \item the FTS key is FIPS~205's, the $k$ roots hashed by $T_k$ into 16 bytes, signed directly by WOTS$^+$C
+  \item the scheme follows leanVM's leanSPHINCS~\cite{leanvm} except for two changes, made for speed: one
+        derivation gives two WOTS$^+$C chain starts (half the derivations at key generation), and the digest puts
+        the index first and the randomizer last (one compression per grinding attempt)
 \end{itemize}
 
 \paragraph{The toggles.}
 \begin{description}[leftmargin=1.2em]
   \item[T1, lifetime.] About $2^{24}$, $2^{26}$, $2^{28}$, $2^{30}$ or $2^{32}$ signatures. A pruned key has an index of
-        $h=20$, 22, 24, 26 or 28 bits, and its full key lasts $N\approx19$--$21\cdot2^h$ signatures (FORS:
-        $16.8$--$17.6\cdot2^h$), proved (forest: 88 to 98\% of the cover attack's $21.45\cdot2^h$;
-        \cref{sec:lifetimes}). A layered key is at least 24 high (table below).
+        $h=20$, 22, 24, 26 or 28 bits, and its full key lasts $N\approx16.8$--$17.6\cdot2^h$ signatures, proved (94
+        to 98\% of the cover attack's $17.9\cdot2^h$; \cref{sec:lifetimes}). A layered key is at least 24 high (table
+        below).
   \item[T2, shape.] \emph{Pruned}~\cite{conduition}: one tree of height $h$; key generation builds only a kept subtree
         of $2^b$ leaves and replaces the $h-b$ siblings above it by pseudorandom surrogate nodes. The signer grinds
         the randomizer until the index lands in the kept subtree, $2^{h-b}$ attempts on average ($b=h$ is the full
         key). \emph{Layered}: a hypertree of three layers (table below); key generation builds the top layer only,
         the signer builds the lower trees on the fly and does not grind. At $2^{24}$ and $2^{26}$ signatures its
-        24-high tree uses each FTS instance less often, so it takes a lighter FTS.
+        24-high tree uses each FTS instance less often, so it takes a lighter FORS.
   \item[T3, hash.] Keccak-256, BLAKE2s or SHA-256.
-  \item[T4, FTS.] The \emph{two-level WOTS forest} of \cref{sec:twolevel}, the candidate (the figures below are
-        for it unless a table also gives FORS), of 8 trees, or \emph{FORS}, 24 trees of height 10; the
-        layered keys of $2^{24}$ and $2^{26}$ take a forest of 6 and 7 trees, and FORS of 19 and 23 trees of
-        height 9. Both are proved in Lean, each with its own 39 lifetimes. FORS signatures are 33--34\% larger for
-        pruned keys (17--22\% layered), and its threshold preprocessing is about half for pruned keys
-        (\cref{sec:twolevel}).
 \end{description}
 
 \begin{center}
@@ -79,77 +74,68 @@ A SPHINCS-style scheme with four toggles, 60 configurations in all. Its componen
   \midrule
   pruned: height $h$ & 20 & 22 & 24 & 26 & 28 \\
   layered: layer heights, top first & $10+7+7$ & $10+7+7$ & $10+7+7$ & $10+8+8$ & $10+9+9$ \\
-  layered: forest trees & 6 & 7 & 8 & 8 & 8 \\
   layered: FORS trees $\times$ height & $19\times9$ & $23\times9$ & $24\times10$ & $24\times10$ & $24\times10$ \\
   \bottomrule
 \end{tabular}
 \end{center}
-Against a one-layer key of the same height and FTS, the two lower layers add two WOTS$^+$C signatures with their
+Against a one-layer key of the same height and FORS, the two lower layers add two WOTS$^+$C signatures with their
 counters, 2\,056 bytes, and 146 Keccak-f permutations
 of verification (164 compressions with BLAKE2s or SHA-256).
 
 \paragraph{Hash inputs.} $\hash$ is truncated to 16 bytes except where noted. As in FIPS~205~\cite{FIPS205}, every
 input is $P \concat \mathit{ADRS} \concat \mathit{data}$: $P$ is the 16-byte public parameter, $\mathit{ADRS}$ the
 32-byte address (layer from the bottom, tree, type, key pair, chain or height, hash or index; big endian) or its
-22-byte compression $\mathit{ADRS^c}$. Types 0--6 are FIPS~205's, 7 is leanVM's WOTS$^+$C encoding, 8--17 are ours.
-An FTS instance takes the address of the bottom WOTS$^+$C key that signs it. Block cost of $\ell$ bytes:
+22-byte compression $\mathit{ADRS^c}$. Types 0--6 are FIPS~205's, 7 is leanVM's WOTS$^+$C encoding and 11 the
+surrogates of a pruned key (8--10 are unused). An FTS instance takes the address of the bottom WOTS$^+$C key that
+signs it. Block cost of $\ell$ bytes:
 \begin{itemize}
-  \item \textbf{Keccak-256} (Ethereum's \texttt{keccak256}): $P$ inline; $\lfloor\ell/136\rfloor+1$ Keccak-f[1600]
-        permutations. FORS uses $\mathit{ADRS}$ (FIPS~205's SHAKE layout); the forest, tuned for speed, uses
-        $\mathit{ADRS^c}$, which keeps a forest WOTS leaf (134 bytes) in one block.
+  \item \textbf{Keccak-256} (Ethereum's \texttt{keccak256}, FIPS~205's SHAKE layout): $P$ and $\mathit{ADRS}$
+        inline; $\lfloor\ell/136\rfloor+1$ Keccak-f[1600] permutations.
   \item \textbf{SHA-256} and \textbf{BLAKE2s} (FIPS~205's SHA2 layout): $P$ alone in a zero-padded first block,
         compressed once per key and cached, then $\mathit{ADRS^c}$; the $\ell$ bytes after it cost
         $\lceil(\ell+9)/64\rceil$ compressions with SHA-256, $\lceil\ell/64\rceil$ with BLAKE2s.
 \end{itemize}
-With all three, a chain step, a tree node, a WOTS$^+$C counter try and a forest grinding attempt each cost one
-compression: the randomizer and the counter come last, after zero bytes up to the block boundary when they would
-straddle it. Counters are big endian, the encoding's digest is read most significant chunk first (FIPS~205's
+With all three, a chain step, a tree node and a WOTS$^+$C counter try each cost one compression (the counter comes
+last). A digest call, 84 bytes with no address, costs one Keccak-f permutation; with SHA-256 or BLAKE2s its first
+64 bytes, $P\concat\mathit{root}\concat m$, are one block compressed once per message, then each call costs one
+compression. Counters are big endian, the encoding's digest is read most significant chunk first (FIPS~205's
 $\mathrm{base}_{2^b}$), and a public key is $P\concat\mathit{root}$. Also:
 \begin{itemize}
   \item a pruned signer tries $R = R_0 + i\Delta$ for $i = 0, 1, \dots$ (modulo $2^{128}$), the lowest bit of
         $\Delta$ set, and keeps the first one that lands in its subtree; a layered one signs with $R_0$. $\Delta$ is
         secret, so a signature does not reveal the rejected randomizers
-  \item the forest: the digest hashes $m\concat R$ (its layout is in \cref{sec:twolevel}); $P$, $R_0$, $\Delta$ and
-        the chain starts (two per 32-byte hash) come from the secret key under their own addresses
-  \item FORS, as leanVM: $P$ and $\mathit{SK.prf}$ are $\hash(\text{tag}\concat\mathit{SK}\concat0)$ and
+  \item as leanVM: $P$ and $\mathit{SK.prf}$ are $\hash(\text{tag}\concat\mathit{SK}\concat0)$ and
         $\hash(\text{tag}\concat\mathit{SK}\concat1)$, tag \texttt{leanSPHINCS}; $R_0\concat\Delta =
         \hash(\mathit{SK.prf}\concat P\concat M')$, FIPS~205's $\mathrm{PRF}_{\mathrm{msg}}$ of the framed message;
-        the digest is FIPS~205's $H_{\mathrm{msg}}$, $\hash(R\concat P\concat\mathit{root}\concat m\concat
-        \mathrm{BE}_{32}(i))$ for its calls $i$, split by its Algorithm~19; one PRF call per secret. A pruned
-        signer computes both calls per attempt, as the index straddles them
+        one PRF call per FORS secret and per surrogate
+  \item unlike leanVM, one derivation $\hash(P\concat\mathit{ADRS}\concat\mathit{SK})$, untruncated, its address
+        of type 5 with chain address $2t$, gives the starts of chains $2t$ and $2t+1$ (its first and last 16
+        bytes): 32 derivations per WOTS$^+$C key instead of 64
+  \item unlike leanVM, the digest is FIPS~205's $H_{\mathrm{msg}}$ in counter mode with the randomizer last,
+        $\hash(P\concat\mathit{root}\concat m\concat\mathrm{BE}_{32}(i)\concat R)$ for its calls $i$ (leanVM puts
+        $R$ first), 32 bytes each, read index first (\cref{sec:fts}). The index lies in call 0, so a grinding
+        attempt computes call 0 only: one compression with every hash
 \end{itemize}
 
 \paragraph{The configurations.} Signature size and verification cost in compressions (Keccak-f[1600]
-permutations for Keccak-256), for each FTS; public and secret keys are 32 bytes each. A pruned key has the size and
-verification cost of the full key of its height. Throughout, costs are rounded up and lifetimes down.
+permutations for Keccak-256), with FORS $24\times10$ unless stated; public and secret keys are 32 bytes each. A
+pruned key has the size and verification cost of the full key of its height. Throughout, costs are rounded up and
+lifetimes down.
 \begin{center}
 \begin{tabular}{llrrrr}
   \toprule
   lifetime & key & size (bytes) & Keccak-256 & BLAKE2s & SHA-256 \\
   \midrule
-  \multicolumn{6}{l}{\emph{two-level WOTS forest}} \\
-  $2^{24}$ & one tree, $h=20$ & 4\,180 & 256 & 293 & 293 \\
-   & layered ($10+7+7$), 6 trees & 5\,596 & 365 & 414 & 414 \\
-  $2^{26}$ & one tree, $h=22$ & 4\,212 & 258 & 295 & 295 \\
-   & layered ($10+7+7$), 7 trees & 5\,948 & 385 & 437 & 438 \\
-  $2^{28}$ & one tree, $h=24$ & 4\,244 & 260 & 297 & 297 \\
-   & layered ($10+7+7$) & 6\,300 & 406 & 461 & 461 \\
-  $2^{30}$ & one tree, $h=26$ & 4\,276 & 262 & 299 & 299 \\
-   & layered ($10+8+8$) & 6\,332 & 408 & 463 & 463 \\
-  $2^{32}$ & one tree, $h=28$ & 4\,308 & 264 & 301 & 301 \\
-   & layered ($10+9+9$) & 6\,364 & 410 & 465 & 465 \\
-  \midrule
-  \multicolumn{6}{l}{\emph{FORS, $24\times10$ unless stated}} \\
-  $2^{24}$ & one tree, $h=20$ & 5\,588 & 363 & 378 & 378 \\
+  $2^{24}$ & one tree, $h=20$ & 5\,588 & 363 & 377 & 377 \\
    & layered ($10+7+7$), $19\times9$ & 6\,524 & 437 & 469 & 469 \\
-  $2^{26}$ & one tree, $h=22$ & 5\,620 & 365 & 380 & 380 \\
+  $2^{26}$ & one tree, $h=22$ & 5\,620 & 365 & 379 & 379 \\
    & layered ($10+7+7$), $23\times9$ & 7\,164 & 478 & 510 & 510 \\
-  $2^{28}$ & one tree, $h=24$ & 5\,652 & 367 & 382 & 382 \\
-   & layered ($10+7+7$) & 7\,708 & 513 & 546 & 546 \\
-  $2^{30}$ & one tree, $h=26$ & 5\,684 & 369 & 384 & 384 \\
-   & layered ($10+8+8$) & 7\,740 & 515 & 548 & 548 \\
-  $2^{32}$ & one tree, $h=28$ & 5\,716 & 371 & 386 & 386 \\
-   & layered ($10+9+9$) & 7\,772 & 517 & 550 & 550 \\
+  $2^{28}$ & one tree, $h=24$ & 5\,652 & 367 & 381 & 381 \\
+   & layered ($10+7+7$) & 7\,708 & 513 & 545 & 545 \\
+  $2^{30}$ & one tree, $h=26$ & 5\,684 & 369 & 383 & 383 \\
+   & layered ($10+8+8$) & 7\,740 & 515 & 547 & 547 \\
+  $2^{32}$ & one tree, $h=28$ & 5\,716 & 371 & 385 & 385 \\
+   & layered ($10+9+9$) & 7\,772 & 517 & 549 & 549 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -160,18 +146,17 @@ lifetimes of \cref{sec:lifetimes}, and $\approx 64$ bits in the QROM (TODO proof
 \label{sec:lifetimes}
 
 Proved in Lean~\cite{proofs}, in the random-oracle model, for any hash (the model hashes
-$P\concat\mathit{ADRS}\concat\mathit{data}$; $\mathit{ADRS^c}$, the padded block of $P$ and the zero bytes are an
-injective re-encoding, argued in the proofs' documentation): if the whole game makes $q$ hash
+$P\concat\mathit{ADRS}\concat\mathit{data}$; $\mathit{ADRS^c}$ and the padded block of $P$ are an injective
+re-encoding, argued in the proofs' documentation): if the whole game makes $q$ hash
 queries in total (the adversary's, and those of key generation, signing and verification), a forgery has
 probability at most $q\cdot2^{-127}$, up to the
-signature limits below. One proof, for any height, shape, kept subtree height and forest size, gives the 39 limits, each with its
-certificate checked by the Lean kernel; the size and the three verification costs of each of the 10 shapes are
-separate theorems; FORS has the same statement and axioms in a second library, with its own 39 limits. Each block of
-the table gives the limits, then their ratio to that FTS's cover attack (\cref{sec:twolevel}). The layered key of
-each lifetime is the one of \cref{sec:scheme}: at $2^{24}$ and $2^{26}$, 24 high with the lighter FTS. The proof bounds
-small query budgets and large ones by two routes; for the FORS key of $2^{24}$ (19 trees) a third route covers the
-budgets between them: the large route's survival weight with the small route's accounting, where a correct guess of
-a hidden value only wins together with a second event.
+signature limits below. One proof, for any height, shape, kept subtree height and number and height of FORS trees,
+gives the 39 limits, each with its certificate checked by the Lean kernel; the size and the three verification costs
+of each of the 10 shapes are separate theorems. The table gives the limits, then their ratio to the cover attack
+(\cref{sec:fts}). The layered key of each lifetime is the one of \cref{sec:scheme}: at $2^{24}$ and $2^{26}$, 24 high
+with the lighter FORS. The proof bounds small query budgets and large ones by two routes; for the key of $2^{24}$
+(19 trees) a third route covers the budgets between them: the large route's survival weight with the small route's
+accounting, where a correct guess of a hidden value only wins together with a second event.
 \begin{center}
 \setlength{\tabcolsep}{3.5pt}
 \small
@@ -181,21 +166,6 @@ a hidden value only wins together with a second event.
   \cmidrule(lr){3-9}
   lifetime & $h$ & $b=h$ & 20 & 14 & 13 & 12 & 10 & 8 & \\
   \midrule
-  \multicolumn{10}{l}{\emph{two-level WOTS forest}} \\
-  $2^{24}$ & 20 & $1.98\cdot10^{7}$ & -- & $3.71\cdot10^{5}$ & $1.91\cdot10^{5}$ & $9.84\cdot10^{4}$ & $2.60\cdot10^{4}$ & $6.92\cdot10^{3}$ & $2.66\cdot10^{7}$ \\
-  $2^{26}$ & 22 & $8.18\cdot10^{7}$ & $2.17\cdot10^{7}$ & $4.05\cdot10^{5}$ & $2.08\cdot10^{5}$ & $1.07\cdot10^{5}$ & $2.84\cdot10^{4}$ & $7.51\cdot10^{3}$ & $1.44\cdot10^{8}$ \\
-  $2^{28}$ & 24 & $3.36\cdot10^{8}$ & $2.38\cdot10^{7}$ & $4.41\cdot10^{5}$ & $2.26\cdot10^{5}$ & $1.16\cdot10^{5}$ & $3.08\cdot10^{4}$ & $8.15\cdot10^{3}$ & $3.36\cdot10^{8}$ \\
-  $2^{30}$ & 26 & $1.38\cdot10^{9}$ & $2.60\cdot10^{7}$ & $4.80\cdot10^{5}$ & $2.46\cdot10^{5}$ & $1.26\cdot10^{5}$ & $3.34\cdot10^{4}$ & $8.83\cdot10^{3}$ & $1.38\cdot10^{9}$ \\
-  $2^{32}$ & 28 & $5.63\cdot10^{9}$ & $2.83\cdot10^{7}$ & $5.22\cdot10^{5}$ & $2.67\cdot10^{5}$ & $1.37\cdot10^{5}$ & $3.61\cdot10^{4}$ & $9.54\cdot10^{3}$ & $5.63\cdot10^{9}$ \\
-  \midrule
-  \multicolumn{10}{l}{\emph{ratio to the cover attack}} \\
-  $2^{24}$ & 20 & 88.2\% & -- & 83.4\% & 82.6\% & 81.9\% & 80.6\% & 79.5\% & 60.0\% \\
-  $2^{26}$ & 22 & 91.0\% & 89.2\% & 84.3\% & 83.6\% & 82.8\% & 81.5\% & 80.2\% & 85.6\% \\
-  $2^{28}$ & 24 & 93.5\% & 90.3\% & 85.2\% & 84.4\% & 83.7\% & 82.3\% & 81.1\% & 93.5\% \\
-  $2^{30}$ & 26 & 95.9\% & 91.3\% & 86.1\% & 85.4\% & 84.7\% & 83.2\% & 81.9\% & 95.9\% \\
-  $2^{32}$ & 28 & 97.8\% & 92.1\% & 87.1\% & 86.3\% & 85.4\% & 83.9\% & 82.6\% & 97.8\% \\
-  \midrule
-  \multicolumn{10}{l}{\emph{FORS}} \\
   $2^{24}$ & 20 & $1.76\cdot10^{7}$ & -- & $3.27\cdot10^{5}$ & $1.68\cdot10^{5}$ & $8.64\cdot10^{4}$ & $2.28\cdot10^{4}$ & $6.03\cdot10^{3}$ & $1.67\cdot10^{7}$ \\
   $2^{26}$ & 22 & $7.22\cdot10^{7}$ & $1.92\cdot10^{7}$ & $3.56\cdot10^{5}$ & $1.82\cdot10^{5}$ & $9.38\cdot10^{4}$ & $2.47\cdot10^{4}$ & $6.54\cdot10^{3}$ & $7.33\cdot10^{7}$ \\
   $2^{28}$ & 24 & $2.93\cdot10^{8}$ & $2.09\cdot10^{7}$ & $3.87\cdot10^{5}$ & $1.98\cdot10^{5}$ & $1.01\cdot10^{5}$ & $2.68\cdot10^{4}$ & $7.09\cdot10^{3}$ & $2.93\cdot10^{8}$ \\
@@ -212,7 +182,7 @@ a hidden value only wins together with a second event.
 \end{tabular}
 \end{center}
 A pruned key loses less than the pruning factor $2^{h-b}$: a forger's digest must land in the kept subtree too
-(\cref{sec:twolevel}).
+(\cref{sec:fts}).
 
 \section{Usage}
 \label{sec:usage}
@@ -225,10 +195,10 @@ thousand~\cite{hwbench}.
   \toprule
   key & lifetime & keygen & signing, 16~KiB cache & signing, 1~MiB cache \\
   \midrule
-  full ($b=24$) & $3.36\cdot10^8$ & $3.91\cdot10^9$ & $3.90\cdot10^6$ & $194\cdot10^3$ \\
-  layered ($10+7+7$) & $3.36\cdot10^8$ & $239\cdot10^3$ & $165\cdot10^3$ & $164\cdot10^3$ \\
-  pruned, $b=20$ & $2.38\cdot10^7$ & $245\cdot10^6$ & $314\cdot10^3$ & $82\cdot10^3$ \\
-  pruned, $b=12$ & $1.16\cdot10^5$ & $955\cdot10^3$ & $81\cdot10^3$ & $79\cdot10^3$ \\
+  full ($b=24$) & $2.93\cdot10^8$ & $3.91\cdot10^9$ & $3.91\cdot10^6$ & $208\cdot10^3$ \\
+  layered ($10+7+7$) & $2.93\cdot10^8$ & $239\cdot10^3$ & $179\cdot10^3$ & $178\cdot10^3$ \\
+  pruned, $b=20$ & $2.09\cdot10^7$ & $245\cdot10^6$ & $329\cdot10^3$ & $97\cdot10^3$ \\
+  pruned, $b=12$ & $1.01\cdot10^5$ & $955\cdot10^3$ & $95\cdot10^3$ & $93\cdot10^3$ \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -236,7 +206,7 @@ thousand~\cite{hwbench}.
   \item \textbf{Small signatures, long keygen}: the full key, for powerful devices that keep its tree.
   \item \textbf{Long lifetime, light keygen}: the layered key, with larger signatures.
   \item \textbf{Small signatures, light keygen}: a pruned key, lifetime set by $b$; the signer grinds
-        $2^{h-b}$ randomizers per signature (4\,096 permutations at $b=12$).
+        $2^{h-b}$ randomizers per signature, one digest call each (4\,096 permutations at $b=12$).
 \end{itemize}
 
 \subsection{Threshold signing}
@@ -252,15 +222,16 @@ thousand~\cite{hwbench}.
 \end{itemize}
 
 \paragraph{Idea (adapted from PRAWNS~\cite{PRAWNS} and Riva Labs~\cite{riva}).} Every secret comes from a threshold
-PRF $F$: $t$ operators evaluate it together, $t-1$ learn nothing. A signature reveals $x_{i,4-d_i}$, a chain secret
-hashed $4-d_i$ times ($d_i$ a digit of its codeword, \cref{sec:twolevel}), which for $d_i<4$ is not an output of $F$, so the MPC publishes the chain values masked under $F$:
+PRF $F$: $t$ operators evaluate it together, $t-1$ learn nothing. A FORS secret is an output of $F$, and its leaf
+is published. A WOTS$^+$C signature reveals chain values $x_{i,j}$, the secret hashed $j$ times, which for $j>0$ are
+not outputs of $F$, so the MPC publishes the chain values masked under $F$:
 \begin{itemize}
   \item position 0, the secret: $F(\mathit{addr})$
-  \item positions $j = 1$ to 3 (1 to 2 for WOTS$^+$C): $x_{i,j} \oplus F(\mathit{addr}_{i,j})$, at a fresh address
-        $\mathit{addr}_{i,j}$
-  \item position 4 (3 for WOTS$^+$C), the top: published
+  \item positions $j = 1$ and 2: $x_{i,j} \oplus F(\mathit{addr}_{i,j})$, at a fresh address $\mathit{addr}_{i,j}$
+  \item position 3, the top: published
 \end{itemize}
-Revealing $x_{i,j}$ is then one context-aware evaluation of $F$ at an address the message selects; the rest is public.
+Revealing a FORS secret or $x_{i,j}$ is then one context-aware evaluation of $F$ at an address the message selects;
+the rest is public.
 
 \paragraph{Key generation.} The MPC builds only the top layer of a layered key, or the kept subtree and its
 surrogates of a pruned key.
@@ -277,9 +248,9 @@ surrogates of a pruned key.
 \begin{itemize}
   \item pick an instance (index) uniformly at random (in the kept subtree of a pruned key), from randomness generated
         inside the MPC, so that no coalition can bias or predict it
-  \item the MPC generates its forest (and the WOTS$^+$C chains of the lower layers of a layered key) and publishes the
-        masked chain values; in the clear, it builds the forest key, the lower trees and the authentication path, and
-        opens the WOTS$^+$C signatures that link the instance to the top layer (public anyway once it signs, since
+  \item the MPC hashes its FORS leaves (and the WOTS$^+$C chains of the lower layers of a layered key, publishing
+        the masked chain values); in the clear, it builds the FORS trees and key, the lower trees and the
+        authentication path, and opens the WOTS$^+$C signatures that link the instance to the top layer (public anyway once it signs, since
         each WOTS$^+$C key only ever signs one root)
   \item it draws $s=F(\mathit{addr})$ at a fresh address and publishes only $\hash(s)$, a commitment to the signing
         randomness
@@ -296,9 +267,9 @@ surrogates of a pruned key.
         bit of $\Delta$ set. The commitment, fixed before $m$, stops a signer holding a term of $F$ from shifting $R$
         and so choosing the chains opened
   \item grind in the clear: the first $R = R_0 + i\Delta$ whose index is the prepared instance, about $2^h$ attempts
-  \item open $F$ at the addresses of the forest chain values the message selects, and only those; check each against
-        the published chain
-  \item output $R$, the forest opening and the prepared WOTS$^+$C signatures and paths
+  \item open $F$ at the addresses of the $k$ FORS secrets the message selects, and only those; check each against
+        its published leaf
+  \item output $R$, the FORS opening and the prepared WOTS$^+$C signatures and paths
 \end{enumerate}
 
 \paragraph{Choice of $F$.}
@@ -316,22 +287,23 @@ sends a part, and the parts combine into $F(x)$:
         of its terms and of $\hash(k_{ij},x,m,J)$ for each co-signer $j$, so the masks cancel in pairs
   \item lattice-based: as in PRAWNS, a rounded share $\lfloor\lambda_i\langle\hash(x),\mathit{sk}_i\rangle\rceil_p$
         plus a rounded share of zero at $(x,m,J)$; the sum is $F(x)$ up to $\pm t$ per coordinate, so $F$ is rounded
-        once more to a coarser modulus, and the few candidates are checked against the published chain
+        once more to a coarser modulus, and the few candidates are checked against the published leaf
 \end{itemize}
 An honest signer opens only the addresses selected by the digest it computed itself, so an aborted signing reveals
 at most its own signature. The last
 signer can still complete it alone (fairness is impossible against $t-1$ of $t$~\cite{Cle86}), so a signing that
 reaches the opening of $s$ (step 2) consumes its instance and counts as a signature; a wrong part fails the check
-against the published chain and aborts the signing.
+against the published leaf and aborts the signing.
 
 \paragraph{Threshold costs.} Honest-majority MPC with malicious security (with abort) costs about the semi-honest
 price: 1 bit per AND gate per operator for 2-of-3~\cite{AFLNO16}, plus sublinear traffic for the malicious
 check~\cite{BGIN19,GS20}. Replicated sharing over $\mathrm{GF}(2)$ generalizes to $n=2t-1$ with $(n-1)+t-1$ bits per
 AND gate through one collector: 1, 1.2 and 1.29 bits per operator for 2-of-3, 3-of-5 and 4-of-7 (the local work grows
 with $\binom{n-1}{t-1}$, fine for small committees). The MPC hashes only chain steps and FORS leaves (the secrets are outputs
-of $F$; keys, trees and the forest key are hashed in the clear): key generation is $2^b\cdot64\cdot3$ steps, $b$ the
-height of the kept subtree or top layer, and preprocessing $T\cdot256\cdot6\cdot4$ steps for the forest ($49\,152$
-with 8 trees) and $k\,2^a$ leaf hashes for FORS ($24\,576$ for $24\times10$; plus the lower trees' chains of a layered key, and $\hash(s)$). AND gates
+of $F$; keys, trees and the FORS key are hashed in the clear): key generation is $2^b\cdot64\cdot3$ steps, $b$ the
+height of the kept subtree or top layer, and preprocessing $k\,2^a$ leaf hashes ($24\,576$ for $24\times10$; plus
+the lower trees' chains of a layered key, and $\hash(s)$). Only the leaf layer touches the shared secrets: once the
+leaves leave the MPC they are public, and the $k(2^a-1)$ nodes above them and $T_k$ are a public computation. AND gates
 per compression: $36.3\cdot10^3$ for Keccak-f[1600] (1\,600 per round,
 less the public part of the first and most of the truncated last), $22.6\cdot10^3$ for SHA-256 (Bristol circuit),
 $14.9\cdot10^3$ for BLAKE2s (10 rounds of 8 functions of 6 additions modulo $2^{32}$, 31 AND gates each). Traffic per
@@ -343,35 +315,32 @@ operator at $2^{28}$ signatures ($h=24$), 2-of-3:
   \midrule
   keygen, pruned $b=12$ & 3.6~GB & 1.5~GB & 2.3~GB \\
   keygen, layered & 0.9~GB & 0.4~GB & 0.6~GB \\
-  preprocessing, forest, pruned (one instance) & 224~MB & 92~MB & 139~MB \\
-  preprocessing, forest, layered (and two lower trees) & 447~MB & 183~MB & 278~MB \\
-  preprocessing, FORS, pruned (one instance) & 112~MB & 46~MB & 70~MB \\
-  preprocessing, FORS, layered (and two lower trees) & 335~MB & 138~MB & 209~MB \\
+  preprocessing, pruned (one instance) & 112~MB & 46~MB & 70~MB \\
+  preprocessing, layered (and two lower trees) & 335~MB & 138~MB & 209~MB \\
   \bottomrule
 \end{tabular}
 \end{center}
 Rounds: one per layer of AND gates for 2-of-3 (two, through a collector, from 3-of-5 on): 24 per Keccak-f
 permutation, and with ripple-carry adders 884 per BLAKE2s and 1\,607 per SHA-256 compression. Chains run in parallel,
-their steps in sequence (3 at key generation, 4 for the forest, 1 for a FORS leaf and 3 for the lower trees of a
-layered key), then one round opens them: 73, 2\,653 and 4\,822 rounds at key generation, and per preprocessing 97, 3\,537 and
-6\,429 for the forest, 25, 885 and 1\,608 for a pruned FORS key, 73, 2\,653 and 4\,822 for a layered FORS key
-(Keccak-256, BLAKE2s, SHA-256). Online, signing
-grinds about $2^h$ digests in the clear ($1.68\cdot10^7$ at $h=24$) and opens $5.47\,T$ forest chain values on
-average, at most $8T$ (44 and 64 with 8 trees; FORS: its $k$ secrets), one part per signer per value.
+their steps in sequence (3 at key generation, 1 for a FORS leaf and 3 for the lower trees of a layered key), then
+one round opens them: 73, 2\,653 and 4\,822 rounds at key generation, and per preprocessing 25, 885 and 1\,608 for a
+pruned key, 73, 2\,653 and 4\,822 for a layered key (Keccak-256, BLAKE2s, SHA-256). Online, signing grinds about
+$2^h$ digests in the clear ($1.68\cdot10^7$ at $h=24$) and opens the $k$ FORS secrets (24), one part per signer per
+value.
 
 \paragraph{Remark.} The Lean proof covers the single deterministic signer. The prepared instances are uniform and each
 is used once, so the indices of threshold signatures are distributed as the single signer's, and the lifetime is
 meant to be the configuration's.
 
-\paragraph{Alternative: every forest at key generation.} A pruned key has only $2^b$ instances (4\,096 at $b=12$,
-each used about 28 times over the lifetime), so key generation can prepare all of them: the MPC computes every
-forest's chains, publishes their masked values, and opens the WOTS$^+$C signatures linking them to the kept subtree.
+\paragraph{Alternative: every instance at key generation.} A pruned key has only $2^b$ instances (4\,096 at $b=12$,
+each used about 25 times over the lifetime), so key generation can prepare all of them: the MPC hashes the FORS
+leaves of every instance, and opens the WOTS$^+$C signatures linking them to the kept subtree.
 Signing then needs no MPC: the quorum $J$ agrees on $m$, then draws $R_0$ and $\Delta$ as
 $\hash(m, J, c, r_1,\dots,r_t)$, each signer committing to $r_i$ before revealing it, with $c$ the session counter of
 $J$; it grinds the $2^{h-b}$ attempts in the clear and opens $F$ at the selected addresses. A signer advances $c$ (the
 session counts as a signature) when it reveals its own $r_i$, and each quorum has its own counter range, so there are
 at most $N$ in all. Traffic per operator at $h=24$, $b=12$, 2-of-3:
-0.92~TB once with Keccak-256 (0.38 and 0.57~TB with BLAKE2s and SHA-256), against 26~TB (10.6 and 16.1~TB) of
+0.46~TB once with Keccak-256 (0.19 and 0.29~TB with BLAKE2s and SHA-256), against 11.3~TB (4.6 and 7.0~TB) of
 preprocessing over the lifetime.
 
 \subsection{Hardware wallets}
@@ -382,91 +351,40 @@ Labs~\cite{riva}, the device delegates it to the untrusted host, which proves it
 \begin{enumerate}
   \item in its idle time, the device prepares $p$ uniformly random instances (from its secure randomness), as in
         \cref{sec:threshold}: 16 at $h\le24$, 64 at $h=26$ and $h=28$, doubled with BLAKE2s or SHA-256 until
-        assisted signing is visibly faster than signing alone (up to 256 for a pruned key with $b=12$, 16 to 64 for a layered key;
+        assisted signing is visibly faster than signing alone (up to 512 for a pruned key with $b=12$, 16 to 64 for a layered key;
         \texttt{scripts/scheme.py}); where signing alone beats the 3~s of the STARK below, the device signs alone
   \item to sign $m$, it derives $R_0$ and $\Delta$ in one hash of its secret key and $m$, and sends $m$, $R_0$,
         $\Delta$ and the $p$ indices to the host
   \item the host finds the least $i$ such that the index of $R_0 + i\Delta$ is one of the $p$, $\approx2^h/p$
-        digest hashes on average (at most $2^{22}$), and returns $R = R_0 + i\Delta$ with
+        digest calls on average (at most $2^{22}$), and returns $R = R_0 + i\Delta$ with
         a STARK that $i$ is the least
   \item the device verifies the STARK and finishes the signature from the prepared instance
 \end{enumerate}
 The STARK needs no zero knowledge; $\Delta$ is no longer secret against the host. The host holds the public data of
-each instance (forest trees, WOTS$^+$C signatures and paths); the device keeps only its index and a hash of its FTS
-key ($2T$ top nodes for the forest, the 16-byte key for FORS), recomputes from its seed the chain values (FORS:
-secrets) it opens, and checks the host's nodes against that hash.
+each instance (FORS trees, WOTS$^+$C signatures and paths); the device keeps only its index and its 16-byte FTS
+key, recomputes from its seed the $k$ secrets it opens, and checks the key recovered from the host's nodes against
+it.
 Minimality makes $R$ a function of $(m, \text{secret key})$ and the prepared set, as for the deterministic signer;
 this flow is not covered by the Lean proof.
 
-\paragraph{Costs.} At $h=24$ and $26$ the host hashes $\approx2^{20}$ digests and proves them at 500 thousand Keccak-f
-permutations per second (750 thousand SHA-256, 1 million BLAKE2s compressions), 2.1~s with Keccak-256 (8.4~s at $h=28$).
+\paragraph{Costs.} At $h=24$ and $26$ the host hashes $\approx2^{20}$ digests (call 0 only, one compression each)
+and proves them at 500 thousand Keccak-f permutations per second (750 thousand SHA-256, 1 million BLAKE2s
+compressions), 2.1~s with Keccak-256 (8.4~s at $h=28$).
 The device verifies the STARK: its hashing alone is about $10^4$ compressions (1.8~s with Keccak-256 at 5.8 thousand
-per second on a Ledger Nano S+~\cite{hwbench}), and we count the whole verification, optimistically, as 3~s: 5.2~s in all (11.5~s at $h=28$), less where more
-instances are prepared. Preparing an instance costs the device $76\cdot10^3$ Keccak-f permutations for a pruned
-key with $b=12$ and $164\cdot10^3$ for a layered one at $2^{28}$ ($343\cdot10^3$
-at $h=28$), WOTS$^+$C counter searches and the path included; the first $p$ are prepared once (about 63~min for
+per second on a Ledger Nano S+~\cite{hwbench}), and we count the whole verification, optimistically, as 3~s: 5.2~s in all (12~s at $h=28$), less where more
+instances are prepared. Preparing an instance costs the device $91\cdot10^3$ Keccak-f permutations for a pruned
+key with $b=12$ and $179\cdot10^3$ for a layered one at $2^{28}$ ($358\cdot10^3$
+at $h=28$), WOTS$^+$C counter searches and the path included; the first $p$ are prepared once (about 66~min for
 the layered key at $h=28$).
 
-\section{The few-time signature: a two-level WOTS forest}
-\label{sec:twolevel}
+\section{The few-time signature: FORS}
+\label{sec:fts}
 
-The FTS under each leaf is built from small WOTS keys instead of FORS, an idea from Jonas Nick's (Blockstream)
-sig.golf submission~\cite{siggolf}.
-
-\paragraph{Against FORS.} The FORS variant (T4) uses FORS as in FIPS~205~\cite{FIPS205} and
-leanVM~\cite{leanvm}: $T_k$ hashes the $k$ roots into the key the WOTS$^+$C key signs. It has $k=24$ trees of height
-$a=10$ for every pruned key, so that verification does not depend on the pruning, and for the layered keys from
-$2^{28}$ on; its digest (30 bytes of leaves, then the index) takes two hash calls.
-24 is the fewest trees for which the full key still lasts $2^{h+4}$ signatures: with 23, even the cover attack falls
-short at every height. There, its cover lifetime is 83--85\% of the forest's (\texttt{scripts/scheme.py}); its proved
-lifetimes (\cref{sec:lifetimes}) are 83--98\% of its cover attack, and 11--16\% below the forest's. The layered keys
-of $2^{24}$ and $2^{26}$, 24 high, take 19 and 23 trees of height 9 (a one-call digest), the fewest whose cover
-attack reaches $2^{24}$ and $2^{26}$: $2^{24}$ and $7.33\cdot10^7$ proved signatures, 85\% and 89\% of their cover
-attack, against $2.66\cdot10^7$ and $1.44\cdot10^8$ for the forest of 6 and 7 trees. With 19 trees the two routes of
-the proof leave a gap; a third route closes it (\cref{sec:lifetimes}). At $h=26$, full key,
-Keccak-256, in permutations (preprocessing: the hashes of one FTS instance inside the threshold MPC):
-\begin{center}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrr}
-  \toprule
-  FTS & size & verification & FTS signing & preprocessing & lifetime \\
-  \midrule
-  FORS, $k=24$, $a=10$ & 5\,684 bytes & 369 & $74\cdot10^3$ & 24\,576 & $1.182\cdot10^9$ \\
-  two-level WOTS forest & 4\,276 bytes & 262 & $60\cdot10^3$ & 49\,152 & $1.381\cdot10^9$ \\
-  \bottomrule
-\end{tabular}
-\end{center}
-FORS halves its preprocessing because only the leaf layer $\hash(\text{secret})$ touches the shared secrets:
-once the leaves leave the MPC they are public, and the $k(2^a-1)$ nodes above them and $T_k$ are a public
-computation.
-The forest cannot do the same --- its MPC cost is the WOTS chain steps, and each step consumes the previous
-step's secret output, so none of the chain can leave the MPC early.
-
-\paragraph{Per key.} Take a key that has made $N$ signatures, $N$ being the cover lifetime of its FTS. Let $Y$ be
-the probability, for this key, that a random digest selects an FTS opening its signatures have already revealed. $Y$
-changes from key to key (it depends on where the $N$ signatures landed and what they revealed); its average over
-keys is $2^{-127}$, by the choice of $N$. The standard deviation of $Y$, divided by $2^{-127}$, at $h=24$
-(\href{https://github.com/TomWambsgans/sphincs.art/blob/main/scripts/key_variance.py}{\texttt{scripts/key\_variance.py}}):
-\begin{center}
-\begin{tabular}{lrr}
-  \toprule
-  & full key & $b=14$ \\
-  \midrule
-  two-level WOTS forest & 0.079 & 0.98 \\
-  FORS, $k=24$, $a=10$ & 0.047 & 0.63 \\
-  \bottomrule
-\end{tabular}
-\end{center}
-
-\paragraph{WOTS keys.} 6 chains of length 5, with leaf $\hash(\text{6 chain tops})$. A codeword is a vector
-$d\in\{0,\dots,4\}^6$ with $\sum_i d_i=5$; there are 246 of them. Signing at $d$ reveals each chain $d_i$ steps below
-its top, so verification always takes 5 steps. The fixed sum acts as the checksum: one signature reaches no other
-codeword; several signatures by the same key reach exactly the codewords below their componentwise max.
-
-\paragraph{Trees.} The FTS has $T$ independent trees of height 4 (\cref{fig:forest}): $T=8$, but 6 and 7 for the
-layered keys of $2^{24}$ and $2^{26}$ (\cref{sec:scheme}). Each of the 16 leaves of a tree
-is $\hash(S_0,S_1)$, where $S_j$ is the pair of top nodes of subtree $j$ (height 3, over 8 WOTS keys; no subtree root).
-In each tree, the message picks a leaf, and in both of its subtrees a WOTS key and a codeword.
+\paragraph{Trees.} FORS as in FIPS~205~\cite{FIPS205} and leanVM~\cite{leanvm}: $k$ independent trees of $2^a$
+leaves (\cref{fig:fors}). Each leaf is the hash of one secret, its
+own derivation from the secret key (type 6); each tree is hashed up to its root (type 3), and $T_k$ hashes the $k$
+roots, in tree order, into the 16-byte FTS key (type 4), which the bottom WOTS$^+$C key signs as the layers above
+sign a root.
 
 \begin{figure}[htb]
 \centering
@@ -477,123 +395,100 @@ In each tree, the message picks a leaf, and in both of its subtrees a WOTS key a
   pathnode/.style={circle,draw=black,line width=0.7pt,fill=white,minimum size=5pt,inner sep=0pt},
   authnode/.style={circle,draw=black,line width=0.4pt,fill=black!35,minimum size=5pt,inner sep=0pt},
   revnode/.style={circle,draw=black,line width=0.4pt,fill=black,minimum size=5pt,inner sep=0pt},
-  pair/.style={draw=black!45,line width=0.4pt,densely dashed,rounded corners=3pt},
   lab/.style={font=\footnotesize,align=left,anchor=west,inner sep=0pt}]
-% #1 name, #2 center x, #3 y of the two top nodes, #4 height, #5 leaf spacing, #6 level spacing, #7 chosen leaf
-\newcommand{\fstree}[7]{%
-  \foreach \l in {1,...,#4} {
+% #1 name, #2 center x, #3 y of the root, #4 height, #5 leaf spacing, #6 level spacing, #7 chosen leaf
+\newcommand{\forstree}[7]{%
+  \foreach \l in {0,...,#4} {
     \pgfmathtruncatemacro{\n}{2^\l-1}
     \pgfmathtruncatemacro{\p}{floor(#7/2^(#4-\l))}
     \pgfmathtruncatemacro{\q}{\p+1-2*mod(\p,2)}
     \foreach \j in {0,...,\n} {
       \pgfmathsetmacro{\x}{#2+((\j+0.5)*2^(#4-\l)-2^(#4-1))*#5}
-      \pgfmathsetmacro{\y}{#3-(\l-1)*#6}
+      \pgfmathsetmacro{\y}{#3-\l*#6}
       \ifnum\j=\p \node[pathnode] (#1-\l-\j) at (\x,\y) {};
       \else\ifnum\j=\q \node[authnode] (#1-\l-\j) at (\x,\y) {};
       \else \node[plain] (#1-\l-\j) at (\x,\y) {};\fi\fi}}
-  \foreach \l in {2,...,#4} {
+  \foreach \l in {1,...,#4} {
     \pgfmathtruncatemacro{\n}{2^\l-1}
     \pgfmathtruncatemacro{\p}{floor(#7/2^(#4-\l))}
     \pgfmathtruncatemacro{\u}{\l-1}
     \foreach \j in {0,...,\n} {
       \pgfmathtruncatemacro{\k}{floor(\j/2)}
       \ifnum\j=\p \draw[hot] (#1-\u-\k) -- (#1-\l-\j);
-      \else \draw[edge] (#1-\u-\k) -- (#1-\l-\j);\fi}}}
-% ---- the tree, height 4 (no root: its two top nodes go to the encoding)
-\fstree{T}{0}{0}{4}{0.4}{0.6}{6}
-\draw[pair] ($(T-1-0)+(-0.22,-0.17)$) rectangle ($(T-1-1)+(0.22,0.17)$);
-\node[font=\footnotesize,anchor=south] at (0,0.3) {to the WOTS$^+$C encoding (no root hash)};
-% ---- the two subtrees, height 3, under the chosen leaf
-\fstree{A}{-2.4}{-3.0}{3}{0.36}{0.6}{2}
-\fstree{B}{2.4}{-3.0}{3}{0.36}{0.6}{5}
-\draw[hot] (T-4-6) -- (A-1-0); \draw[edge] (T-4-6) -- (A-1-1);
-\draw[edge] (T-4-6) -- (B-1-0); \draw[hot] (T-4-6) -- (B-1-1);
-\foreach \s/\a/\t in {A/east/S_0,B/west/S_1} {
-  \draw[pair] ($(\s-1-0)+(-0.22,-0.17)$) rectangle ($(\s-1-1)+(0.22,0.17)$);}
-\node[font=\footnotesize,anchor=east] at ($(A-1-0)+(-0.3,0)$) {$S_0$};
-\node[font=\footnotesize,anchor=west] at ($(B-1-1)+(0.3,0)$) {$S_1$};
-% ---- one WOTS key (the chosen leaf of the left subtree), codeword d = (0,2,0,1,0,2)
-\coordinate (W) at (-4.1,-7.3); % bottom of the first chain
-\draw[black!30,line width=0.4pt,dashed] (A-3-2) -- ($(W)+(-0.6,2.45)$);
-\draw[black!30,line width=0.4pt,dashed] (A-3-2) -- ($(W)+(2.85,2.45)$);
-\draw[black!30,line width=0.4pt,rounded corners=2pt,fill=black!3] ($(W)+(-0.6,-0.7)$) rectangle ($(W)+(2.85,2.45)$);
-\foreach \i/\d in {0/0,1/2,2/0,3/1,4/0,5/2} {
-  \pgfmathsetmacro{\xx}{0.45*\i}
-  \pgfmathtruncatemacro{\rv}{4-\d}
-  \foreach \k in {0,...,3} \draw[edge] ($(W)+(\xx,0.4*\k)$) -- ($(W)+(\xx,0.4*\k+0.4)$);
-  \ifnum\rv<4 \draw[hot] ($(W)+(\xx,0.4*\rv)$) -- ($(W)+(\xx,1.6)$); \fi
-  \foreach \k in {0,...,4} {
-    \ifnum\k=\rv \node[revnode] at ($(W)+(\xx,0.4*\k)$) {};
-    \else\ifnum\k>\rv \node[pathnode] at ($(W)+(\xx,0.4*\k)$) {};
-    \else \node[plain] at ($(W)+(\xx,0.4*\k)$) {};\fi\fi}
-  \node[font=\footnotesize] at ($(W)+(\xx,-0.4)$) {$\d$};
-}
-\node[font=\footnotesize,anchor=east] at ($(W)+(-0.2,-0.4)$) {$d$};
-\draw[black!60,line width=0.4pt] ($(W)+(-0.15,1.85)$) -- ($(W)+(2.4,1.85)$);
-\node[font=\footnotesize] at ($(W)+(1.125,2.15)$) {leaf $=\hash(\text{6 chain tops})$};
+      \else \draw[edge] (#1-\u-\k) -- (#1-\l-\j);\fi}}
+  \node[revnode] (#1-s) at ($(#1-#4-#7)+(0,-#6)$) {};
+  \draw[hot] (#1-s) -- (#1-#4-#7);}
+% ---- three of the k trees, height 3; the roots go to T_k
+\forstree{A}{-4.2}{0}{3}{0.32}{0.55}{5}
+\forstree{B}{-1.2}{0}{3}{0.32}{0.55}{2}
+\forstree{C}{2.8}{0}{3}{0.32}{0.55}{6}
+\node at (0.8,-0.8) {$\cdots$};
+\node[draw=black!60,line width=0.4pt,rounded corners=2pt,font=\footnotesize,inner sep=3pt] (Tk) at (-0.7,1.2)
+  {$T_k$: the FTS key, 16 bytes};
+\foreach \t in {A,B,C} \draw[hot] (\t-0-0) -- (Tk.south);
+\node[font=\footnotesize,anchor=south] at ($(Tk.north)+(0,0.12)$) {signed by the bottom WOTS$^+$C key};
+\foreach \t/\name in {A/tree 1,B/tree 2,C/tree $k$}
+  \node[font=\footnotesize,anchor=north] at ($(\t-s)+(0,-0.2)$) {\name};
 % ---- labels
-\node[lab] at (4.1,-0.9) {tree, height 4\\16 leaves};
-\node[lab] at (4.1,-1.8) {leaf $=\hash(S_0,S_1)$};
-\node[lab] at (4.1,-3.6) {2 subtrees, height 3\\8 WOTS keys each};
-\node[lab] at (-0.6,-5.3) {WOTS key: 6 chains of length 5\\codeword $d$, $\textstyle\sum_i d_i=5$};
-\node[revnode] at (-0.45,-6.2) {};  \node[lab] at (-0.15,-6.2) {chain value in the signature};
-\node[authnode] at (-0.45,-6.6) {}; \node[lab] at (-0.15,-6.6) {authentication node in the signature};
-\draw[hot] (-0.65,-7.0) -- (-0.25,-7.0); \node[pathnode] at (-0.45,-7.0) {};
-\node[lab] at (-0.15,-7.0) {recomputed by the verifier};
+\node[lab] at (4.5,-0.85) {height $a$, $2^a$ leaves\\leaf $=\hash(\text{secret})$};
+\node[revnode] at (4.65,-1.7) {};  \node[lab] at (4.95,-1.7) {secret in the signature};
+\node[authnode] at (4.65,-2.1) {}; \node[lab] at (4.95,-2.1) {authentication node in the signature};
+\draw[hot] (4.45,-2.5) -- (4.85,-2.5); \node[pathnode] at (4.65,-2.5) {};
+\node[lab] at (4.95,-2.5) {recomputed by the verifier};
 \end{tikzpicture}
-\caption{One of the $T$ trees of the forest. The chosen leaf hashes $S_0$, $S_1$, the pairs of top nodes of its two
-subtrees; in each subtree, the message picks a WOTS key and a codeword.}
-\label{fig:forest}
+\caption{FORS, drawn with $a=3$. The digest selects a leaf in each of the $k$ trees; the signature opens its secret
+and authentication path, and the verifier recomputes the $k$ roots and their hash $T_k$, the FTS key.}
+\label{fig:fors}
 \end{figure}
 
-\paragraph{Encoding.} Bit fields and one 256-entry table: the encoding rejects no digest. Each tree takes 26 bits:
-4 for the leaf, then, per subtree, 3 for the WOTS key and 8 for a table index. The $2T$ table indices are the
-first $2T$ bytes of the digest; the bits after them, little-endian, hold the $2T$ WOTS keys, then the $T$ leaves,
-then the instance index (with $T=8$, no field lies across two 64-bit words). With the $h\le28$ bits of the index,
-the digest is $h + 26T\le236$ bits: one hash. The table: sort the 246 codewords by decreasing $\sum_i d_i^2$, then in
-increasing lexicographic order (first digit most significant); entry $t$ is codeword number $t \bmod 214$. Spread-out
-codewords are easier to forge once a key has signed twice, so the 32 most spread-out ones are left out, and the 42
-most concentrated ones appear twice.
+\paragraph{Digest.} FIPS~205's fields (its Algorithm~19), read index first: the first bytes give the index, the tree
+of the bottom layer then the leaf in it, each big endian and cut to its bits; the next $\lceil ka/8\rceil$ the $k$
+leaves, $a$ bits each, most significant first. With 24 trees of height 10 the leaves fill 30 bytes and the digest
+is 33 to 35: two calls, the index in the first. With 19 and 23 trees of height 9 it is 26 and 30 bytes: one call.
 
-\paragraph{Costs.} Per tree:
-\begin{itemize}
-  \item size: 22 values, i.e.\ 6 chain values and 3 nodes per subtree, plus 4 nodes in the tree
-  \item verification (Keccak-256): 20 permutations, i.e.\ per subtree 5 chain steps, 1 for the leaf and 2 for the path, then 1 for
-        $\hash(S_0,S_1)$ and 3 for the path in the tree
-  \item signing: $16\cdot2\cdot8 = 256$ WOTS keys of 28 Keccak-f permutations each
-\end{itemize}
-Every signature has the same size and verification cost. The WOTS$^+$C key that signs the forest uses a target sum
-of 128 instead of 120: 8 fewer chain steps at verification, for about 14\,700 counter tries instead of 830 when
-signing ($13.9\cdot10^3$ more permutations, counted in \cref{sec:usage}).
+\paragraph{Costs.} An opening is, per tree, the secret of the selected leaf and its $a$ authentication nodes:
+$16k(a+1)$ bytes, 4\,224 at $24\times10$. Verification hashes, per tree, the leaf and $a$ nodes, then $T_k$ over the
+$16k$ bytes of the roots: 268 Keccak-f permutations at $24\times10$ (271 compressions with BLAKE2s or SHA-256).
+Signing builds the instance, per tree $2^a$ secrets, $2^a$ leaves and $2^a-1$ nodes, then $T_k$: $74\cdot10^3$
+permutations at $24\times10$. Every signature has the same size and verification cost.
 
-\paragraph{Security.} A forgery at an instance with $r$ prior signatures needs every tree to be covered: in both
-subtrees, the target WOTS key must have been opened, and the target codeword must lie below the componentwise max of
-those openings. Let $f_t$ be the probability that $t$ random signatures by one WOTS key cover a random table entry
-($f_1=0.0052$, $f_2=0.068$, $f_3=0.17$). Then
+\paragraph{Parameters.} $k=24$, $a=10$ for every pruned key, so that verification does not depend on the pruning,
+and for the layered keys from $2^{28}$ on. 24 is the fewest trees for which the full key still lasts $2^{h+4}$
+signatures: with 23, even the cover attack falls short at every height. The layered keys of $2^{24}$ and $2^{26}$,
+24 high, use each instance 1 and 4.4 times on average; they take 19 and 23 trees of height 9 (a one-call digest),
+the fewest of height 9 whose proved limit reaches $2^{24}$ and $2^{26}$ (with 18, even the cover attack falls short):
+$2^{24}$ and $7.33\cdot10^7$ signatures, 85\% and 89\% of their cover attack. With 19 trees the two routes of the
+proof leave a gap; a third route closes it (\cref{sec:lifetimes}).
+
+\paragraph{Security.} A forgery at an instance with $r$ prior signatures needs every tree to be covered: its target
+leaf must be among those the $r$ signatures revealed. Then
 \[
-\mathrm{cover}(r)=\Big(\sum_{u\ge1}\mathrm{Bin}(r,\tfrac1{16})(u)\Big[\sum_{t\ge1}\mathrm{Bin}(u,\tfrac18)(t)\,f_t\Big]^2\Big)^T .
+\mathrm{cover}(r)=\big(1-(1-2^{-a})^r\big)^k .
 \]
-The cover lifetime (the attack figure) is the largest $N$ with $2^{127}\,2^{b-h}\,\mathbb{E}_{r\sim\mathrm{Poisson}(N/2^b)}[\mathrm{cover}(r)]\le1$:
+The cover lifetime (the attack figure) is the largest $N$ with $2^{127}\,2^{b-h}\,\mathbb{E}_{r\sim\mathrm{Bin}(N,2^{-b})}[\mathrm{cover}(r)]\le1$:
 the signatures spread over the $2^b$ instances of the kept subtree, and a forger's digest must also land in it. This
 factor $2^{b-h}$ is not credited by hypertree pruning~\cite{conduition}, which cuts the lifetime by the full factor
 $2^{h-b}$ although the forger pays the signer's grinding cost per attempt; it is worth about $2^{(h-b)/18}$, from
-$+17\%$ at $h=24$, $b=20$ to a factor 1.8 at $b=8$. The best known attack also uses the WOTS$^+$C key (a counter
-search for a neighbouring encoding, then one chain preimage); at $h=24$ it is 100, 99, 96, 95, 95, 93 and 91\% of the
-forest's cover figure for $b=24,20,14,13,12,10,8$ (a Monte Carlo estimate, \texttt{formal/sphincs/scripts/forest\_attack.py}). For FORS, a tree is covered when the target leaf
-is among the revealed ones, so $\mathrm{cover}(r)=(1-(1-2^{-a})^r)^k$, with the same lifetime rule (the loads
-exactly binomial). For the forest at $h=24$, rounded down (the last row is \cref{sec:lifetimes}):
+$+17\%$ at $h=24$, $b=20$ to a factor 1.8 at $b=8$. At $h=24$, rounded down (the last row is \cref{sec:lifetimes}):
 \begin{center}
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{lrrrrrrr}
   \toprule
   $b$ & 24 & 20 & 14 & 13 & 12 & 10 & 8 \\
   \midrule
-  forest, cover & $3.59\cdot10^8$ & $2.63\cdot10^7$ & $5.18\cdot10^5$ & $2.68\cdot10^5$ & $1.39\cdot10^5$ & $3.74\cdot10^4$ & $1.00\cdot10^4$ \\
+  cover & $3.00\cdot10^8$ & $2.20\cdot10^7$ & $4.33\cdot10^5$ & $2.24\cdot10^5$ & $1.16\cdot10^5$ & $3.14\cdot10^4$ & $8.46\cdot10^3$ \\
   \midrule
-  forest, proved & $3.36\cdot10^8$ & $2.38\cdot10^7$ & $4.41\cdot10^5$ & $2.26\cdot10^5$ & $1.16\cdot10^5$ & $3.08\cdot10^4$ & $8.15\cdot10^3$ \\
+  proved & $2.93\cdot10^8$ & $2.09\cdot10^7$ & $3.87\cdot10^5$ & $1.98\cdot10^5$ & $1.01\cdot10^5$ & $2.68\cdot10^4$ & $7.09\cdot10^3$ \\
   \bottomrule
 \end{tabular}
 \end{center}
+
+\paragraph{Per key.} Take a key that has made $N$ signatures, $N$ being its cover lifetime. Let $Y$ be the
+probability, for this key, that a random digest selects an FTS opening its signatures have already revealed. $Y$
+changes from key to key (it depends on where the $N$ signatures landed and what they revealed); its average over
+keys is $2^{-127}$, by the choice of $N$. The standard deviation of $Y$, divided by $2^{-127}$, at $h=24$
+(\href{https://github.com/TomWambsgans/sphincs.art/blob/main/scripts/key_variance.py}{\texttt{scripts/key\_variance.py}}):
+0.047 for the full key, 0.63 at $b=14$.
 
 \raggedright
 \begin{thebibliography}{99}
@@ -601,8 +496,7 @@ exactly binomial). For the forest at $h=24$, rounded down (the last row is \cref
   With (Almost) No Cost}. IEEE S\&P, 2023. \url{https://eprint.iacr.org/2022/778}.
 \bibitem{FIPS205} National Institute of Standards and Technology. \emph{Stateless Hash-Based Digital Signature
   Standard}. FIPS~205, 2024. \url{https://doi.org/10.6028/NIST.FIPS.205}.
-\bibitem{proofs} \emph{leanSphincs proofs in Lean 4} (\texttt{LeanForest} for the two-level WOTS forest,
-  \texttt{FORS} for FORS), \texttt{formal/sphincs} in
+\bibitem{proofs} \emph{leanSphincs proofs in Lean 4}, library \texttt{FORS}, \texttt{formal/sphincs} in
   \url{https://github.com/TomWambsgans/sphincs.art}.
 \bibitem{hwbench} T.~Wambsgans. \emph{Hardware wallet benchmark}.
   \url{https://github.com/TomWambsgans/hardware-wallet-benchmark}.
@@ -620,8 +514,6 @@ exactly binomial). For the forest at $h=24$, rounded down (the last row is \cref
 \bibitem{Cle86} R.~Cleve. \emph{Limits on the Security of Coin Flips when Half the Processors Are Faulty}. STOC, 1986.
 \bibitem{PRAWNS} D.~Boneh, B.~B\"unz, J.~D., Y.~Litchev, K.~Nazirkhanova. \emph{PRAWNS: Threshold Hash-Based
   Signatures from Threshold PRFs}, 2026. \url{https://eprint.iacr.org/2026/2142}.
-\bibitem{siggolf} J.~Nick (Blockstream). \emph{WCT-9: a WOTS-child forest replaces BPORS}, sig.golf
-  submission, 2026. \url{https://github.com/Layr-Labs/sig.golf/commit/3321b777a511a6b454aad7ab721e8ab1af21c4d0}.
 \bibitem{riva} Riva Labs. \url{https://www.riva.xyz/}.
 \bibitem{leanvm} leanEthereum. \emph{leanVM}, crate \texttt{lean\_sphincs}. \url{https://github.com/leanEthereum/leanVM}.
 \end{thebibliography}

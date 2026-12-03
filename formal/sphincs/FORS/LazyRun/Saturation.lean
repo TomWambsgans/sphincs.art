@@ -1,4 +1,6 @@
 import FORS.LazyRun.Debt
+import FORS.LazyRun.Cost
+import FORS.LazyRun.OutsideTable
 
 /-! A saturating potential on the lazy comparison. Every hash input has at most one target:
 none, a fixed digest, or the table value of a hidden coordinate. A guess at an unexposed

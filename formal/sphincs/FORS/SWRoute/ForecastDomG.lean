@@ -1,5 +1,4 @@
 import FORS.SWRoute.ForecastDomF
-import FORS.SWRoute.StepsBase
 
 /-! **The domination of the own-cell forecast, part G: the fresh part, list sums, near cells.**
 

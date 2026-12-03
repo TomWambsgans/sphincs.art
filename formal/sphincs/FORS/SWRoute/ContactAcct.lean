@@ -1,4 +1,5 @@
-import FORS.SWRoute.PPart
+import FORS.SWRoute.State
+import FORS.SmallBudget.Contact.NearWitness
 
 /-! **The contact potential's near coefficient and its excess account.** A FORS contact at a cell
 `c = (index, κ, leaf)` is completed by a near cover at its own cell: a cached landed pair whose view

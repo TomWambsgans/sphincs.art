@@ -1,3 +1,4 @@
+import FORS.Certificates.ClosingBits
 import FORS.Certificates.Bits100.H20
 import FORS.Certificates.Bits100.H22
 import FORS.Certificates.Bits100.H24

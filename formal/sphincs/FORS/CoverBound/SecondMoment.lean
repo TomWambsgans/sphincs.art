@@ -1,4 +1,4 @@
-import FORS.CoverBound.FirstMoment
+import FORS.CoverBound.Moments
 
 /-! **The second per-tree moment.** The square of the cover fraction is the average over pairs of
 target leaves of the product of their cover indicators. Two leaves are both disclosed by `n` uniform

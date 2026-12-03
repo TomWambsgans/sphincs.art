@@ -1,6 +1,6 @@
-import FORS.SWRoute.ContactAcct
-import FORS.SWRoute.ForecastCert
 import FORS.SWRoute.ForecastCells
+import FORS.SWRoute.ForecastTail
+import FORS.SmallBudget.Linear.Potential
 
 /-! **The tail potential of the own-cell near forecast** (WP-F, toward `xs_bound`). On the ghost
 states of the excess account `XS` (state `s`, cached landed pairs `P`, touched messages `Ms`, signing

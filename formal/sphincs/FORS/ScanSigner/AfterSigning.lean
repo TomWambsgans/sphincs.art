@@ -116,32 +116,6 @@ set_option maxRecDepth 10000
 attribute [local instance] Classical.propDecidable
 
 
-theorem pcache_cached {parameter : PublicParameter} {data : PublicData} {message : Message}
-    {state : DebtState HashInput HashOutput Coordinate} {randomness : Randomness}
-    {u : DigestCall → HashOutput} (h : pcache parameter data message state randomness = some u)
-    (call : DigestCall) : state.cache (pblk parameter data message randomness call) = some (u call) := by
-  unfold pcache Completeness.allSome at h
-  split at h
-  · rename_i hall
-    cases h
-    simp
-  · cases h
-
-theorem pcache_of_all {parameter : PublicParameter} {data : PublicData} {message : Message}
-    {state : DebtState HashInput HashOutput Coordinate} {randomness : Randomness}
-    {u : DigestCall → HashOutput}
-    (h : ∀ call, state.cache (pblk parameter data message randomness call) = some (u call)) :
-    pcache parameter data message state randomness = some u := by
-  unfold pcache
-  exact HiddenDebt.allSome_of_eq _ _ h
-
-theorem pcache_none_of {parameter : PublicParameter} {data : PublicData} {message : Message}
-    {state : DebtState HashInput HashOutput Coordinate} {randomness : Randomness} {call : DigestCall}
-    (h : state.cache (pblk parameter data message randomness call) = none) :
-    pcache parameter data message state randomness = none := by
-  unfold pcache Completeness.allSome
-  exact dif_neg fun hall => by simpa [h] using hall call
-
 /-- A reveal is a FORS position the digest opens, or not a FORS position at all. -/
 def ForsOk (digest : MessageDigest) (x : Coordinate) : Prop :=
   ∀ i κ l q, x = .fors i κ l q → i = digestIndex digest ∧ l = digestLeaves digest κ
@@ -302,30 +276,31 @@ variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate)
   (initial : HiddenOutside.Cache HashInput HashOutput) (model : HiddenRows.Model HashInput HashOutput A Coordinate)
   (parameter : PublicParameter) (data : PublicData) (message : Message)
 
-/-- One randomizer of the message: its pair unchanged, or a rejected pair. -/
+/-- One randomizer of the message: its block unchanged or a new rejected one. -/
 def RelatedAt (s s' : DebtState HashInput HashOutput Coordinate) (ρ : Randomness) : Prop :=
-  (∀ call, s'.cache (pblk parameter data message ρ call) = s.cache (pblk parameter data message ρ call)) ∨
-    ∃ u, pcache parameter data message s' ρ = some u ∧ ¬Landed parameter (pairIndex u)
+  s'.cache (blk parameter data message ρ) = s.cache (blk parameter data message ρ) ∨
+    (s.cache (blk parameter data message ρ) = none ∧ ∃ u,
+      s'.cache (blk parameter data message ρ) = some u ∧ ¬Landed parameter (blockIndex u))
 
 theorem RelatedAt.refl (s : DebtState HashInput HashOutput Coordinate) (ρ : Randomness) :
-    RelatedAt parameter data message s s ρ := Or.inl fun _ => rfl
+    RelatedAt parameter data message s s ρ := Or.inl rfl
 
 theorem RelatedAt.trans {s s' s'' : DebtState HashInput HashOutput Coordinate} {ρ : Randomness}
     (h : RelatedAt parameter data message s s' ρ) (h' : RelatedAt parameter data message s' s'' ρ) :
     RelatedAt parameter data message s s'' ρ := by
-  rcases h' with h2 | h2
-  · rcases h with h1 | ⟨u, hu, hnl⟩
-    · exact Or.inl fun call => (h2 call).trans (h1 call)
-    · refine Or.inr ⟨u, ?_, hnl⟩
-      rw [← hu]
-      exact congrArg _ (funext h2)
-  · exact Or.inr h2
+  rcases h' with h2 | ⟨h2n, u, hu, hnl⟩
+  · rcases h with h1 | h1
+    · exact Or.inl (h2.trans h1)
+    · unfold RelatedAt; rw [h2]; exact Or.inr h1
+  · rcases h with h1 | ⟨h1n, _, hu1, _⟩
+    · exact Or.inr ⟨h1 ▸ h2n, u, hu, hnl⟩
+    · rw [hu1] at h2n; cases h2n
 
 /-- The selected pair of a completed signing call: the whole pair is cached, and its index
 block lands. -/
 def Selected (s s' : DebtState HashInput HashOutput Coordinate) (ρ : Randomness)
     (u : DigestCall → HashOutput) : Prop :=
-  pcache parameter data message s' ρ = some u ∧ Landed parameter (pairIndex u) ∧
+  pcache parameter data message s' ρ = some u ∧ Landed parameter (blockIndex (u firstCall)) ∧
   (s.cache (blk parameter data message ρ) = none ∨
     s.cache (blk parameter data message ρ) = some (u firstCall)) ∧
   ∀ ρ', ρ' ≠ ρ → RelatedAt parameter data message s s' ρ'

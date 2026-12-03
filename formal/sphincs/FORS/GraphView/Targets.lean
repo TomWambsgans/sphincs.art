@@ -1,8 +1,3 @@
-import FORS.Statement
-import FORS.Scheme.Correctness
-import FORS.Scheme.RandomOracle
-import FORS.Scheme.Search
-import FORS.Classification.Tree
 import FORS.Scheme.Domains
 
 section
@@ -38,7 +33,7 @@ One structural target per exact serialized tweak. A canonical input is excluded 
 target set; a surrogate target has no canonical input at the off-path node address. The table is
 an explicit fixed reference: coupling a complete candidate graph to this table is separate. An input
 is read at an address when it is `P || ADRS || payload` with a payload of other than 36 bytes: an
-84-byte input is a digest call (`R || P || root || m || BE32(i)`), never a tweakable input of the
+84-byte input is a digest call (`P || root || m || BE32(i) || R`), never a tweakable input of the
 verifier (whose payloads are 16, 20, 32, `16 k` and 1,024 bytes), and carries no target.
 -/
 

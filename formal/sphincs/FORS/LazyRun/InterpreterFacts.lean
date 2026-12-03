@@ -1,4 +1,6 @@
-import FORS.ScanSigner.LazySigner
+import Mathlib.AlgebraicTopology.SimplexCategory.Basic
+import FORS.LazyRun.Interpreter
+import FORS.LazyRun.Presample
 
 /-! Support facts for the interpreter: states only grow, a decided hit stays decided, reveals
 follow the computation's reveal queries, and presampling an untargeted input can only help a

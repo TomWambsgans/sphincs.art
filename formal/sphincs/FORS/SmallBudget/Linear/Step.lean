@@ -1,4 +1,5 @@
 import FORS.SmallBudget.Linear.Rate
+import FORS.ScanSigner.FairShare
 
 /-! One step of the cost-level comparison against the linear potential: every input class of a
 fresh answer, guesses at parsed inputs, canonical continuations, reveals, draws and ticks. -/

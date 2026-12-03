@@ -1,5 +1,6 @@
 import FORS.SmallBudget.Closing
 import FORS.LargeBudget.HeavyRoute
+import FORS.Checkers.Covers
 
 /-! **The certificate of the large route with one heavy message.** The heavy coin `wbarH q` pays the
 rate at `q / 2` cached digests (`fair_ofH`); a heavy cover (`checkCoverH`) is a light cover checked
@@ -20,21 +21,8 @@ set_option exponentiation.threshold 512
 
 /-! ### The checker -/
 
-/-- The identity mass of a group under the heavy coin, times `2^128`, at subtree height `b` and
-budget `q`. -/
-def denHB (H b q : ℕ) : ℕ := 2 ^ 128 - (q / 2 + (scanMb H b - 1) * lmaxB H b q)
-
-/-- The heavy coin is fair up to the budget `qtop`, and the table rate covers `N + 1` signatures and
-the creations of the scan signer under the heavy coin at every budget `q ≤ qtop`. -/
-def checkRateH (H b N qtop : ℕ) (t : PoisT) : Bool :=
-  decide (qtop / 2 + (scanMb H b - 1) * lmaxB H b qtop + (2 * scanMb H b - 1) ≤ 2 ^ 128) &&
-    decide (((N : ℚ) + 1) / 2 ^ b +
-      ((2 * scanMb H b - 1 : ℕ) : ℚ) * qtop / (scanMb H b * denHB H b qtop * 2 ^ b) ≤ t.mu)
-
-/-- A heavy cover of every budget `qstart ≤ q ≤ qtop`. -/
-def checkCoverH (H b k a K N qstart : ℕ) (c : CoverW) : Bool :=
-  checkRateH H b N c.qtop c.tab && checkPT c.tab && c.opts.all (checkOpt H b k a c.tab) &&
-    chainF K N c.qtop c.opts qstart c.entries
+/-! The definitions of this module that the certificates evaluate (`denHB`, `checkRateH`, `checkCoverH`,
+`checkCoversHeavy`, `checkCoversH`) are in `Checkers/Covers.lean`, which imports no proof. -/
 
 /-! ### The heavy coin -/
 
@@ -324,19 +312,6 @@ set_option linter.constructorNameAsVariable false
 attribute [local instance] Classical.propDecidable
 
 /-! ### A chain of light covers, then heavy covers -/
-
-/-- A chain of heavy covers of the large budgets, ending once every budget `q'` with
-`q' + keygenCost < 2^127` is covered. -/
-def checkCoversHeavy (H b k a K N : ℕ) : ℕ → List H0.CoverW → Bool
-  | qstart, [] => decide (2 ^ 127 ≤ qstart + K)
-  | qstart, c :: heavy =>
-      H0.checkCoverH H b k a K N qstart c && checkCoversHeavy H b k a K N (c.qtop + 1) heavy
-
-/-- A chain of covers of the large budgets: light covers first, then heavy covers. -/
-def checkCoversH (H b k a K N : ℕ) : ℕ → List H0.CoverW → List H0.CoverW → Bool
-  | qstart, [], heavy => checkCoversHeavy H b k a K N qstart heavy
-  | qstart, c :: light, heavy =>
-      H0.checkCoverW H b k a K N qstart c && checkCoversH H b k a K N (c.qtop + 1) light heavy
 
 /-- Every budget from `qstart` on with `q' + keygenCost < 2^127` lies in a checked heavy cover. -/
 theorem checkCoversHeavy_sound (H b k a K N : ℕ) : ∀ (heavy : List H0.CoverW) (qstart : ℕ),

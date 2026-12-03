@@ -1,6 +1,4 @@
 import FORS.Reduction.UntilSeed
-import FORS.LazyRun.Cost
-import FORS.Seed.Guess
 
 /-! The seed-free, budget-capped graph-view game: the canonical graph cache and answer function of
 a sample without any seed-addressed entry, the seed-free run and experiment averaged over

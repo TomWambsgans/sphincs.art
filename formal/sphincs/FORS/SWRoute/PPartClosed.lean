@@ -1,5 +1,4 @@
 import FORS.SWRoute.PPartFull
-import FORS.SWRoute.ContactStep
 import FORS.SWRoute.ContactSign
 
 /-! **The P-part with the hash steps of the contact potential discharged.** `ppart_full` with the

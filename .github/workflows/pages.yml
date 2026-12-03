@@ -28,11 +28,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Serve this page at /, the old page at /v1/, and redirect /v2-beta/ and /sphincs/ to the root
+      - name: Serve this page at /, the old pages at /v1/ and /v2/, and redirect /v2-beta/ and /sphincs/ to the root
         run: |
-          mkdir -p _site/v1 _site/v2-beta _site/sphincs
+          mkdir -p _site/v1 _site/v2 _site/v2-beta _site/sphincs
           cp site/index.html site/sphinx.png site/data.json _site/
           cp site/v1/index.html site/v1/sphinx.png _site/v1/
+          cp site/v2/index.html site/v2/sphinx.png site/v2/data.json _site/v2/
           for d in v2-beta sphincs; do
             printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"><title>leanSPHINCS</title><a href="../">leanSPHINCS</a>\n' > _site/$d/index.html
           done

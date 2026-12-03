@@ -1,6 +1,6 @@
 import FORS.Scheme.Code
-import FORS.Scheme.Counter
 import FORS.Scheme.Uniform
+import FORS.Scheme.Search
 
 /-!
 # What one encoding trial rejects

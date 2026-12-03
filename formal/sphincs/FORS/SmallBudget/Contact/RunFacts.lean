@@ -1,4 +1,3 @@
-import FORS.LazyRun.ExposedUniform
 import FORS.SmallBudget.Linear.ForsSteps
 import FORS.ScanSigner.Scan
 
@@ -286,10 +285,11 @@ theorem avoids_loop_fleaf (p : PublicParameter) (parameter : PublicParameter) (d
   | zero => intro ρ; exact avoids_pure _ _
   | succ attempts ih =>
       intro ρ
-      rw [signCostSourceLoop_succ, trialReads]
-      refine avoids_bind _ (avoids_sequenceFin _ _ fun call => avoids_read _ _ fun hx => ?_) fun outputs => ?_
-      · obtain ⟨f, hf⟩ := hx
-        exact PotentialA.msg_ne_fleaf (msgInput_digestInput parameter data.root message ρ call) hf
+      rw [signCostSourceLoop_succ]
+      refine (avoids_query_bind _ _ _).2 ⟨fun bytes hb hx => ?_, fun first => ?_⟩
+      · cases hb
+        obtain ⟨f, hf⟩ := hx
+        exact PotentialA.msg_ne_fleaf (msgInput_digestInput parameter data.root message ρ firstCall) hf
       · split_ifs
         · rw [finishCostSource_eq]
           refine avoids_bind _ (avoids_sequenceFin _ _ fun call => avoids_read _ _ fun hx => ?_)

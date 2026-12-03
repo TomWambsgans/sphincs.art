@@ -30,7 +30,7 @@ theorem bottomHeight_bounds : 6 ≤ bottomHeight ∧ bottomHeight ≤ totalHeigh
 bottom layer. -/
 theorem digestCalls_of {h k a : Nat} (c : Nat) (hH : totalHeight = h) (hk : forsTrees = k)
     (ha : forsHeight = a)
-    (hc : ∀ B, 6 ≤ B → B ≤ h → ((k * a + 7) / 8 + (h - B + 7) / 8 + (B + 7) / 8 + 31) / 32 = c) :
+    (hc : ∀ B, 6 ≤ B → B ≤ h → ((h - B + 7) / 8 + (B + 7) / 8 + (k * a + 7) / 8 + 31) / 32 = c) :
     digestCalls = c := by
   obtain ⟨h6, hle⟩ := bottomHeight_bounds
   unfold digestCalls digestBytes forsMessageBytes treeIndexBytes leafIndexBytes
@@ -55,20 +55,20 @@ theorem keccak256_h20_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (m
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 20, one tree, `k = 24`: an accepted signature costs 378 compressions. -/
+/-- BLAKE2s, height 20, one tree, `k = 24`: an accepted signature costs 377 compressions. -/
 theorem blake2s_h20_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 378 := by
+    verifyCompressions .blake2s f pk message signature = 377 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 20, one tree, `k = 24`: an accepted signature costs 378 compressions. -/
+/-- SHA-256, height 20, one tree, `k = 24`: an accepted signature costs 377 compressions. -/
 theorem sha256_h20_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 378 := by
+    verifyCompressions .sha256 f pk message signature = 377 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -93,20 +93,20 @@ theorem keccak256_h22_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (m
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 22, one tree, `k = 24`: an accepted signature costs 380 compressions. -/
+/-- BLAKE2s, height 22, one tree, `k = 24`: an accepted signature costs 379 compressions. -/
 theorem blake2s_h22_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 380 := by
+    verifyCompressions .blake2s f pk message signature = 379 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 22, one tree, `k = 24`: an accepted signature costs 380 compressions. -/
+/-- SHA-256, height 22, one tree, `k = 24`: an accepted signature costs 379 compressions. -/
 theorem sha256_h22_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 380 := by
+    verifyCompressions .sha256 f pk message signature = 379 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -131,20 +131,20 @@ theorem keccak256_h24_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (m
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 24, one tree, `k = 24`: an accepted signature costs 382 compressions. -/
+/-- BLAKE2s, height 24, one tree, `k = 24`: an accepted signature costs 381 compressions. -/
 theorem blake2s_h24_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 382 := by
+    verifyCompressions .blake2s f pk message signature = 381 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 24, one tree, `k = 24`: an accepted signature costs 382 compressions. -/
+/-- SHA-256, height 24, one tree, `k = 24`: an accepted signature costs 381 compressions. -/
 theorem sha256_h24_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 382 := by
+    verifyCompressions .sha256 f pk message signature = 381 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -245,20 +245,20 @@ theorem keccak256_h24_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 24, layers 10 + 7 + 7, `k = 24`: an accepted signature costs 546 compressions. -/
+/-- BLAKE2s, height 24, layers 10 + 7 + 7, `k = 24`: an accepted signature costs 545 compressions. -/
 theorem blake2s_h24_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 546 := by
+    verifyCompressions .blake2s f pk message signature = 545 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 24, layers 10 + 7 + 7, `k = 24`: an accepted signature costs 546 compressions. -/
+/-- SHA-256, height 24, layers 10 + 7 + 7, `k = 24`: an accepted signature costs 545 compressions. -/
 theorem sha256_h24_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 546 := by
+    verifyCompressions .sha256 f pk message signature = 545 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -283,20 +283,20 @@ theorem keccak256_h26_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (m
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 26, one tree, `k = 24`: an accepted signature costs 384 compressions. -/
+/-- BLAKE2s, height 26, one tree, `k = 24`: an accepted signature costs 383 compressions. -/
 theorem blake2s_h26_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 384 := by
+    verifyCompressions .blake2s f pk message signature = 383 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 26, one tree, `k = 24`: an accepted signature costs 384 compressions. -/
+/-- SHA-256, height 26, one tree, `k = 24`: an accepted signature costs 383 compressions. -/
 theorem sha256_h26_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 384 := by
+    verifyCompressions .sha256 f pk message signature = 383 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -321,20 +321,20 @@ theorem keccak256_h26_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 26, layers 10 + 8 + 8, `k = 24`: an accepted signature costs 548 compressions. -/
+/-- BLAKE2s, height 26, layers 10 + 8 + 8, `k = 24`: an accepted signature costs 547 compressions. -/
 theorem blake2s_h26_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 548 := by
+    verifyCompressions .blake2s f pk message signature = 547 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 26, layers 10 + 8 + 8, `k = 24`: an accepted signature costs 548 compressions. -/
+/-- SHA-256, height 26, layers 10 + 8 + 8, `k = 24`: an accepted signature costs 547 compressions. -/
 theorem sha256_h26_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 548 := by
+    verifyCompressions .sha256 f pk message signature = 547 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -359,20 +359,20 @@ theorem keccak256_h28_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (m
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 28, one tree, `k = 24`: an accepted signature costs 386 compressions. -/
+/-- BLAKE2s, height 28, one tree, `k = 24`: an accepted signature costs 385 compressions. -/
 theorem blake2s_h28_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 386 := by
+    verifyCompressions .blake2s f pk message signature = 385 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 28, one tree, `k = 24`: an accepted signature costs 386 compressions. -/
+/-- SHA-256, height 28, one tree, `k = 24`: an accepted signature costs 385 compressions. -/
 theorem sha256_h28_pruned_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 386 := by
+    verifyCompressions .sha256 f pk message signature = 385 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
@@ -397,20 +397,20 @@ theorem keccak256_h28_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- BLAKE2s, height 28, layers 10 + 9 + 9, `k = 24`: an accepted signature costs 550 compressions. -/
+/-- BLAKE2s, height 28, layers 10 + 9 + 9, `k = 24`: an accepted signature costs 549 compressions. -/
 theorem blake2s_h28_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .blake2s f pk message signature = 550 := by
+    verifyCompressions .blake2s f pk message signature = 549 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl
 
-/-- SHA-256, height 28, layers 10 + 9 + 9, `k = 24`: an accepted signature costs 550 compressions. -/
+/-- SHA-256, height 28, layers 10 + 9 + 9, `k = 24`: an accepted signature costs 549 compressions. -/
 theorem sha256_h28_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .sha256 f pk message signature = 550 := by
+    verifyCompressions .sha256 f pk message signature = 549 := by
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha]
   rfl

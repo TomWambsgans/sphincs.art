@@ -155,7 +155,19 @@ class NBModel:
 _MODELS = {}
 
 def make_optNB(H, b, k, a, t, cthr):
-    """the option at the exact threshold cthr (absolute units), and the float estimate of B (units 2^-128)"""
+    """the option at the exact threshold cthr (absolute units), and the float estimate of B (units 2^-128); the
+    chosen scalars are cached (fors_certificates.cache_get)"""
+    ck = fc.cache_key('optNB', fc.search_tag(NBModel, _conv, make_optNB_search, fc.dyadic), H, b, k, a, fc.tab_key(t), Fr(cthr))
+    v = fc.cache_get(ck)
+    if v is not None:
+        o = fill_optNB(H, b, k, a, t, fc.s_fr(v['c1']), fc.s_fr(v['th']), v['s'], Fr(cthr))
+        assert check_optNB(H, b, k, a, t, o)
+        return o, v['val']
+    o, val = make_optNB_search(H, b, k, a, t, cthr)
+    fc.cache_put(ck, dict(c1=fc.fr_s(o.c1), th=fc.fr_s(o.th), s=o.s, val=val))
+    return o, val
+
+def make_optNB_search(H, b, k, a, t, cthr):
     key = (H, k, a, t.m, t.P, t.J, t.n1)
     if key not in _MODELS: _MODELS[key] = NBModel(H, k, a, t)
     nm = _MODELS[key]

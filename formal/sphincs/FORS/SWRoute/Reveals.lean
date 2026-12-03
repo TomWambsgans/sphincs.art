@@ -1,4 +1,5 @@
-import FORS.SWRoute.PPart
+import FORS.CoverPotential.Basic
+import FORS.ScanSigner.LoopWalk
 
 /-! **What the lazy run exposes.** Two facts about the interpreted run that the SW route's release
 lemmas need:

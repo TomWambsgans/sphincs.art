@@ -1,5 +1,6 @@
 import FORS.ScanSigner.Scan
 import FORS.CoverPotential.Basic
+import FORS.ScanSigner.Group
 
 /-! The groups of the unsigned messages in the virtual future of the scan signer. Every message with
 cached digests acts on a base function by its group operator (`LoopWalk.grp`, over the randomizers
@@ -56,23 +57,20 @@ variable {parameter : PublicParameter} {data : PublicData}
 theorem landedIn_of_stOf_hit {s : State} {m : Message} {ρ : Randomness}
     (h : stOf parameter data m s ρ = .hit) : LandedIn parameter data s (m, ρ) := by
   unfold stOf at h
-  cases hc : pcache parameter data m s ρ with
+  cases hc : s.cache (blk parameter data m ρ) with
   | none => rw [hc] at h; cases h
-  | some u =>
+  | some u0 =>
       rw [hc] at h
       simp only [Option.elim] at h
-      by_cases hl : Landed parameter (pairIndex u)
-      · exact ⟨u, hc, hl⟩
+      by_cases hl : Landed parameter (blockIndex u0)
+      · exact ⟨u0, hc, hl⟩
       · rw [if_neg hl] at h; cases h
 
 /-- The pair invariant of the scan is the state part of `PInv`. -/
 theorem pairInv_of_pinv {s : State} {P : List Pair} (hP : PInv parameter data s P) (m : Message) :
     PairInv parameter data m s := fun ρ =>
   ⟨fun h call => hP.first (m, ρ) h call,
-    fun u0 h call => Option.ne_none_iff_isSome.1 (hP.whole (m, ρ) (fun h' => by
-      change s.cache (blk parameter data m ρ) = none at h'
-      rw [h'] at h
-      cases h) call)⟩
+    fun u0 h hl call => Option.ne_none_iff_isSome.1 (hP.all (m, ρ) ⟨u0, h, hl⟩ call)⟩
 
 theorem grpAll_le_of_le (s : State) (excl : Pair → Prop) {F G : Multiset View → ℝ≥0∞} (h : ∀ e, F e ≤ G e) :
     ∀ (Ms : List Message) (d : Multiset View), grpAll parameter data s excl Ms F d ≤ grpAll parameter data s excl Ms G d
@@ -160,7 +158,7 @@ theorem grpM_untouched (s : State) (excl : Pair → Prop) (m : Message)
     grpM parameter data s excl m F d = F d := by
   unfold grpM
   refine grp_fresh landing_le_one _ (fun ρ => ?_) _ F d
-  simp [stOf, pcache_of_uncached (p := (m, ρ)) parameter data (h ρ)]
+  simp [stOf, h ρ]
 
 end Basic
 
@@ -172,26 +170,25 @@ variable {parameter : PublicParameter} {data : PublicData}
 
 theorem stOf_withPair_self (s : State) (p : Pair) (u : DigestCall → HashOutput) :
     stOf parameter data p.1 (withPair parameter data s p u) =
-      Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (pairIndex u) then .hit else .miss) := by
+      Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (blockIndex (u firstCall)) then .hit else .miss) := by
   funext ρ
   by_cases hρ : ρ = p.2
   · subst hρ
     rw [Function.update_self]
-    have h : pcache parameter data p.1 (withPair parameter data s p u) p.2 = some u :=
-      pcache_of_cached parameter data (withPair_self s p u)
+    have h : (withPair parameter data s p u).cache (blk parameter data p.1 p.2) = some (u firstCall) := withPair_self s p u firstCall
     simp only [stOf, h, Option.elim]
   · rw [Function.update_of_ne hρ]
     have hne : (p.1, ρ) ≠ p := fun h => hρ (congrArg Prod.snd h)
-    have h : pcache parameter data p.1 (withPair parameter data s p u) ρ = pcache parameter data p.1 s ρ :=
-      pcache_congr (p := (p.1, ρ)) parameter data (fun call => withPair_other_pair s p (p.1, ρ) hne u call)
+    have h : (withPair parameter data s p u).cache (blk parameter data p.1 ρ) = s.cache (blk parameter data p.1 ρ) :=
+      withPair_other_pair s p (p.1, ρ) hne u firstCall
     simp only [stOf, h]
 
 theorem stOf_withPair_other (s : State) (p : Pair) (u : DigestCall → HashOutput) {m : Message} (hm : m ≠ p.1) :
     stOf parameter data m (withPair parameter data s p u) = stOf parameter data m s := by
   funext ρ
   have hne : (m, ρ) ≠ p := fun h => hm (congrArg Prod.fst h)
-  have h : pcache parameter data m (withPair parameter data s p u) ρ = pcache parameter data m s ρ :=
-    pcache_congr (p := (m, ρ)) parameter data (fun call => withPair_other_pair s p (m, ρ) hne u call)
+  have h : (withPair parameter data s p u).cache (blk parameter data m ρ) = s.cache (blk parameter data m ρ) :=
+    withPair_other_pair s p (m, ρ) hne u firstCall
   simp only [stOf, h]
 
 theorem extOf_withPair_other (s : State) (p : Pair) (u : DigestCall → HashOutput) (excl : Pair → Prop) {m : Message} {ρ : Randomness}
@@ -223,7 +220,7 @@ theorem grpM_withPair_self (s : State) (p : Pair) (u : DigestCall → HashOutput
     (F : Multiset View → ℝ≥0∞) (d : Multiset View) :
     grpM parameter data (withPair parameter data s p u) excl p.1 F d =
       grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
-        (Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (pairIndex u) then .hit else .miss))
+        (Function.update (stOf parameter data p.1 s) p.2 (if Landed parameter (blockIndex (u firstCall)) then .hit else .miss))
         (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {viewOf u})) F d := by
   unfold grpM
   rw [stOf_withPair_self]
@@ -269,7 +266,8 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
   have hXfin : ∀ e, X e ≠ ⊤ :=
     grpAll_ne_top s excl (virtualOnce_ne_top Finset.univ_nonempty hw hfin n I) Ms'
   have hst : stOf parameter data p.1 s p.2 = .fresh := by
-    simp [stOf, pcache_of_uncached parameter data hp0]
+    have h : s.cache (blk parameter data p.1 p.2) = none := hp0
+    simp [stOf, h]
   -- the left-hand side through the group of the message
   set Fh : View → ℝ≥0∞ := fun v => grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .hit)
@@ -278,13 +276,13 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
     (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with hCm
   have hleft : ∀ u, grpAll parameter data (withPair parameter data s p u) excl Ms
       (virtualOnce Finset.univ w f n I) d =
-      if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm := by
+      if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm := by
     intro u
     rw [grpAll_perm _ excl _ hperm d]
     simp only [grpAll]
     rw [grpM_withPair_self,
       grp_congr _ _ (fun e => grpAll_withPair_other s p u excl (virtualOnce Finset.univ w f n I) Ms' hnot e) d]
-    by_cases hl : Landed parameter (pairIndex u)
+    by_cases hl : Landed parameter (blockIndex (u firstCall))
     · simp only [hl, if_true]
       rfl
     · simp only [hl, if_false]
@@ -293,7 +291,7 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
         · subst h; rw [Function.update_self] at hρ; cases hρ
         · rw [Function.update_of_ne h]) X d
   rw [show (fun u => grpAll parameter data (withPair parameter data s p u) excl Ms
-      (virtualOnce Finset.univ w f n I) d) = fun u => if Landed parameter (pairIndex u) then Fh (viewOf u) else Cm
+      (virtualOnce Finset.univ w f n I) d) = fun u => if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm
       from funext hleft, pairE_landed parameter Fh Cm]
   have hstep := probe_step (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hXmono hXfin d
@@ -377,8 +375,8 @@ theorem scan_bound_comb
           have h0 := first_of_pcache parameter data hpc
           rcases hrel ρ with h | ⟨_, u1, hu', hnl⟩
           · rw [h, hn] at h0; cases h0
-          · rw [hu'] at hpc
-            cases hpc
+          · rw [hu'] at h0
+            cases h0
             simp only [Option.elim, if_neg hnl]
     · rfl
   · -- the final assembly weighs its own pair
@@ -399,7 +397,7 @@ theorem scan_bound_comb
       simp only [Option.elim]
       have hfresh : freshNewWeight parameter data m s gf ((out.1.1, [], [], []), out.2) =
           if s.cache (blk parameter data m ρ) = none then
-            (if Landed parameter (pairIndex u) then gf (viewOf u) else 0) else 0 := by
+            (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0) else 0 := by
         simp only [freshNewWeight, if_pos hsome]
         rw [Finset.sum_eq_single ρ]
         · simp only [hpcρ, Option.elim]
@@ -412,8 +410,8 @@ theorem scan_bound_comb
                 have h0 := first_of_pcache parameter data hpc
                 rcases hoff ρ' hne with h | ⟨_, u1, hu', hnl⟩
                 · rw [h, hn] at h0; cases h0
-                · rw [hu'] at hpc
-                  cases hpc
+                · rw [hu'] at h0
+                  cases h0
                   simp only [Option.elim, if_neg hnl]
           · rfl
         · intro h; exact absurd (Finset.mem_univ ρ) h
@@ -442,7 +440,7 @@ theorem upper_pointX {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) {s : 
     (r : Option Signature) (hres : out.1.1 = some r) (Fail : Finset (Fin (2 ^ subtreeHeight)))
     (shape : (newRand parameter data m s out.2 = ∅ ∧ poolDisc parameter data m s out = 0) ∨
       (∃ ρ u, newRand parameter data m s out.2 = {ρ} ∧ poolDisc parameter data m s out = 0 ∧
-        pcache parameter data m out.2 ρ = some u ∧ Landed parameter (pairIndex u) ∧
+        pcache parameter data m out.2 ρ = some u ∧ Landed parameter (blockIndex (u firstCall)) ∧
         s.cache (blk parameter data m ρ) = none ∧
         (∀ ρ', ρ' ≠ ρ → RelatedAt parameter data m s out.2 ρ') ∧
         (r = none → (viewOf u).1 ∈ Fail) ∧ (∀ sig, r = some sig → sig.randomness = ρ)) ∨
@@ -470,7 +468,7 @@ theorem upper_pointX {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) {s : 
     rw [if_pos (by rw [hres]; rfl)]
     refine le_trans (le_of_eq ?_) (Finset.single_le_sum (f := fun ρ' => if s.cache (blk parameter data m ρ') = none then
       (pcache parameter data m out.2 ρ').elim 0 (fun w =>
-        if Landed parameter (pairIndex w) then X (d + {viewOf w}) - X d else 0) else 0)
+        if Landed parameter (blockIndex (w firstCall)) then X (d + {viewOf w}) - X d else 0) else 0)
       (fun _ _ => bot_le) (Finset.mem_univ ρ))
     simp only [hs0, h0, Option.elim, if_true, if_pos hl]
   · rw [hnew, hpool]

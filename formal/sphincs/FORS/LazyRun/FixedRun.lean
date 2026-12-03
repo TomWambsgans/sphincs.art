@@ -1,4 +1,4 @@
-import FORS.LazyRun.PreparedEncodings
+import FORS.LazyRun.RunSupport
 
 /-! Support facts for fixed-function runs of the rich graph-view program: decomposition over
 binds, hash-only and private-only phases, and reveals. -/
@@ -466,7 +466,8 @@ theorem signLoop_support (parameter : PublicParameter) (seed : MasterSeed) (data
       · rename_i hland
         have hland' : Landed parameter (digestIndex (Completeness.digestValue f
             ⟨seed, parameter, data.root, 0⟩ message randomness)) := by
-          simpa only [Completeness.digestValue] using hland
+          simpa only [Completeness.digestValue, messageDigest, evalWithAnswerFn_bind,
+            evalWithAnswerFn_pure, Completeness.eval_sequenceFin, digestIndex_truncate] using hland
         obtain ⟨hvalue, hreveals⟩ := finish_support f table parameter data message randomness r4 h4
         have hsign := eval_finishSign_assembled f parameter seed data table hdata htable message randomness hland'
           (prf := 0)

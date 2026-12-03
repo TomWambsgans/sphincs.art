@@ -1,4 +1,6 @@
 import FORS.Classification.Accepted
+import FORS.LazyRun.FixedRun
+import FORS.LazyRun.PreparedEncodings
 
 /-! Deterministic core: a winning non-stopped run of the rich program yields a cached hit of
 a fixed target or a covered FORS digest. -/

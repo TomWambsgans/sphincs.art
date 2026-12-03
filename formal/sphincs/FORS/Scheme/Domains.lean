@@ -1,6 +1,5 @@
 import FORS.Scheme.Bytes
-import FORS.Scheme.Encoding
-import FORS.Scheme.RandomOracle
+import FORS.Scheme.Lemmas
 
 /-! Injectivity and separation of the candidate's exact byte inputs. These facts keep the
 derivation and verification addresses distinct in later random-oracle reductions. -/
@@ -115,12 +114,12 @@ theorem deriveFields_injective : Function.Injective keygenDomainFields := by
     have htype := congrArg TweakFields.type h
     simp [globalFields, instanceFields, treeFields] at htype
     done
-  · rename_i lay tree leaf chain lay' tree' leaf' chain'
-    obtain ⟨rfl, rfl, hleaf, hchain, -⟩ := treeFields_inj h
-    have := chain.isLt; have := chain'.isLt
-    have := ofNat_inj_of_lt (w := 32) (a := chain.val) (b := chain'.val)
-      (by simp only [numChains] at *; omega) (by simp only [numChains] at *; omega) hchain
-    cases leaf_ofNat_injective hleaf; cases Fin.ext this; rfl
+  · rename_i lay tree leaf pair lay' tree' leaf' pair'
+    obtain ⟨rfl, rfl, hleaf, hpair, -⟩ := treeFields_inj h
+    have := pair.isLt; have := pair'.isLt
+    have := ofNat_inj_of_lt (w := 32) (a := 2 * pair.val) (b := 2 * pair'.val)
+      (by omega) (by omega) hpair
+    cases leaf_ofNat_injective hleaf; cases Fin.ext (show pair.val = pair'.val by omega); rfl
   · rename_i index κ leaf index' κ' leaf'
     obtain ⟨rfl, -, hword3⟩ := instanceFields_inj h
     obtain ⟨rfl, hleaf⟩ := forsTreeIndex_ofNat_injective (height := 0) (by simp) (by simp) hword3
@@ -196,7 +195,7 @@ theorem randomizerHashInput_injective {prf prf' : HashOutput} {parameter paramet
   obtain ⟨-, hm⟩ := List.append_inj' hf (by simp [bytesLE_length])
   exact ⟨bytesLE_injective hk, bytesLE_injective hp, bytesLE_injective hm⟩
 
-/-- A digest call's input names the randomizer, the key, the message and the call. -/
+/-- A digest call's input names the key, the message, the call and the randomizer. -/
 theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {root root' : Digest}
     {message message' : Message} {randomness randomness' : Randomness} {call call' : DigestCall}
     (h : messageDigestInput parameter root message randomness call =
@@ -204,10 +203,10 @@ theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {r
     parameter = parameter' ∧ root = root' ∧ message = message' ∧ randomness = randomness' ∧
       call = call' := by
   unfold messageDigestInput at h
+  obtain ⟨h, hr⟩ := List.append_inj' h (by simp [bytesLE_length])
   obtain ⟨h, hc⟩ := List.append_inj' h (by simp [bytesBE_length])
   obtain ⟨h, hm⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨h, hroot⟩ := List.append_inj' h (by simp [bytesLE_length])
-  obtain ⟨hr, hp⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨hp, hroot⟩ := List.append_inj' h (by simp [bytesLE_length])
   refine ⟨bytesLE_injective hp, bytesLE_injective hroot, bytesLE_injective hm, bytesLE_injective hr, ?_⟩
   have hcall := bytesBE_injective hc
   have hlt : ∀ c : DigestCall, c.val < 2 ^ 32 := fun c => by

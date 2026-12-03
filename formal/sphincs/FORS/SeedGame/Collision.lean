@@ -27,37 +27,25 @@ open Concrete Completeness Tree Resample Security Eager Short
 attribute [local instance] Classical.propDecidable
 set_option maxRecDepth 10000
 
-/-! ### The secrets as a finite type -/
+/-! ### The derivations as a finite type -/
 
-/-- The position of a seed derivation in the material. -/
-def posOf : KeygenDomain → SeedModel.SecretPosition
-  | .ots lay tree leaf chainIdx => .inl (lay, tree, leaf, chainIdx)
-  | .fors index κ leaf => .inr (.inl (index, κ, leaf))
-  | .surrogate level => .inr (.inr level)
-
-theorem secretDomain_posOf (domain : KeygenDomain) : SeedModel.secretDomain (posOf domain) = domain := by
-  cases domain <;> rfl
-
-theorem posOf_secretDomain (position : SeedModel.SecretPosition) :
-    posOf (SeedModel.secretDomain position) = position := by
-  rcases position with ⟨lay, tree, leaf, chainIdx⟩ | ⟨index, κ, leaf⟩ | level <;> rfl
-
-/-- The seed derivations and the material's secret positions are in bijection. -/
-def domainEquiv : KeygenDomain ≃ SeedModel.SecretPosition where
-  toFun := posOf
-  invFun := SeedModel.secretDomain
-  left_inv := secretDomain_posOf
-  right_inv := posOf_secretDomain
+/-- The seed derivations and the material's derivations are in bijection. -/
+def domainEquiv : KeygenDomain ≃ SeedModel.Derivation where
+  toFun := SeedModel.derivationOf
+  invFun := SeedModel.derivationDomain
+  left_inv := SeedModel.derivationDomain_derivationOf
+  right_inv := SeedModel.derivationOf_derivationDomain
 
 noncomputable instance : Fintype KeygenDomain := Fintype.ofEquiv _ domainEquiv.symm
 
-/-- Full hash outputs, one per seed derivation: secrets are their first 16 bytes. -/
+/-- Full hash outputs, one per seed derivation: a chain start is the half of its parity of the output
+of its pair of chains, a surrogate the first half of its output. -/
 abbrev Outputs := KeygenDomain → HashOutput
 
 noncomputable instance : SampleableType Outputs := SampleableType.ofFintype _
 
-/-- The secrets of a table of outputs. -/
-def secretsOfOutputs (outputs : Outputs) : Secrets := fun domain => truncateHash (outputs domain)
+/-- The secrets of a table of outputs: the outputs themselves. -/
+def secretsOfOutputs (outputs : Outputs) : Secrets := outputs
 
 /-- The answers of a uniform table of short inputs. -/
 noncomputable def answersOf (table : Eager.Table) : QueryImpl HashSpec Id := extend ∅ table
@@ -162,20 +150,23 @@ theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
     answersOf_short _ (hshort _ (hright table v w))] at h
   exact h
 
-/-- Two independent outputs agree in their first 16 bytes with probability `2^-128`. -/
-theorem probEvent_base (domain : KeygenDomain) :
+/-- Two independent outputs agree in a part `half` that a uniform output hits with probability
+`2^-128` with probability `2^-128`. -/
+theorem probEvent_baseWith (half : HashOutput → Digest)
+    (hhalf : ∀ c, Pr[fun u : HashOutput => half u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
+      (2 ^ 128 : ℝ≥0∞)⁻¹) (domain : KeygenDomain) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
-        truncateHash (x.2.1 domain) = truncateHash (x.2.2 domain) | sample] ≤
+        half (x.2.1 domain) = half (x.2.2 domain) | sample] ≤
       (2 ^ 128 : ℝ≥0∞)⁻¹ := by
   unfold sample
   refine probEvent_bind_le _ _ _ _ fun v => ?_
   rw [probEvent_bind_eq_tsum]
   have hinner : ∀ w : Outputs,
       Pr[fun x : Eager.Table × Outputs × Outputs =>
-          truncateHash (x.2.1 domain) = truncateHash (x.2.2 domain) |
+          half (x.2.1 domain) = half (x.2.2 domain) |
         ($ᵗ Eager.Table : ProbComp Eager.Table) >>= fun table =>
           (pure (table, v, w) : ProbComp _)] =
-        if truncateHash (v domain) = truncateHash (w domain) then 1 else 0 := by
+        if half (v domain) = half (w domain) then 1 else 0 := by
     intro w
     rw [show (($ᵗ Eager.Table : ProbComp Eager.Table) >>= fun table =>
         (pure (table, v, w) : ProbComp (Eager.Table × Outputs × Outputs))) =
@@ -190,14 +181,28 @@ theorem probEvent_base (domain : KeygenDomain) :
       exact fun _ _ => h
   simp only [hinner]
   have hpoint := probEvent_point (D := KeygenDomain) (R := HashOutput) domain
-    (fun u => truncateHash u = truncateHash (v domain))
-  rw [probEvent_truncate_eq] at hpoint
+    (fun u => half u = half (v domain))
+  rw [hhalf] at hpoint
   rw [← hpoint, probEvent_eq_tsum_ite]
   refine le_of_eq (tsum_congr fun w => ?_)
-  by_cases h : truncateHash (v domain) = truncateHash (w domain)
+  by_cases h : half (v domain) = half (w domain)
   · simp [h]
-  · have h' : ¬truncateHash (w domain) = truncateHash (v domain) := fun h'' => h h''.symm
+  · have h' : ¬half (w domain) = half (v domain) := fun h'' => h h''.symm
     simp [h, h']
+
+/-- Two independent outputs agree in their first 16 bytes with probability `2^-128`. -/
+theorem probEvent_base (domain : KeygenDomain) :
+    Pr[fun x : Eager.Table × Outputs × Outputs =>
+        truncateHash (x.2.1 domain) = truncateHash (x.2.2 domain) | sample] ≤
+      (2 ^ 128 : ℝ≥0∞)⁻¹ :=
+  probEvent_baseWith truncateHash probEvent_truncate_eq domain
+
+/-- Two independent outputs agree in the half that starts chain `n` with probability `2^-128`. -/
+theorem probEvent_baseHalf (n : Nat) (domain : KeygenDomain) :
+    Pr[fun x : Eager.Table × Outputs × Outputs =>
+        hashHalf n (x.2.1 domain) = hashHalf n (x.2.2 domain) | sample] ≤
+      (2 ^ 128 : ℝ≥0∞)⁻¹ :=
+  probEvent_baseWith (hashHalf n) (probEvent_hashHalf_eq n) domain
 
 theorem nodePayload_inj {a b a' b' : Digest} (h : nodePayload a b = nodePayload a' b') :
     a = a' ∧ b = b' := by
@@ -311,8 +316,8 @@ theorem leafVal_congr_level {g g' : QueryImpl HashSpec Id} {parameter : PublicPa
     (secrets : Secrets) :
     leafVal g parameter lay tree leaf secrets = leafVal g' parameter lay tree leaf secrets := by
   have hc : ∀ chainIdx, chainVal g parameter lay tree leaf chainIdx 0 (chainLength - 1)
-      (secrets (.ots lay tree leaf chainIdx)) = chainVal g' parameter lay tree leaf chainIdx 0
-        (chainLength - 1) (secrets (.ots lay tree leaf chainIdx)) :=
+      (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))) = chainVal g' parameter lay tree leaf chainIdx 0
+        (chainLength - 1) (hashHalf chainIdx.val (secrets (.ots lay tree leaf (chainPair chainIdx)))) :=
     fun chainIdx => chainVal_congr_below lay tree leaf chainIdx _
       (fun step _ payload => h.1 lay tree leaf chainIdx step payload) _
   rw [leafVal, leafVal, funext hc]
@@ -367,19 +372,20 @@ theorem probEvent_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (cha
     (parameter : PublicParameter) (steps : Nat) (hsteps : steps ≤ chainLength - 1) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         chainVal (answersOf x.1) parameter lay tree leaf chainIdx 0 steps
-            (secretsOfOutputs x.2.1 (.ots lay tree leaf chainIdx)) =
+            (hashHalf chainIdx.val (secretsOfOutputs x.2.1 (.ots lay tree leaf (chainPair chainIdx)))) =
           chainVal (answersOf x.1) parameter lay tree leaf chainIdx 0 steps
-            (secretsOfOutputs x.2.2 (.ots lay tree leaf chainIdx)) | sample] ≤
+            (hashHalf chainIdx.val (secretsOfOutputs x.2.2 (.ots lay tree leaf (chainPair chainIdx)))) | sample] ≤
       ((steps + 1 : ℕ) : ℝ≥0∞) * eps := by
   induction steps with
   | zero =>
-      simpa [chainVal, secretsOfOutputs] using probEvent_base (.ots lay tree leaf chainIdx)
+      simpa [chainVal, secretsOfOutputs] using
+        probEvent_baseHalf chainIdx.val (.ots lay tree leaf (chainPair chainIdx))
   | succ steps ih =>
       have hs : steps < chainLength - 1 := by omega
       let step : ChainStep := ⟨steps, hs⟩
       let value : Eager.Table → Outputs → HashInput := fun table v =>
         bytesLE 16 (chainVal (answersOf table) parameter lay tree leaf chainIdx 0 steps
-          (secretsOfOutputs v (.ots lay tree leaf chainIdx)))
+          (hashHalf chainIdx.val (secretsOfOutputs v (.ots lay tree leaf (chainPair chainIdx)))))
       have hdep : ∀ (v : Outputs) table table', (∀ input,
           ¬AtDomain parameter (.chain lay tree leaf chainIdx step) input →
             table input = table' input) → value table v = value table' v := by
@@ -398,9 +404,9 @@ theorem probEvent_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (cha
           truncateHash (answersOf x.1 (tweakableHashInput parameter
             (.chain lay tree leaf chainIdx step) (value x.1 x.2.2))))
         (fun x => chainVal (answersOf x.1) parameter lay tree leaf chainIdx 0 steps
-            (secretsOfOutputs x.2.1 (.ots lay tree leaf chainIdx)) =
+            (hashHalf chainIdx.val (secretsOfOutputs x.2.1 (.ots lay tree leaf (chainPair chainIdx)))) =
           chainVal (answersOf x.1) parameter lay tree leaf chainIdx 0 steps
-            (secretsOfOutputs x.2.2 (.ots lay tree leaf chainIdx)))
+            (hashHalf chainIdx.val (secretsOfOutputs x.2.2 (.ots lay tree leaf (chainPair chainIdx)))))
         (fun x hx => ?_)) ?_
       · rw [chainVal, chainVal, Nat.zero_add, dif_pos hs, dif_pos hs] at hx
         rcases th_eq_split hx with hfresh | hpayload
@@ -423,7 +429,7 @@ theorem probEvent_leaf (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
   let chainIdx : ChainIndex := ⟨0, by decide⟩
   let ends : Eager.Table → Outputs → ChainIndex → Digest := fun table v c =>
     chainVal (answersOf table) parameter lay tree leaf c 0 (chainLength - 1)
-      (secretsOfOutputs v (.ots lay tree leaf c))
+      (hashHalf c.val (secretsOfOutputs v (.ots lay tree leaf (chainPair c))))
   have hdep : ∀ (v : Outputs) table table', (∀ input,
       ¬AtDomain parameter (.leaf lay tree leaf) input → table input = table' input) →
       leafPayload (ends table v) = leafPayload (ends table' v) := by

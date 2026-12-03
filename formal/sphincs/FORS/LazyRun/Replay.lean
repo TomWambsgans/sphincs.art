@@ -1,4 +1,4 @@
-import FORS.LazyRun.InterpreterFacts
+import FORS.ScanSigner.LazySigner
 
 /-! Replaying a recorded hash computation: once every answer of a lazily sampled run is cached,
 the interpreter returns the same result. Applied to the prepared encoding searches, a failed

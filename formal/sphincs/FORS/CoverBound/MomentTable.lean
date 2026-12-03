@@ -9,27 +9,8 @@ namespace FORS.Security.H0
 
 set_option linter.unusedSectionVars false
 
-/-- The numerators over `2^128` of the upper bounds of `Ψ1(n)`, `n ≤ 255`. -/
-def P1L (a : ℕ) : List ℕ := (List.range 256).map (p1N a)
-
-/-- Upper bounds of `Ψ1(n)`, `n ≤ 255`. -/
-def P1tab (a : ℕ) : List ℚ := (P1L a).map fun x : ℕ => (x : ℚ) / 2 ^ 128
-
-theorem P1L_eq (a : ℕ) : (P1L a).map (fun x : ℕ => (x : ℚ) / 2 ^ 128) = P1tab a := rfl
-
-theorem length_P1L (a : ℕ) : (P1L a).length = 256 := by
-  rw [P1L, List.length_map, List.length_range]
-
-/-- The numerators over `2^128` of the upper bounds of `Ψ2(n)`, `n ≤ 255`. -/
-def P2L (a : ℕ) : List ℕ := (List.range 256).map (p2N a)
-
-/-- Upper bounds of `Ψ2(n)`, `n ≤ 255`. -/
-def P2tab (a : ℕ) : List ℚ := (P2L a).map fun x : ℕ => (x : ℚ) / 2 ^ 128
-
-theorem P2L_eq (a : ℕ) : (P2L a).map (fun x : ℕ => (x : ℚ) / 2 ^ 128) = P2tab a := rfl
-
-theorem length_P2L (a : ℕ) : (P2L a).length = 256 := by
-  rw [P2L, List.length_map, List.length_range]
+/-! The definitions of this module that the certificates evaluate (`P1L`, `P1tab`, `P1L_eq`, `length_P1L`,
+`P2L`, `P2tab`, `P2L_eq`, `length_P2L`) are in `Checkers/Basic.lean`, which imports no proof. -/
 
 theorem getD_P1tab (a n : ℕ) (hn : n ≤ 255) : (P1tab a).getD n 0 = P1Q a n := by
   rw [P1tab, P1L, List.map_map, getD_map_range _ _ _ _ (by omega)]

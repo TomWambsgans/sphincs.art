@@ -1,6 +1,7 @@
-import FORS.SWRoute.ForecastDomA
-import FORS.SWRoute.ForecastCells
-import FORS.SWRoute.ForecastTail
+import FORS.Base.Split
+import FORS.Checkers.SWRoute
+import FORS.CoverBound.MarkAverage
+import FORS.CoverPotential.Price
 
 /-! **The domination of the own-cell forecast, part B: Poisson moments at one index.**
 

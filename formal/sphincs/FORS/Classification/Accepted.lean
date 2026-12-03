@@ -1,6 +1,6 @@
-import FORS.LazyRun.FixedRun
-import FORS.Classification.Reference
 import FORS.Classification.Hidden
+import FORS.GraphView.Signer
+import FORS.Reduction.ShortInputs
 
 /-! Accepted-signature classification, walking down the layers. At each layer the verifier's fold
 equals the honest root of the layer's tree on the forgery's path (the public root at the top):

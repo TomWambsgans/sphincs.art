@@ -2,7 +2,7 @@ import FORS.Lifetimes
 import FORS.Lifetimes100
 
 /-!
-# leanSPHINCS, FORS variant: every security theorem
+# leanSPHINCS: every security theorem
 
 This file states every security theorem of the library: one theorem per configuration (height,
 shape, kept subtree and FORS), 39 in all, then `requestedSecurity`, which collects them. The proofs live elsewhere

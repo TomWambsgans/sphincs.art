@@ -1,5 +1,4 @@
 import FORS.Seed.Coupling
-import FORS.Scheme.Uniform
 import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 
 /-!
@@ -175,6 +174,36 @@ theorem probEvent_truncate_eq (c : Digest) :
           ($ᵗ HashOutput : ProbComp HashOutput)] :=
         probEvent_congr' (fun u _ => Finset.mem_singleton.symm) rfl
     _ = _ := by rw [h, Nat.cast_one, one_div, Nat.cast_pow, Nat.cast_ofNat]
+
+/-- A uniform output hits a given digest in its second 16 bytes with probability `2^-128`. -/
+theorem probEvent_upper_eq (c : Digest) :
+    Pr[fun u : HashOutput => upperHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
+      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+  have huni : 𝒟[upperHash <$> ($ᵗ HashOutput : ProbComp HashOutput)] =
+      𝒟[($ᵗ Digest : ProbComp Digest)] := by
+    change 𝒟[(fun output : HashOutput => output.extractLsb' digestBits digestBits) <$>
+      ($ᵗ HashOutput : ProbComp HashOutput)] = _
+    exact evalDist_hashOutput_extractAt_uniform (offset := digestBits) (width := digestBits) (by decide)
+  calc Pr[fun u : HashOutput => upperHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)]
+      = Pr[fun d : Digest => d ∈ ({c} : Finset Digest) |
+          upperHash <$> ($ᵗ HashOutput : ProbComp HashOutput)] := by
+        rw [probEvent_map]
+        exact probEvent_congr' (fun u _ => Finset.mem_singleton.symm) rfl
+    _ = Pr[fun d : Digest => d ∈ ({c} : Finset Digest) | ($ᵗ Digest : ProbComp Digest)] :=
+        probEvent_congr' (fun _ _ => Iff.rfl) huni
+    _ = _ := by
+        rw [probEvent_uniformSample, Finset.filter_univ_mem, Finset.card_singleton, card_digest,
+          Nat.cast_one, one_div, Nat.cast_pow, Nat.cast_ofNat]
+
+/-- A uniform output hits a given digest in the half that starts chain `n` with probability
+`2^-128`. -/
+theorem probEvent_hashHalf_eq (n : Nat) (c : Digest) :
+    Pr[fun u : HashOutput => hashHalf n u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
+      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+  unfold hashHalf
+  split
+  · exact probEvent_truncate_eq c
+  · exact probEvent_upper_eq c
 
 section Pair
 

@@ -1,5 +1,5 @@
 import FORS.GraphView.Cache
-import FORS.Base.Prelude
+import FORS.Seed.Coupling
 
 /-! Actual lazy-oracle graph preparation equals independent full-output labels followed by
 canonical cache programming. Pruned positions keep their initial boundary labels. -/

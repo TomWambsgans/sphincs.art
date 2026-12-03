@@ -1,36 +1,27 @@
 #!/usr/bin/env python3
-"""How much the security of one key varies around the mean, forest vs FORS, each at its own cover lifetime.
+"""How much the security of one key varies around the mean, at the FORS cover lifetime.
 
-The cover attack (forest_attack.py, fors_security.py) and the proofs bound the forgery probability averaged
-over the signer's randomness. A given key has one realized history: the number of signatures of each
+The cover attack (fors_security.py) and the proofs bound the forgery probability averaged over the signer's
+randomness. A given key has one realized history: the number of signatures of each
 instance and what they revealed. Its per-query cover rate, in units of 2^-127 per digest query, is
 
     Y = 2^(127 - h) * sum over the 2^b kept instances of c_i,
 
 c_i the probability that a uniform digest landing on instance i has its whole FTS opening revealed by the
-earlier signatures of instance i. E[Y] = 1 at the cover lifetime. This script gives the law of Y across keys.
-  FORS:   c = prod over the k trees of D_t / 2^a, D_t the distinct revealed leaves of tree t (exact).
-  forest: c = prod over the 8 coordinates of phi, phi the covered fraction of one coordinate (forest_attack.py
-          `pools`: per signature a uniform leaf, and in each of the 2 subtrees a uniform WOTS key and table
-          entry; a key reveals the componentwise max of its codewords). Monte Carlo, pinned to the exact mean.
-The loads are iid Poisson(N / 2^b), so Y is compound Poisson: its variance is exact, its law by FFT.
+earlier signatures of instance i. E[Y] = 1 at the cover lifetime. This script gives the law of Y across keys:
+c = prod over the k trees of D_t / 2^a, D_t the distinct revealed leaves of tree t (exact). The loads are iid
+Poisson(N / 2^b), so Y is compound Poisson: its variance is exact, its law by FFT.
 
-Usage: python3 scripts/key_variance.py [--h 24] [--b 24,20,14,8] [--samples 100000]   (needs numpy and scipy)
-Prints, per kept height b and variant: sd/mean of Y, the share of the variance that comes from the cover
+Usage: python3 scripts/key_variance.py [--h 24] [--b 24,20,14,8]   (needs numpy and scipy)
+Prints, per kept height b: sd/mean of Y, the share of the variance that comes from the cover
 given the load (the rest is the load), and log2(Y / E[Y]) at the quantiles 1e-2, 1e-3 and 1e-6 (how many
 bits weaker than the mean the weakest key in 100, 1000, 10^6 is).
 """
 import argparse, math, os, sys
-from multiprocessing import Pool
 import numpy as np
 from scipy.stats import poisson
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "formal", "sphincs", "scripts"))
-sys.path.insert(0, HERE)
-import forest_attack as fa
-import forest_certificates as fc
-import forest_table as ft
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scheme
 
 D = 0.01                           # log2 grid step
@@ -39,37 +30,6 @@ NG = int((120.0 - LO) / D) + 1
 GRID = LO + D * np.arange(NG)
 NMAX = 130                         # largest load per instance (the mass beyond is printed)
 A = scheme.FORS_HEIGHT
-
-# ---------- the forest: phi for a load n, Monte Carlo ----------
-TAB = np.array(ft.table(), dtype=np.int8)
-_cnt = np.zeros((5,) * 6, dtype=np.int64)
-for w in TAB: _cnt[tuple(w)] += 1
-_K = _cnt.astype(np.float64)
-for ax in range(6): _K = np.cumsum(_K, axis=ax)
-KF = _K.ravel() / 256.0            # K(m) / 256: the table entries below the revealed maximum m
-PW = 5 ** np.arange(5, -1, -1)
-PF = fa.tree_P(fa.f_of_counts(_cnt), 4, 2, 3)   # exact E[phi | n]
-
-
-def phi_samples(args):
-    """log2 phi of S coordinates of an instance that signed n times."""
-    n, S, seed = args
-    rng = np.random.default_rng(seed)
-    chunk, out, done = max(1, min(S, 400000 // n)), [], 0
-    while done < S:
-        c = min(chunk, S - done)
-        M = np.full((c, 256, 6), -1, dtype=np.int8)          # 16 leaves x 2 subtrees x 8 keys
-        rows = np.repeat(np.arange(c), n)
-        leaf = rng.integers(16, size=(c, n))
-        for j in (0, 1):
-            g = (leaf * 16 + j * 8 + rng.integers(8, size=(c, n))).ravel()
-            np.maximum.at(M, (rows, g), TAB[rng.integers(256, size=c * n)])
-        opened = M[:, :, 0] >= 0
-        idx = (np.where(opened[:, :, None], M, 0).astype(np.int64) * PW).sum(axis=2)
-        kv = np.where(opened, KF[idx], 0.0).reshape(c, 16, 2, 8).mean(axis=3)
-        out.append(kv.prod(axis=2).mean(axis=1))
-        done += c
-    return n, np.log2(np.concatenate(out))
 
 
 def selfconv(p, off, times):
@@ -88,19 +48,6 @@ def binned(x, w, step):
     lo = i.min(); p = np.zeros(i.max() - lo + 2)
     np.add.at(p, i - lo, w * (1 - f)); np.add.at(p, i - lo + 1, w * f)
     return lo, p / p.sum()
-
-
-def forest_cond(samples):
-    """n -> (log2 c values, pmf): the 8-fold product of phi, its mean pinned to the exact P[n]^8."""
-    with Pool(min(os.cpu_count() or 1, 14)) as pool:
-        phis = dict(pool.map(phi_samples, [(n, samples, 1000 + n) for n in range(NMAX, 0, -1)]))
-    out = {}
-    for n in range(1, NMAX + 1):
-        lo, p = binned(phis[n], np.ones(len(phis[n])), D)
-        off, q = selfconv(p, lo, 8)
-        vals = (off + np.arange(len(q))) * D
-        out[n] = (vals + math.log2(PF[n] ** 8 / (q * 2.0 ** vals).sum()), q)
-    return out
 
 
 def fors_cond(k):
@@ -151,7 +98,7 @@ def law(nu, y0=1e-3):
     return mu_s + (np.arange(L) - hw) * dy, pmf / pmf.sum()
 
 
-def report(name, cond, h, b, N):
+def report(cond, h, b, N):
     lam = N / 2.0 ** b
     nu, beyond = levy(cond, h, b, lam)
     y = 2.0 ** GRID
@@ -163,7 +110,7 @@ def report(name, cond, h, b, N):
     e1 = np.array([0] + [(2.0 ** cond[n][0] * cond[n][1]).sum() for n in range(1, NMAX + 1)])
     e2 = np.array([0] + [(2.0 ** (2 * cond[n][0]) * cond[n][1]).sum() for n in range(1, NMAX + 1)])
     vl, vc = (pn * e1 ** 2).sum(), (pn * (e2 - e1 ** 2)).sum()
-    print(f"{b:>3} {name:7s} {N:12.4g} {mean:6.3f} {math.sqrt(var) / mean:8.3f} {vc / (vl + vc):7.0%} "
+    print(f"{b:>3} {N:12.4g} {mean:6.3f} {math.sqrt(var) / mean:8.3f} {vc / (vl + vc):7.0%} "
           + " ".join(f"{x:+7.2f}" for x in qs) + f"   {beyond:.0e}")
 
 
@@ -171,17 +118,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--h", type=int, default=24)
     ap.add_argument("--b", default=None, help="kept heights, comma-separated (default: h,20,14,8)")
-    ap.add_argument("--samples", type=int, default=100000, help="Monte Carlo coordinates per load (forest)")
     args = ap.parse_args()
     h = args.h
     bs = [int(x) for x in args.b.split(",")] if args.b else [h] + [b for b in (20, 14, 8) if b < h]
     k = scheme.fors(h, "pruned", h)[0]
-    forest, fors = forest_cond(args.samples), fors_cond(k)
-    print(f"h = {h}; log2(Y / E[Y]) at the quantiles, each variant at its own cover lifetime N")
-    print("  b variant            N   E[Y]  sd/mean  cover   1e-2    1e-3    1e-6   beyond NMAX")
+    fors = fors_cond(k)
+    print(f"h = {h}, FORS {k}x{A}; log2(Y / E[Y]) at the quantiles, at the cover lifetime N")
+    print("  b            N   E[Y]  sd/mean  cover   1e-2    1e-3    1e-6   beyond NMAX")
     for b in bs:
-        report("forest", forest, h, b, fc.attack(h, "pruned", b))
-        report("FORS", fors, h, b, 2.0 ** scheme.fors_log2_lifetime(h, b, A, k))
+        report(fors, h, b, 2.0 ** scheme.fors_log2_lifetime(h, b, A, k))
 
 
 if __name__ == "__main__":
