@@ -310,14 +310,16 @@ section Tree
 
 variable (parameter : PublicParameter) (index : Index) (κ : FTree) (seed : MasterSeed)
 
-/-- The secret of a FORS leaf, as the seed derives it. -/
+/-- The secret of a FORS leaf, as the seed derives it: a half of the derivation of its pair of
+sibling leaves. -/
 def forsSecretValue (leaf : FLeaf) : Digest :=
   evalWithAnswerFn f (Seeded.forsSecret parameter index κ leaf seed : OracleComp HashSpec Digest)
 
 theorem forsSecretValue_eq (leaf : FLeaf) :
     forsSecretValue f parameter index κ seed leaf =
-      truncateHash (f (keygenHashInput parameter (.fors index κ leaf) seed)) := by
-  simp only [forsSecretValue, Seeded.forsSecret, eval_deriveKey]
+      hashHalf leaf.val (f (keygenHashInput parameter (.fors index κ (leafPair leaf)) seed)) := by
+  simp only [forsSecretValue, Seeded.forsSecret, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
+    eval_deriveOutput]
 
 /-- The honest value of a FORS node at tree level `level`. -/
 def forsNodeValue (level node : Nat) : Digest :=
@@ -328,7 +330,7 @@ def forsLeafValue (leaf : FLeaf) : Digest :=
   truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ leaf)
     (bytesLE 16 (forsSecretValue f parameter index κ seed leaf))))
 
-private theorem forsNodeValue_zero_mod (node : Nat) :
+theorem forsNodeValue_zero_mod (node : Nat) :
     forsNodeValue f parameter index κ seed 0 node =
       forsLeafValue f parameter index κ seed ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ := by
   simp only [forsNodeValue, Seeded.forsNode, forsLeafHash, evalWithAnswerFn_bind,
@@ -340,13 +342,78 @@ theorem forsNodeValue_zero (leaf : FLeaf) :
     Fin.ext (Nat.mod_eq_of_lt leaf.isLt)
   rw [forsNodeValue_zero_mod, hl]
 
+omit [Params] in
+private theorem two_mul_add_mod (n b M : Nat) (hb : b < 2) (hM : 0 < M) :
+    (2 * n + b) % (2 * M) = 2 * (n % M) + b := by
+  have hlt := Nat.mod_lt n hM
+  conv_lhs => rw [← Nat.div_add_mod n M]
+  rw [show 2 * (M * (n / M) + n % M) + b = (2 * (n % M) + b) + 2 * M * (n / M) by ring,
+    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
+
+/-- Leaf `2 node + b` (`b < 2`, mod `2^a`) is in the pair below node `node` at height 1, of parity
+`b`. -/
+theorem leaf_two_mul_add (node b : Nat) (hb : b < 2) :
+    (2 * node + b) % 2 ^ forsHeight = 2 * (pairOfNat node).val + b := by
+  rw [two_pow_forsHeight, two_mul_add_mod _ _ _ hb (Nat.two_pow_pos _)]
+  rfl
+
+theorem leafPair_two_mul (node : Nat) :
+    leafPair ⟨2 * node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ = pairOfNat node := by
+  apply Fin.ext
+  have := leaf_two_mul_add node 0 (by decide)
+  simp only [Nat.add_zero] at this
+  simp only [leafPair, this]
+  omega
+
+theorem leafPair_two_mul_succ (node : Nat) :
+    leafPair ⟨(2 * node + 1) % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ = pairOfNat node := by
+  apply Fin.ext
+  simp only [leafPair, leaf_two_mul_add node 1 (by decide)]
+  omega
+
+theorem hashHalf_two_mul (node : Nat) (output : HashOutput) :
+    hashHalf (2 * node % 2 ^ forsHeight) output = truncateHash output := by
+  have := leaf_two_mul_add node 0 (by decide)
+  simp only [Nat.add_zero] at this
+  rw [this, hashHalf, if_pos (by omega)]
+
+theorem hashHalf_two_mul_succ (node : Nat) (output : HashOutput) :
+    hashHalf ((2 * node + 1) % 2 ^ forsHeight) output = upperHash output := by
+  rw [leaf_two_mul_add node 1 (by decide), hashHalf, if_neg (by omega)]
+
+/-- The sibling of a leaf is the other leaf of its pair, of the other parity. -/
+theorem siblingLeaf_val (leaf : FLeaf) :
+    (siblingLeaf leaf).val / 2 = leaf.val / 2 ∧ ((siblingLeaf leaf).val % 2 = 0 ↔ ¬leaf.val % 2 = 0) := by
+  have hl := leaf.isLt
+  have h2 := two_pow_forsHeight
+  have hx : Nat.xor leaf.val 1 < 2 ^ forsHeight := by
+    cases hbit : leaf.val.testBit 0
+    · have := (even_parts leaf.val hbit); omega
+    · have := (odd_parts leaf.val hbit); omega
+  simp only [siblingLeaf, Nat.mod_eq_of_lt hx]
+  cases hbit : leaf.val.testBit 0
+  · have := (even_parts leaf.val hbit); omega
+  · have := (odd_parts leaf.val hbit); omega
+
+theorem leafPair_siblingLeaf (leaf : FLeaf) : leafPair (siblingLeaf leaf) = leafPair leaf :=
+  Fin.ext (siblingLeaf_val leaf).1
+
 theorem forsNodeValue_succ (level node : Nat) (hlevel : level < forsHeight) :
     forsNodeValue f parameter index κ seed (level + 1) node
       = truncateHash (f (tweakableHashInput parameter
           (.forsNode index κ ⟨level, hlevel⟩ ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)
           (nodePayload (forsNodeValue f parameter index κ seed level (2 * node))
             (forsNodeValue f parameter index κ seed level (2 * node + 1))))) := by
-  simp only [forsNodeValue, Seeded.forsNode, evalWithAnswerFn_bind, dif_pos hlevel, eval_tweakableHash]
+  cases level with
+  | zero =>
+      rw [forsNodeValue_zero_mod, forsNodeValue_zero_mod, forsLeafValue, forsLeafValue,
+        forsSecretValue_eq, forsSecretValue_eq, leafPair_two_mul, leafPair_two_mul_succ]
+      erw [hashHalf_two_mul, hashHalf_two_mul_succ]
+      simp only [forsNodeValue, Seeded.forsNode, evalWithAnswerFn_bind, dif_pos hlevel,
+        eval_tweakableHash, eval_deriveOutput, forsLeafHash]
+  | succ level =>
+      simp only [forsNodeValue, Seeded.forsNode, evalWithAnswerFn_bind, dif_pos hlevel,
+        eval_tweakableHash]
 
 /-- Folding the honest leaf through the honest siblings reaches the honest node above it. -/
 theorem eval_forsFold_path (leaf : FLeaf) (path : Fin forsHeight → Digest) :
@@ -411,8 +478,22 @@ theorem eval_treeOpen (κ : FTree) (leaf : FLeaf) :
       = ⟨forsSecretValue f parameter index κ seed leaf,
           fun level => forsNodeValue f parameter index κ seed level.val
             (Nat.xor (leaf.val / 2 ^ level.val) 1)⟩ := by
+  have hsib : evalWithAnswerFn f (forsLeafHash parameter index κ (siblingLeaf leaf)
+      (hashHalf (siblingLeaf leaf).val
+        (f (keygenHashInput parameter (.fors index κ (leafPair leaf)) seed))) :
+        OracleComp HashSpec Digest) = forsNodeValue f parameter index κ seed 0 (Nat.xor leaf.val 1) := by
+    rw [forsNodeValue_zero_mod, forsLeafValue, forsSecretValue_eq, forsLeafHash, eval_tweakableHash]
+    show _ = truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ (siblingLeaf leaf))
+      (bytesLE 16 (hashHalf (siblingLeaf leaf).val
+        (f (keygenHashInput parameter (.fors index κ (leafPair (siblingLeaf leaf))) seed))))))
+    rw [leafPair_siblingLeaf]
   simp only [Seeded.treeOpen, evalWithAnswerFn_bind, evalWithAnswerFn_pure, eval_sequenceFin,
-    forsSecretValue, forsNodeValue]
+    eval_deriveOutput, hsib]
+  congr 1
+  funext level
+  by_cases h0 : level.val = 0
+  · simp only [h0, ↓reduceIte, evalWithAnswerFn_pure, pow_zero, Nat.div_one]
+  · simp only [h0, ↓reduceIte, forsNodeValue]
 
 /-- The verifier recovers the honest root of every tree. -/
 theorem eval_treeRecover (κ : FTree) (leaf : FLeaf) :

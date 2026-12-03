@@ -642,11 +642,11 @@ mod tests {
         let m: Message = std::array::from_fn(|i| (7 * i) as u8);
         let pinned = [
             (HashFn::Keccak256, "5fe4fd0d83beacbe0dc121039f58372471b7f0aeb69520a5ef35474643dc1441",
-             "c65424035b13ee4d05bde4877cb95778ccbfaaace92c7ed752c9d0e1381f5419", 7711),
+             "908e271fdfd0c0c1684870b939fe1e28333f97d91997d61a74c963b8616a5ae3", 11145),
             (HashFn::Blake2s, "63ea5fe12ecd46431a633f42bc5cfebcd3991760b87e04b3807ec08d64427494",
-             "564c63c9e2052fb6b7e51dfe49e12cae35c53c1098c85f811c8b83c6ae050b6e", 6719),
+             "2172da11b4220b936351c7f5faead2fb65f21930c5860cacf36cd1808b12aa63", 4162),
             (HashFn::Sha256, "5c35863349d3fe2fd1d097784fb4d2499440bbac3ad8384d620ccc041585c775",
-             "49f8165344e2dccb1fee9dc49d68be8cb03a31b25c2018431aaa7a2e05b2abbb", 62442),
+             "ba9628416666e42ecf7e2fdd8e1f7f4108b2499ca1cc48c10644fa922e5a2b80", 10134),
         ];
         for (hash, pk_hex, sig_hex, counter) in pinned {
             // `b = 11` is not in `PRUNED`: a small key, quick to build.
@@ -661,11 +661,11 @@ mod tests {
         // the layered key of height 24 with 24 trees, then the layered keys of 2^24 and 2^26
         let layered = [
             (28, "52f50eb113e6c24f2bfe87df6a36a2a6344d9aea3259bde83c6c9108106fc585",
-             "4d7d7a9ae4048d68530e580b1375d674541b5cf7bccd6a6ad048e826082deea5"),
+             "02ed85f8f7fd7f3c61aea995519fe268068cd0cfabb346d2bb807a413cf86ae4"),
             (24, "c5923b02b58063ef22429eef8bdb033465b601a63de9d75d5fc38674c512d8c5",
-             "9179ed6e401c43a14e0cc2cb5213f1577e5e85e557bf2d5ed1dd45d9f6c877b4"),
+             "903f65b2560c091f2e208a60b51a3f26e4634513f8afd0dff2fbde418261c79a"),
             (26, "9e04fe17e83b6e0bc05d0a28db245311b30b16daaaa1f393843e612bb1e92c0c",
-             "f305502be6d36cb1ada0361ada6cfe557fa3d5aae8ed0b56e29269f17b48c367"),
+             "f9552f1f72284e02c953ac851861c33d4a30b43db60820bcaca7a3498f472d2e"),
         ];
         for (lifetime, pk_hex, sig_hex) in layered {
             let cfg = Config::uniform(HashFn::Keccak256, lifetime);

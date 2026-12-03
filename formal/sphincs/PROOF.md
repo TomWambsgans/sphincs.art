@@ -39,16 +39,18 @@ directory each:
 
 ## Steps
 
-0. **Secrets.** The secret of a FORS leaf and a surrogate are one derivation from the seed each, the
-   first 16 bytes of one hash (FIPS 205's PRF); the starts of chains `2t` and `2t + 1` of a WOTS+C key
-   are the two halves of one derivation, at `word2 = 2t` ([Scheme](FORS/Scheme.lean):
+0. **Secrets.** A surrogate is one derivation from the seed, the first 16 bytes of one hash (FIPS
+   205's PRF); the starts of chains `2t` and `2t + 1` of a WOTS+C key are the two halves of one
+   derivation, at `word2 = 2t`, and the secrets of the sibling leaves `2u` and `2u + 1` of FORS tree
+   `κ` the two halves of one derivation, at `word3 = κ 2^a + 2u` ([Scheme](FORS/Scheme.lean):
    `keygenDomainFields`, `Seeded.otsSecrets`, `hashHalf`, `Seeded.forsSecret`). The prepared key
    material is the 256-bit answer of `tag || S || 0x00` (its first 16 bytes are `P`) and one uniform
    256-bit value per secret, whose first 16 bytes are the secret (`SeedModel.Material`,
    [Seed/Model](FORS/Seed/Model.lean)); the answer of a derivation at its input under `P` is the value
-   of its secret, or the two secrets of its pair of chains side by side (`SeedModel.derivedOutput`).
-   Every table of answers comes from the same number of materials (one free second half per chain
-   start), so uniform material gives independent uniform answers
+   of its surrogate, or the two secrets of its pair of chains or of FORS leaves side by side
+   (`SeedModel.derivedOutput`). Every table of answers comes from the same number of materials (one
+   free second half per chain start and per FORS secret), so uniform material gives independent
+   uniform answers
    (`SeedCoupling.evalDist_derivedOutput_uniform`) and every secret reads its half back
    (`SeedModel.secret_prepared`). SK.prf, the answer of `tag || S || 0x01`, is itself a seed
    derivation and is programmed beside them as an independent uniform 256-bit value
@@ -281,7 +283,8 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
   counter search fails after 2^32 counters (`encodingAttemptLimit`); these never happen in practice.
 - The functional model recomputes tree and FORS nodes from the seed. The hash-call counts are those of
   the model; the byte inputs follow FIPS 205 and leanVM's leanSPHINCS (except for the two chain starts
-  per derivation and the digest's order, [FORS.md](FORS.md)) by source inspection; this is not a
+  and the two FORS secrets per derivation and the digest's order, [FORS.md](FORS.md)) by source
+  inspection; this is not a
   mechanized refinement of an implementation or an exact hash-trace equivalence.
 - The Rust crate ([crates/sphincs](../../crates/sphincs)) implements `Seeded.keygenFromSeed` (its
   key_gen_from_sk_seed), `Seeded.sign` and the verifier; its tests check its sizes and verification costs against
@@ -292,7 +295,8 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
 - Verification does not enforce membership in the retained subtree. The proof accounts for forgeries
   entering through a surrogate sibling.
 - The random oracle stands for the hash: its outputs are uniform 32-byte strings, of which the scheme
-  keeps 16 bytes for a tweakable hash and the derivations, and the digest all 32 bytes of each call.
+  keeps 16 bytes for a tweakable hash and a surrogate, both halves (two secrets) of a WOTS+C or FORS
+  derivation, and the digest all 32 bytes of each call.
   `Scheme/VerificationCost.lean` counts compressions on the model inputs ([FORS.md](FORS.md)).
 - Every tweakable hash input is P ‖ ADRS ‖ payload, with FIPS 205's 32-byte address
   ADRS = layer ‖ tree ‖ type ‖ key pair ‖ chain address or tree height ‖ hash address or tree index, big

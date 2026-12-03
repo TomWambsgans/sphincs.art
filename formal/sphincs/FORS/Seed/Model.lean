@@ -6,15 +6,15 @@ import FORS.Scheme.Uniform
 Seed-independent prepared key material and its exact full-output oracle programming interface.
 
 A *secret* is the start of one WOTS+C chain, the secret of one FORS leaf or a surrogate; a
-*derivation* is one hash of the seed (FIPS 205's `PRF`). The secret of a FORS leaf and a surrogate are
-one derivation each (its first 16 bytes); the starts of chains `2t` and `2t + 1` of a one-time key are
-the two 16-byte halves of one derivation.
+*derivation* is one hash of the seed (FIPS 205's `PRF`). A surrogate is one derivation (its first 16
+bytes); the starts of chains `2t` and `2t + 1` of a one-time key, and the secrets of the sibling
+leaves `2u` and `2u + 1` of a FORS tree, are the two 16-byte halves of one derivation.
 
 The material holds the 256-bit answer of the parameter derivation `tag || S || 0` (the public
 parameter is its first 16 bytes) and one 256-bit value per secret; the secret is its first 16 bytes
 (`truncateHash`), as for a scheme with one derivation per secret. The programmed answer of a
-derivation under the parameter (`derivedOutput`) is the value of its secret, or the two secrets of
-its pair of chains side by side. `SK.prf`, the answer of `tag || S || 1`, is programmed beside them,
+derivation under the parameter (`derivedOutput`) is the value of its surrogate, or the two secrets
+of its pair of chains or of FORS leaves side by side. `SK.prf`, the answer of `tag || S || 1`, is programmed beside them,
 as a separate value (`programCache`): the seed-free game never reads it. Uniform material gives
 independent uniform answers (`SeedCoupling.evalDist_derivedOutput_uniform`,
 `SeedCoupling.evalDist_prepareTable`). This module defines and verifies
@@ -42,13 +42,16 @@ noncomputable instance secretOutputsFintype : Fintype SecretOutputs := Pi.instFi
 
 /-- The derivations of the chain starts of a one-time key: one per pair of chains. -/
 abbrev OtsDerivation := Layer × TreeIndex × LeafIndex × ChainPair
+/-- The derivations of the secrets of a FORS tree: one per pair of sibling leaves. -/
+abbrev ForsDerivation := Index × FTree × FPair
 /-- The seed derivations at the public parameter: one hash each. -/
-abbrev Derivation := OtsDerivation ⊕ (ForsPosition ⊕ Fin maxLayerHeight)
+abbrev Derivation := OtsDerivation ⊕ (ForsDerivation ⊕ Fin maxLayerHeight)
 abbrev DerivedOutputs := Derivation → HashOutput
 
 instance otsDerivationDecEq : DecidableEq OtsDerivation := inferInstance
+instance forsDerivationDecEq : DecidableEq ForsDerivation := inferInstance
 instance derivationDecEq : DecidableEq Derivation :=
-  @instDecidableEqSum _ _ otsDerivationDecEq (@instDecidableEqSum _ _ forsPositionDecEq inferInstance)
+  @instDecidableEqSum _ _ otsDerivationDecEq (@instDecidableEqSum _ _ forsDerivationDecEq inferInstance)
 instance derivationFintype : Fintype Derivation := inferInstance
 noncomputable instance derivedOutputsFintype : Fintype DerivedOutputs := Pi.instFintype
 
@@ -76,13 +79,13 @@ noncomputable def sampleMaterial : ProbComp Material := do
 /-- The hash domain of a derivation. -/
 def derivationDomain : Derivation → KeygenDomain
   | .inl (lay, tree, leaf, pair) => .ots lay tree leaf pair
-  | .inr (.inl (index, κ, leaf)) => .fors index κ leaf
+  | .inr (.inl (index, κ, pair)) => .fors index κ pair
   | .inr (.inr level) => .surrogate level
 
 theorem derivationDomain_injective : Function.Injective derivationDomain := by
   intro left right h
-  rcases left with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, leaf⟩ | level <;>
-    rcases right with ⟨lay', tree', leaf', pair'⟩ | ⟨index', κ', leaf'⟩ | level' <;>
+  rcases left with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, pair⟩ | level <;>
+    rcases right with ⟨lay', tree', leaf', pair'⟩ | ⟨index', κ', pair'⟩ | level' <;>
     simp only [derivationDomain, reduceCtorEq, KeygenDomain.ots.injEq, KeygenDomain.fors.injEq,
       KeygenDomain.surrogate.injEq] at h
   · obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
@@ -92,7 +95,7 @@ theorem derivationDomain_injective : Function.Injective derivationDomain := by
 /-- The derivation of each hash domain. -/
 def derivationOf : KeygenDomain → Derivation
   | .ots lay tree leaf pair => .inl (lay, tree, leaf, pair)
-  | .fors index κ leaf => .inr (.inl (index, κ, leaf))
+  | .fors index κ pair => .inr (.inl (index, κ, pair))
   | .surrogate level => .inr (.inr level)
 
 theorem derivationDomain_derivationOf (domain : KeygenDomain) :
@@ -101,19 +104,19 @@ theorem derivationDomain_derivationOf (domain : KeygenDomain) :
 
 theorem derivationOf_derivationDomain (derivation : Derivation) :
     derivationOf (derivationDomain derivation) = derivation := by
-  rcases derivation with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, leaf⟩ | level <;> rfl
+  rcases derivation with ⟨lay, tree, leaf, pair⟩ | ⟨index, κ, pair⟩ | level <;> rfl
 
 /-- The derivation that gives a secret. -/
 def secretDerivation : SecretPosition → Derivation
   | .inl (lay, tree, leaf, chain) => .inl (lay, tree, leaf, chainPair chain)
-  | .inr (.inl p) => .inr (.inl p)
+  | .inr (.inl (index, κ, leaf)) => .inr (.inl (index, κ, leafPair leaf))
   | .inr (.inr level) => .inr (.inr level)
 
-/-- The half of its derivation that is a secret: the half of its parity for a chain start, the first
-half for a FORS secret and a surrogate. -/
+/-- The half of its derivation that is a secret: the half of its parity for a chain start and a FORS
+secret, the first half for a surrogate. -/
 def secretHalf : SecretPosition → HashOutput → Digest
   | .inl (_, _, _, chain) => hashHalf chain.val
-  | .inr (.inl _) => truncateHash
+  | .inr (.inl (_, _, leaf)) => hashHalf leaf.val
   | .inr (.inr _) => truncateHash
 
 /-- The hash domain of the derivation that gives a secret. -/
@@ -141,12 +144,32 @@ theorem chain_eq_of_odd (chain : ChainIndex) (h : ¬chain.val % 2 = 0) :
     oddChain (chainPair chain) = chain := by
   apply Fin.ext; simp only [chainPair, oddChain]; omega
 
+/-- Leaf `2u` of a FORS tree. -/
+def evenLeaf (pair : FPair) : FLeaf :=
+  ⟨2 * pair.val, by have := pair.isLt; have := two_pow_forsHeight; omega⟩
+/-- Leaf `2u + 1` of a FORS tree. -/
+def oddLeaf (pair : FPair) : FLeaf :=
+  ⟨2 * pair.val + 1, by have := pair.isLt; have := two_pow_forsHeight; omega⟩
+
+theorem leafPair_evenLeaf (pair : FPair) : leafPair (evenLeaf pair) = pair := by
+  apply Fin.ext; simp only [leafPair, evenLeaf]; omega
+
+theorem leafPair_oddLeaf (pair : FPair) : leafPair (oddLeaf pair) = pair := by
+  apply Fin.ext; simp only [leafPair, oddLeaf]; omega
+
+theorem leaf_eq_of_even (leaf : FLeaf) (h : leaf.val % 2 = 0) : evenLeaf (leafPair leaf) = leaf := by
+  apply Fin.ext; simp only [leafPair, evenLeaf]; omega
+
+theorem leaf_eq_of_odd (leaf : FLeaf) (h : ¬leaf.val % 2 = 0) : oddLeaf (leafPair leaf) = leaf := by
+  apply Fin.ext; simp only [leafPair, oddLeaf]; omega
+
 /-- Every derivation gives a secret. -/
 theorem secretDerivation_surjective : Function.Surjective secretDerivation := by
   intro derivation
   rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
   · exact ⟨.inl (lay, tree, leaf, evenChain pair), by simp only [secretDerivation, chainPair_evenChain]⟩
-  · exact ⟨.inr (.inl p), rfl⟩
+  · obtain ⟨index, κ, pair⟩ := p
+    exact ⟨.inr (.inl (index, κ, evenLeaf pair)), by simp only [secretDerivation, leafPair_evenLeaf]⟩
   · exact ⟨.inr (.inr level), rfl⟩
 
 /-! ### The two halves of a hash output -/
@@ -179,13 +202,15 @@ theorem hashHalf_odd {n : Nat} (h : ¬n % 2 = 0) (output : HashOutput) :
 
 /-! ### The answers of the derivations -/
 
-/-- The answer of each derivation: the two secrets of a pair of chains side by side, the full value
-of a FORS secret or a surrogate. -/
+/-- The answer of each derivation: the two secrets of a pair of chains or of sibling FORS leaves side
+by side, the full value of a surrogate. -/
 noncomputable def derivedOutput (outputs : SecretOutputs) : Derivation → HashOutput
   | .inl (lay, tree, leaf, pair) =>
       joinHalves (truncateHash (outputs (.inl (lay, tree, leaf, evenChain pair))))
         (truncateHash (outputs (.inl (lay, tree, leaf, oddChain pair))))
-  | .inr (.inl p) => outputs (.inr (.inl p))
+  | .inr (.inl (index, κ, pair)) =>
+      joinHalves (truncateHash (outputs (.inr (.inl (index, κ, evenLeaf pair)))))
+        (truncateHash (outputs (.inr (.inl (index, κ, oddLeaf pair)))))
   | .inr (.inr level) => outputs (.inr (.inr level))
 
 /-- **Every secret is read back from the answer of its derivation.** -/
@@ -197,15 +222,20 @@ theorem secretHalf_derivedOutput (outputs : SecretOutputs) (position : SecretPos
     by_cases h : chain.val % 2 = 0
     · rw [hashHalf_even h, truncateHash_joinHalves, chain_eq_of_even chain h]
     · rw [hashHalf_odd h, upperHash_joinHalves, chain_eq_of_odd chain h]
-  · rfl
+  · obtain ⟨index, κ, leaf⟩ := p
+    simp only [secretHalf, secretDerivation, derivedOutput]
+    by_cases h : leaf.val % 2 = 0
+    · rw [hashHalf_even h, truncateHash_joinHalves, leaf_eq_of_even leaf h]
+    · rw [hashHalf_odd h, upperHash_joinHalves, leaf_eq_of_odd leaf h]
   · rfl
 
-/-- What a table of answers requires of the value at one secret position: for a chain start, its
-first half is the half of the answer of its pair; for a FORS secret or a surrogate, it is the
+/-- What a table of answers requires of the value at one secret position: for a chain start or a
+FORS secret, its first half is the half of the answer of its pair; for a surrogate, it is the
 answer. -/
 def Compatible (table : DerivedOutputs) : SecretPosition → HashOutput → Prop
   | .inl p, value => truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))
-  | .inr (.inl p), value => value = table (.inr (.inl p))
+  | .inr (.inl p), value =>
+      truncateHash value = secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p))))
   | .inr (.inr level), value => value = table (.inr (.inr level))
 
 /-- The material that gives a table of answers is described position by position. -/
@@ -215,7 +245,7 @@ theorem derivedOutput_eq_iff (outputs : SecretOutputs) (table : DerivedOutputs) 
   · rintro rfl position
     rcases position with p | p | level
     · exact (secretHalf_derivedOutput outputs (.inl p)).symm
-    · rfl
+    · exact (secretHalf_derivedOutput outputs (.inr (.inl p))).symm
     · rfl
   · intro h
     funext derivation
@@ -227,7 +257,13 @@ theorem derivedOutput_eq_iff (outputs : SecretOutputs) (table : DerivedOutputs) 
       rw [hashHalf_even (by simp only [evenChain]; omega)] at he
       rw [hashHalf_odd (by simp only [oddChain]; omega)] at ho
       simp only [derivedOutput, he, ho, joinHalves_halves]
-    · exact h (.inr (.inl p))
+    · obtain ⟨index, κ, pair⟩ := p
+      have he := h (.inr (.inl (index, κ, evenLeaf pair)))
+      have ho := h (.inr (.inl (index, κ, oddLeaf pair)))
+      simp only [Compatible, secretHalf, secretDerivation, leafPair_evenLeaf, leafPair_oddLeaf] at he ho
+      rw [hashHalf_even (by simp only [evenLeaf]; omega)] at he
+      rw [hashHalf_odd (by simp only [oddLeaf]; omega)] at ho
+      simp only [derivedOutput, he, ho, joinHalves_halves]
     · exact h (.inr (.inr level))
 
 /-! ### Programming the cache -/

@@ -48,8 +48,9 @@ A SPHINCS-style scheme with three toggles, 30 configurations in all. Its compone
         chain steps at verification, for about 14\,700 counter tries instead of 830 when signing)
   \item the FTS key is FIPS~205's, the $k$ roots hashed by $T_k$ into 16 bytes, signed directly by WOTS$^+$C
   \item the scheme follows leanVM's leanSPHINCS~\cite{leanvm} except for two changes, made for speed: one
-        derivation gives two WOTS$^+$C chain starts (half the derivations at key generation), and the digest puts
-        the index first and the randomizer last (one compression per grinding attempt)
+        derivation gives two WOTS$^+$C chain starts or the secrets of two sibling FORS leaves (half the
+        derivations at key generation and in a FORS instance), and the digest puts the index first and the
+        randomizer last (one compression per grinding attempt)
 \end{itemize}
 
 \paragraph{The toggles.}
@@ -107,10 +108,13 @@ $\mathrm{base}_{2^b}$), and a public key is $P\concat\mathit{root}$. Also:
   \item as leanVM: $P$ and $\mathit{SK.prf}$ are $\hash(\text{tag}\concat\mathit{SK}\concat0)$ and
         $\hash(\text{tag}\concat\mathit{SK}\concat1)$, tag \texttt{leanSPHINCS}; $R_0\concat\Delta =
         \hash(\mathit{SK.prf}\concat P\concat M')$, FIPS~205's $\mathrm{PRF}_{\mathrm{msg}}$ of the framed message;
-        one PRF call per FORS secret and per surrogate
+        one PRF call per surrogate
   \item unlike leanVM, one derivation $\hash(P\concat\mathit{ADRS}\concat\mathit{SK})$, untruncated, its address
         of type 5 with chain address $2t$, gives the starts of chains $2t$ and $2t+1$ (its first and last 16
         bytes): 32 derivations per WOTS$^+$C key instead of 64
+  \item unlike leanVM, likewise for FORS: one derivation, untruncated, its address of type 6 with tree index
+        $\kappa\,2^a+2u$, gives the secrets of leaves $2u$ and $2u+1$ of tree $\kappa$ (its first and last 16
+        bytes): $2^{a-1}$ derivations per tree instead of $2^a$
   \item unlike leanVM, the digest is FIPS~205's $H_{\mathrm{msg}}$ in counter mode with the randomizer last,
         $\hash(P\concat\mathit{root}\concat m\concat\mathrm{BE}_{32}(i)\concat R)$ for its calls $i$ (leanVM puts
         $R$ first), 32 bytes each, read index first (\cref{sec:fts}). The index lies in call 0, so a grinding
@@ -195,10 +199,10 @@ thousand~\cite{hwbench}.
   \toprule
   key & lifetime & keygen & signing, 16~KiB cache & signing, 1~MiB cache \\
   \midrule
-  full ($b=24$) & $2.93\cdot10^8$ & $3.91\cdot10^9$ & $3.91\cdot10^6$ & $208\cdot10^3$ \\
-  layered ($10+7+7$) & $2.93\cdot10^8$ & $239\cdot10^3$ & $179\cdot10^3$ & $178\cdot10^3$ \\
-  pruned, $b=20$ & $2.09\cdot10^7$ & $245\cdot10^6$ & $329\cdot10^3$ & $97\cdot10^3$ \\
-  pruned, $b=12$ & $1.01\cdot10^5$ & $955\cdot10^3$ & $95\cdot10^3$ & $93\cdot10^3$ \\
+  full ($b=24$) & $2.93\cdot10^8$ & $3.91\cdot10^9$ & $3.90\cdot10^6$ & $196\cdot10^3$ \\
+  layered ($10+7+7$) & $2.93\cdot10^8$ & $239\cdot10^3$ & $167\cdot10^3$ & $166\cdot10^3$ \\
+  pruned, $b=20$ & $2.09\cdot10^7$ & $245\cdot10^6$ & $316\cdot10^3$ & $84\cdot10^3$ \\
+  pruned, $b=12$ & $1.01\cdot10^5$ & $955\cdot10^3$ & $83\cdot10^3$ & $81\cdot10^3$ \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -222,7 +226,8 @@ thousand~\cite{hwbench}.
 \end{itemize}
 
 \paragraph{Idea (adapted from PRAWNS~\cite{PRAWNS} and Riva Labs~\cite{riva}).} Every secret comes from a threshold
-PRF $F$: $t$ operators evaluate it together, $t-1$ learn nothing. A FORS secret is an output of $F$, and its leaf
+PRF $F$: $t$ operators evaluate it together, $t-1$ learn nothing. A FORS secret is an output of $F$, one per
+address (not two per evaluation as for the single signer: opening one would reveal its sibling), and its leaf
 is published. A WOTS$^+$C signature reveals chain values $x_{i,j}$, the secret hashed $j$ times, which for $j>0$ are
 not outputs of $F$, so the MPC publishes the chain values masked under $F$:
 \begin{itemize}
@@ -351,7 +356,7 @@ Labs~\cite{riva}, the device delegates it to the untrusted host, which proves it
 \begin{enumerate}
   \item in its idle time, the device prepares $p$ uniformly random instances (from its secure randomness), as in
         \cref{sec:threshold}: 16 at $h\le24$, 64 at $h=26$ and $h=28$, doubled with BLAKE2s or SHA-256 until
-        assisted signing is visibly faster than signing alone (up to 512 for a pruned key with $b=12$, 16 to 64 for a layered key;
+        assisted signing is visibly faster than signing alone (up to 256 for a pruned key with $b=12$, 16 to 64 for a layered key;
         \texttt{scripts/scheme.py}); where signing alone beats the 3~s of the STARK below, the device signs alone
   \item to sign $m$, it derives $R_0$ and $\Delta$ in one hash of its secret key and $m$, and sends $m$, $R_0$,
         $\Delta$ and the $p$ indices to the host
@@ -372,17 +377,17 @@ and proves them at 500 thousand Keccak-f permutations per second (750 thousand S
 compressions), 2.1~s with Keccak-256 (8.4~s at $h=28$).
 The device verifies the STARK: its hashing alone is about $10^4$ compressions (1.8~s with Keccak-256 at 5.8 thousand
 per second on a Ledger Nano S+~\cite{hwbench}), and we count the whole verification, optimistically, as 3~s: 5.2~s in all (12~s at $h=28$), less where more
-instances are prepared. Preparing an instance costs the device $91\cdot10^3$ Keccak-f permutations for a pruned
-key with $b=12$ and $179\cdot10^3$ for a layered one at $2^{28}$ ($358\cdot10^3$
-at $h=28$), WOTS$^+$C counter searches and the path included; the first $p$ are prepared once (about 66~min for
+instances are prepared. Preparing an instance costs the device $79\cdot10^3$ Keccak-f permutations for a pruned
+key with $b=12$ and $167\cdot10^3$ for a layered one at $2^{28}$ ($345\cdot10^3$
+at $h=28$), WOTS$^+$C counter searches and the path included; the first $p$ are prepared once (about 64~min for
 the layered key at $h=28$).
 
 \section{The few-time signature: FORS}
 \label{sec:fts}
 
 \paragraph{Trees.} FORS as in FIPS~205~\cite{FIPS205} and leanVM~\cite{leanvm}: $k$ independent trees of $2^a$
-leaves (\cref{fig:fors}). Each leaf is the hash of one secret, its
-own derivation from the secret key (type 6); each tree is hashed up to its root (type 3), and $T_k$ hashes the $k$
+leaves (\cref{fig:fors}). Each leaf is the hash of one secret; the secrets of the sibling leaves $2u$ and $2u+1$ of
+tree $\kappa$ are the two halves of one derivation from the secret key (type 6, tree index $\kappa\,2^a+2u$); each tree is hashed up to its root (type 3), and $T_k$ hashes the $k$
 roots, in tree order, into the 16-byte FTS key (type 4), which the bottom WOTS$^+$C key signs as the layers above
 sign a root.
 
@@ -449,8 +454,9 @@ is 33 to 35: two calls, the index in the first. With 19 and 23 trees of height 9
 \paragraph{Costs.} An opening is, per tree, the secret of the selected leaf and its $a$ authentication nodes:
 $16k(a+1)$ bytes, 4\,224 at $24\times10$. Verification hashes, per tree, the leaf and $a$ nodes, then $T_k$ over the
 $16k$ bytes of the roots: 268 Keccak-f permutations at $24\times10$ (271 compressions with BLAKE2s or SHA-256).
-Signing builds the instance, per tree $2^a$ secrets, $2^a$ leaves and $2^a-1$ nodes, then $T_k$: $74\cdot10^3$
-permutations at $24\times10$. Every signature has the same size and verification cost.
+Signing builds the instance, per tree $2^{a-1}$ derivations (two secrets each), $2^a$ leaves and $2^a-1$ nodes,
+then $T_k$: $62\cdot10^3$ permutations at $24\times10$ ($74\cdot10^3$ with one derivation per secret, as in leanVM). Opening a
+secret alone still costs one derivation. Every signature has the same size and verification cost.
 
 \paragraph{Parameters.} $k=24$, $a=10$ for every pruned key, so that verification does not depend on the pruning,
 and for the layered keys from $2^{28}$ on. 24 is the fewest trees for which the full key still lasts $2^{h+4}$

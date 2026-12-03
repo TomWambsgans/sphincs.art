@@ -42,13 +42,16 @@ attribute [local irreducible] firstEncoding ReferenceChoice.search encodingAttem
   Seeded.forsKey Seeded.forsOpen Seeded.treePath Seeded.otsSignFrom Seeded.signLayer
   chainWalk sequenceFin encode Seeded.treeRoot Seeded.forsNode
 
-/-- The cost of the FORS key: the root of every tree, then `T_k`. -/
-def forsKeyCost : Nat := forsTrees * (3 * 2 ^ forsHeight - 1) + 1
+/-- The cost of the FORS key: the root of every tree, then `T_k`. A root costs
+`2^(a-1) + 2^a + (2^a - 1) = 5 · 2^(a-1) - 1`: one derivation per pair of sibling leaves, the leaf
+hashes and the nodes. -/
+def forsKeyCost : Nat := forsTrees * (5 * 2 ^ (forsHeight - 1) - 1) + 1
 
-/-- The cost of opening one tree: the derivation of the opened secret, then the path nodes, a node
-at height `z` costing `3 · 2^z - 1`. -/
+/-- The cost of opening one tree: the derivation of the pair of the opened leaf (its secret and its
+sibling's), the hash of the sibling leaf (the path node at height 0), then the path nodes above, a
+node at height `z ≥ 1` costing `5 · 2^(z-1) - 1`. -/
 def treeOpenCost : Nat :=
-  1 + ∑ level : Fin forsHeight, (3 * 2 ^ level.val - 1)
+  2 + ∑ level : Fin forsHeight, if level.val = 0 then 0 else 5 * 2 ^ (level.val - 1) - 1
 
 theorem hashCalls_forsKey_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (seed : MasterSeed) :
@@ -59,11 +62,17 @@ theorem hashCalls_treeOpen_exact (f : QueryImpl HashSpec Id) (parameter : Public
     (index : Index) (κ : FTree) (leaf : FLeaf) (seed : MasterSeed) :
     hashCalls f (Seeded.treeOpen parameter index κ leaf seed : OracleComp HashSpec TreeOpening) =
       treeOpenCost := by
-  rw [Seeded.treeOpen, hashCalls_bind, Seeded.forsSecret, hashCalls_deriveKey, hashCalls_bind,
-    hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero, treeOpenCost]
+  simp only [Seeded.treeOpen, hashCalls_bind, hashCalls_deriveOutput, forsLeafHash,
+    hashCalls_tweakableHash, hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero, treeOpenCost]
+  rw [← Nat.add_assoc]
   congr 1
   refine Finset.sum_congr rfl fun level _ => ?_
-  exact hashCalls_forsNode f parameter index κ seed _ _ (Nat.le_of_lt level.isLt)
+  by_cases h0 : level.val = 0
+  · simp only [h0, ↓reduceIte, hashCalls_pure]
+  · simp only [h0, ↓reduceIte]
+    have h := hashCalls_forsNode f parameter index κ seed (level.val - 1)
+      (Nat.xor (leaf.val / 2 ^ level.val) 1) (by have := level.isLt; omega)
+    rwa [Nat.sub_add_cancel (by omega)] at h
 
 /-- Opening FORS costs `k` tree openings. -/
 theorem hashCalls_forsOpen_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)

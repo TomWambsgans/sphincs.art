@@ -49,7 +49,8 @@ pub const FORS_TREE: u8 = 3;
 pub const FORS_ROOTS: u8 = 4;
 /// The seed derivation of two chain starts, `2t` and `2t + 1`: the chain address is `2t`.
 pub const WOTS_PRF: u8 = 5;
-/// The seed derivation of a FORS secret: the tree index is `κ 2^a + s` for leaf `s` of tree `κ`.
+/// The seed derivation of the secrets of two sibling FORS leaves, `2u` and `2u + 1` of tree `κ`: the tree
+/// index is `κ 2^a + 2u`.
 pub const FORS_PRF: u8 = 6;
 /// The WOTS+C encoding (leanVM's type 7).
 pub const WOTS_ENC: u8 = 7;
@@ -313,8 +314,8 @@ fn th_full(pp: &Pp, tw: &Tweak, parts: &[&[u8]]) -> [u8; 32] {
     hasher.finalize()
 }
 
-/// Two chain starts for one derivation: the two 16-byte halves of the untruncated hash of
-/// `P | ADRS | payload`.
+/// Two secrets for one derivation (two WOTS+C chain starts, or two sibling FORS leaves): the two 16-byte
+/// halves of the untruncated hash of `P | ADRS | payload`.
 pub fn th_pair(pp: &Pp, tw: &Tweak, payload: &[u8]) -> [Digest; 2] {
     let out = th_full(pp, tw, &[payload]);
     [out[..N].try_into().unwrap(), out[N..].try_into().unwrap()]

@@ -31,8 +31,9 @@ layer counted from the bottom, the tree, the type, the key pair, the chain addre
 the hash address or tree index) and the payload; types 0 to 6 are FIPS 205's, 7 is the WOTS+C
 encoding, 11 the surrogate. The key derivations, the randomizer and the digest calls have no address,
 as in leanVM's leanSPHINCS. The layout is leanVM's leanSPHINCS (PK.seed and SK.prf from the seed,
-FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts are derived two
-per hash (32 derivations per one-time key), the digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
+FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts and the FORS
+secrets are derived two per hash (32 derivations per one-time key, `2^(a-1)` per FORS tree), the
+digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
 randomizer last, and the digest puts the index first, so that a grinding attempt is one hash and
 P ‖ root ‖ m one SHA-256 or BLAKE2s block per message ([FORS.md](FORS.md)). The signer derives R0 and the step δ from
 one randomizer hash H(SK.prf ‖ P ‖ M') per message and tries R0, R0 + δ, R0 + 2δ, … until the digest

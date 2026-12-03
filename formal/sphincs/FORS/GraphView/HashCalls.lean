@@ -8,8 +8,9 @@ section
 /-! Exact hash-call counts (`hashCalls`) of the honest seeded computations on a fixed answer
 function: wrappers, chains, one-time keys, tree and FORS nodes, encodings, message digests and
 signing attempts. The 64 chain starts of a one-time key are 32 seed derivations, two per derivation: a
-one-time key costs `32 + 64 · 3 = 224` calls; a FORS secret is its own derivation: a FORS leaf costs 2
-(its derivation and its hash). -/
+one-time key costs `32 + 64 · 3 = 224` calls. The secrets of two sibling FORS leaves are one
+derivation too: a FORS node at height `z ≥ 1` costs `2^(z-1) + 2^z + (2^z - 1) = 5 · 2^(z-1) - 1`
+(its derivations, leaf hashes and nodes), a lone leaf 2 (its derivation and its hash). -/
 
 open OracleComp OracleSpec
 
@@ -113,16 +114,23 @@ theorem hashCalls_treeNode (f : QueryImpl HashSpec Id) (parameter : PublicParame
       rw [pow_succ]
       omega
 
-/-- A FORS node at tree level `level` costs `3 · 2^level - 1` calls: per leaf a derivation and a
-hash, and the nodes above. -/
+/-- A FORS leaf alone costs 2 calls: the derivation of its pair and its hash. -/
+theorem hashCalls_forsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
+    (index : Index) (κ : FTree) (seed : MasterSeed) (node : Nat) :
+    hashCalls f (Seeded.forsNode parameter index κ seed 0 node : OracleComp HashSpec Digest) = 2 := by
+  simp only [Seeded.forsNode, Seeded.forsSecret, hashCalls_bind, hashCalls_deriveOutput,
+    hashCalls_pure, forsLeafHash, hashCalls_tweakableHash]
+
+/-- A FORS node at tree level `level + 1` costs `5 · 2^level - 1` calls: `2^level` derivations (one
+per pair of sibling leaves), `2^(level + 1)` leaf hashes and the `2^(level + 1) - 1` nodes above. -/
 theorem hashCalls_forsNode (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
-    (index : Index) (κ : FTree) (seed : MasterSeed) (level node : Nat) (hlevel : level ≤ forsHeight) :
-    hashCalls f (Seeded.forsNode parameter index κ seed level node : OracleComp HashSpec Digest) =
-      3 * 2 ^ level - 1 := by
+    (index : Index) (κ : FTree) (seed : MasterSeed) (level node : Nat) (hlevel : level < forsHeight) :
+    hashCalls f (Seeded.forsNode parameter index κ seed (level + 1) node : OracleComp HashSpec Digest) =
+      5 * 2 ^ level - 1 := by
   induction level generalizing node with
   | zero =>
-      rw [Seeded.forsNode, hashCalls_bind, Seeded.forsSecret, hashCalls_deriveKey, forsLeafHash,
-        hashCalls_tweakableHash]
+      simp only [Nat.zero_add, Seeded.forsNode, hashCalls_bind, hashCalls_deriveOutput, forsLeafHash,
+        hashCalls_tweakableHash, dif_pos (show 0 < forsHeight by omega)]
       rfl
   | succ level ih =>
       rw [Seeded.forsNode, hashCalls_bind, hashCalls_bind, dif_pos (by omega), hashCalls_tweakableHash,
@@ -131,16 +139,18 @@ theorem hashCalls_forsNode (f : QueryImpl HashSpec Id) (parameter : PublicParame
       rw [pow_succ]
       omega
 
-/-- Building the FORS key costs `k (3 · 2^a - 1) + 1` hash calls: the root of each of the `k` trees,
-then `T_k`. -/
+/-- Building the FORS key costs `k (5 · 2^(a-1) - 1) + 1 = k (2^(a-1) + 2^a + 2^a - 1) + 1` hash
+calls: the root of each of the `k` trees, then `T_k`. -/
 theorem hashCalls_forsKey (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (seed : MasterSeed) :
     hashCalls f (Seeded.forsKey parameter index seed : OracleComp HashSpec ForsKey) =
-      forsTrees * (3 * 2 ^ forsHeight - 1) + 1 := by
+      forsTrees * (5 * 2 ^ (forsHeight - 1) - 1) + 1 := by
   have hroot (κ : FTree) :
       hashCalls f (Seeded.forsNode parameter index κ seed forsHeight 0 : OracleComp HashSpec Digest) =
-        3 * 2 ^ forsHeight - 1 :=
-    hashCalls_forsNode f parameter index κ seed forsHeight 0 le_rfl
+        5 * 2 ^ (forsHeight - 1) - 1 := by
+    have h := hashCalls_forsNode f parameter index κ seed (forsHeight - 1) 0
+      (by have := Params.forsHeight_ge; omega)
+    rwa [Nat.sub_add_cancel (by have := Params.forsHeight_ge; omega)] at h
   rw [Seeded.forsKey, hashCalls_bind, hashCalls_sequenceFin, forsRootsHash, hashCalls_tweakableHash]
   simp only [hroot, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 

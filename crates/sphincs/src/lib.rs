@@ -11,8 +11,9 @@
 //! to `n = 16` bytes: with Keccak-256 the full 32-byte address `ADRS` (FIPS 205's SHAKE layout), with
 //! SHA-256 and BLAKE2s a cached block of `P`, then the 22-byte compressed address `ADRSc` (its SHA2
 //! layout). The key derivations, the randomizer and the message digest have no address, after leanVM's
-//! leanSPHINCS, with two changes for speed: one derivation gives two WOTS+C chain starts, and the
-//! digest puts the index first and the randomizer last, so that a grinding attempt is one compression.
+//! leanSPHINCS, with two changes for speed: one derivation gives two secrets (two WOTS+C chain starts, or
+//! the secrets of two sibling FORS leaves), and the digest puts the index first and the randomizer last,
+//! so that a grinding attempt is one compression.
 //! Every hash call goes through the module `hash`, which also counts compressions
 //! (thread-local) so tests can check the note's costs.
 

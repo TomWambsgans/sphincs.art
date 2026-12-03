@@ -249,10 +249,10 @@ noncomputable local instance : SampleableType DerivedOutputs := derivedOutputsSa
 
 /-! ### Uniform material gives uniform derivation answers
 
-The answer of a derivation is made of the first halves of the material at its two chain starts (or is
-the material at a FORS secret or a surrogate), and distinct derivations read distinct positions.
-Each table of answers therefore comes from the same number of materials: one free second half per
-chain start. -/
+The answer of a derivation is made of the first halves of the material at its two chain starts or
+its two FORS secrets (or is the material at a surrogate), and distinct derivations read distinct
+positions. Each table of answers therefore comes from the same number of materials: one free second
+half per chain start and per FORS secret. -/
 
 /-- The hash outputs with a given first half: one per second half. The count is the same for every
 first half. (It is kept as a variable below: a closed count such as `2^128` as the cardinality of a
@@ -280,7 +280,7 @@ theorem card_filter_truncateHash (value : Digest)
 outputs per first half. -/
 def fiberSize (count : ℕ) : SecretPosition → ℕ
   | .inl _ => count
-  | .inr (.inl _) => 1
+  | .inr (.inl _) => count
   | .inr (.inr _) => 1
 
 instance compatibleDecidable (table : DerivedOutputs) (position : SecretPosition) (value : HashOutput) :
@@ -288,7 +288,8 @@ instance compatibleDecidable (table : DerivedOutputs) (position : SecretPosition
   match position with
   | .inl p => inferInstanceAs
       (Decidable (truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))))
-  | .inr (.inl p) => inferInstanceAs (Decidable (value = table (.inr (.inl p))))
+  | .inr (.inl p) => inferInstanceAs
+      (Decidable (truncateHash value = secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p))))))
   | .inr (.inr level) => inferInstanceAs (Decidable (value = table (.inr (.inr level))))
 
 theorem card_compatible (count : ℕ)
@@ -302,11 +303,8 @@ theorem card_compatible (count : ℕ)
     rw [← hcount (secretHalf (.inl p) (table (secretDerivation (.inl p))))]
     exact congrArg Finset.card (Finset.filter_congr fun value _ => Iff.rfl)
   · simp only [fiberSize]
-    rw [Finset.card_eq_one]
-    refine ⟨table (.inr (.inl p)), ?_⟩
-    ext value
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-    exact Iff.rfl
+    rw [← hcount (secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p)))))]
+    exact congrArg Finset.card (Finset.filter_congr fun value _ => Iff.rfl)
   · simp only [fiberSize]
     rw [Finset.card_eq_one]
     refine ⟨table (.inr (.inr level)), ?_⟩
@@ -332,7 +330,7 @@ theorem card_fiber_derivedOutput (count : ℕ)
 
 /-- **The secrets are still independent and uniform.** The answers of the derivations, read off
 uniform material, are a uniform table: one uniform 256-bit answer per derivation. Conversely, the
-two halves of an answer are the secrets of its pair of chains, so uniform independent answers of
+two halves of an answer are the secrets of its pair of chains or FORS leaves, so uniform independent answers of
 distinct derivations give independent uniform secrets. -/
 theorem evalDist_derivedOutput_uniform :
     𝒟[derivedOutput <$> ($ᵗ SecretOutputs : ProbComp SecretOutputs)] =

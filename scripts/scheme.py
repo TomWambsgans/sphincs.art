@@ -19,8 +19,8 @@ compressed (ADRSc, 22 B):
 The digest is FIPS 205's H_msg in counter mode with the randomizer last and the index first: every call is
 P || root || m || BE32(i) || R, whose first 64 bytes are one SHA-256/BLAKE2s block absorbed once per message,
 and the index lies in call 0, so a grinding attempt costs one compression with every hash. The WOTS+C encoding
-ends with its counter: a counter costs one compression, with every hash. One derivation gives two WOTS+C chain
-starts (the two halves of its output).
+ends with its counter: a counter costs one compression, with every hash. One derivation gives two secrets (the two
+halves of its output): two WOTS+C chain starts, or the secrets of two sibling FORS leaves.
 
 The lifetimes are the ones proved in Lean (the PARAMS and LAYERED tables of
 formal/sphincs/scripts/fors_certificates.py) and, for comparison, the cover attack they are measured against
@@ -147,7 +147,7 @@ class Costs:
         # after leanVM's: PRF_msg over SK.prf || PK.seed || M' (93 bytes), PK.seed and SK.prf hashed from
         # SK.seed (44 bytes each); H_msg in 84-byte calls PK.seed || PK.root || M || BE32(i) || R, whose first
         # 64 bytes are absorbed once per message (one SHA-256/BLAKE2s block), then one compression per call;
-        # one derivation per two WOTS+C chains
+        # one derivation per two WOTS+C chains (and per two sibling FORS leaves, fts_sign)
         self.rnd = H.cost(93)
         self.digest_state, self.digest = 64 // H.block, H.cost(64 % H.block + 20)
         self.wots_derive = V // 2 * self.derive
@@ -156,7 +156,8 @@ class Costs:
         # FIPS 205's FORS: k trees hashed up to their roots, then T_k over the k roots, the 16-byte key
         k, a = fts
         self.roots = c(k * N)
-        self.fts_sign = k * (2**a * self.derive + 2**a * self.step + (2**a - 1) * self.node) + self.roots
+        # one derivation per two sibling leaves (the two halves of its output)
+        self.fts_sign = k * (2 ** (a - 1) * self.derive + 2**a * self.step + (2**a - 1) * self.node) + self.roots
         self.fts_verify = k * (self.step + a * self.node) + self.roots
 
     def fors_digest_bytes(self, h, shape):

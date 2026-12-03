@@ -2,8 +2,9 @@
 //!
 //! An instance has `k` trees of height `a` ([`Config::k`], [`Config::a`]): 24 trees of height 10, or
 //! 19 and 23 trees of height 9 for the layered keys of the lifetimes `2^24` and `2^26` ([`UNIFORM`]).
-//! A leaf hashes a secret, every secret its own derivation from the seed (FIPS 205's `fors_skGen`); a
-//! tree is hashed up to its root, and the FORS key is `T_k` over the `k` roots, one 16-byte hash
+//! A leaf hashes a secret; one derivation from the seed gives the secrets of two sibling leaves, `2u`
+//! and `2u + 1`, the two halves of its output (FIPS 205's `fors_skGen` takes one per hash); a tree is
+//! hashed up to its root, and the FORS key is `T_k` over the `k` roots, one 16-byte hash
 //! (FIPS 205's `fors_pkFromSig`), which the bottom WOTS+C key signs. The digest picks a leaf in every
 //! tree; the opening reveals its secret and its path.
 //!
@@ -29,9 +30,15 @@ fn node_tweak(inst: &OtsKey, a: usize, c: usize, z: usize, j: usize) -> Tweak {
     inst.tweak(FORS_TREE).word2(z as u32).word3(((c << (a - z)) + j) as u32)
 }
 
-/// `fors_skGen`: the secret of leaf `s` of tree `c`, `PRF` at tree index `c 2^a + s`.
+/// The secrets of the sibling leaves `2u` and `2u + 1` of tree `c`: the two halves of one derivation,
+/// `P | ADRS(FORS_PRF, tree index c 2^a + 2u) | S`.
+pub fn fors_secret_pair(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, u: usize) -> [Digest; 2] {
+    th_pair(pp, &inst.tweak(FORS_PRF).word3(((c << a) + 2 * u) as u32), master)
+}
+
+/// The secret of leaf `s` of tree `c`: its half of its pair's derivation.
 pub fn fors_secret(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, s: usize) -> Digest {
-    th(pp, &inst.tweak(FORS_PRF).word3(((c << a) + s) as u32), master)
+    fors_secret_pair(pp, master, inst, a, c, s / 2)[s & 1]
 }
 
 /// Leaf `s` of tree `c`: `F` of its secret.
@@ -56,7 +63,7 @@ pub fn fors_open(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, leaves
         .iter()
         .enumerate()
         .map(|(c, &s)| {
-            let secrets: Vec<Digest> = (0..1 << a).map(|t| fors_secret(pp, master, inst, a, c, t)).collect();
+            let secrets: Vec<Digest> = (0..1 << (a - 1)).flat_map(|u| fors_secret_pair(pp, master, inst, a, c, u)).collect();
             let mut levels = vec![secrets.iter().enumerate().map(|(t, secret)| fors_leaf(pp, inst, a, c, t, secret)).collect::<Vec<_>>()];
             for z in 1..=a {
                 let below = &levels[z - 1];
@@ -92,7 +99,7 @@ pub fn fors_recover(pp: &Pp, inst: &OtsKey, a: usize, leaves: &[usize], opening:
 mod tests {
     use super::*;
 
-    /// An instance of 24 trees of height 10 costs `24 * (3 * 2^10 - 1) + 1` calls (per tree `2^a`
+    /// An instance of 24 trees of height 10 costs `24 * (2^9 + 2^11 - 1) + 1` calls (per tree `2^(a-1)`
     /// derivations, `2^a` leaves and `2^a - 1` nodes, then `T_k`), and an opening costs per tree a leaf
     /// and `a` nodes, then `T_k`, to recover.
     #[test]
@@ -106,12 +113,15 @@ mod tests {
             let leaves: Vec<usize> = (0..k).map(|t| (t * 97 + 5) % (1 << a)).collect();
             let before = Counted::start();
             let (key, opening) = fors_open(&pp, &master, &inst, a, &leaves);
-            let per_tree = (1u64 << a) * (c(MASTER_SECRET_LEN) + c(N)) + ((1u64 << a) - 1) * c(2 * N);
+            let per_tree = (1u64 << (a - 1)) * c(MASTER_SECRET_LEN) + (1u64 << a) * c(N) + ((1u64 << a) - 1) * c(2 * N);
             assert_eq!(before.spent(), k as u64 * per_tree + c(k * N), "{hash:?}");
             if hash == HashFn::Keccak256 {
-                assert_eq!(before.spent(), (k * (3 * 1024 - 1) + 1 + 3) as u64, "T_k over 24 roots is 4 permutations");
+                assert_eq!(before.spent(), (k * (512 + 2 * 1024 - 1) + 1 + 3) as u64, "T_k over 24 roots is 4 permutations");
             }
             assert!(opening.iter().all(|tree| tree.path.len() == a));
+            for (c, (tree, &s)) in opening.iter().zip(&leaves).enumerate() {
+                assert_eq!(tree.secret, fors_secret(&pp, &master, &inst, a, c, s), "the opened secret, tree {c}");
+            }
 
             let before = Counted::start();
             assert_eq!(fors_recover(&pp, &inst, a, &leaves, &opening), key);
@@ -140,7 +150,7 @@ mod tests {
             fors_open(&pp, &[9u8; MASTER_SECRET_LEN], &inst, FORS_HEIGHT, &leaves);
         });
         let distinct: std::collections::BTreeSet<_> = addresses.iter().collect();
-        assert_eq!(addresses.len(), FORS_TREES * (3 * 1024 - 1) + 1);
+        assert_eq!(addresses.len(), FORS_TREES * (512 + 2 * 1024 - 1) + 1);
         assert_eq!(distinct.len(), addresses.len());
     }
 }

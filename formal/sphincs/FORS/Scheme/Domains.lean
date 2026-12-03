@@ -120,10 +120,12 @@ theorem deriveFields_injective : Function.Injective keygenDomainFields := by
     have := ofNat_inj_of_lt (w := 32) (a := 2 * pair.val) (b := 2 * pair'.val)
       (by omega) (by omega) hpair
     cases leaf_ofNat_injective hleaf; cases Fin.ext (show pair.val = pair'.val by omega); rfl
-  · rename_i index κ leaf index' κ' leaf'
+  · rename_i index κ pair index' κ' pair'
     obtain ⟨rfl, -, hword3⟩ := instanceFields_inj h
-    obtain ⟨rfl, hleaf⟩ := forsTreeIndex_ofNat_injective (height := 0) (by simp) (by simp) hword3
-    cases Fin.ext hleaf; rfl
+    have := pair.isLt; have := pair'.isLt; have := two_pow_forsHeight
+    obtain ⟨rfl, hpair⟩ := forsTreeIndex_ofNat_injective (height := 0)
+      (by simp only [Nat.sub_zero]; omega) (by simp only [Nat.sub_zero]; omega) hword3
+    cases Fin.ext (show pair.val = pair'.val by omega); rfl
   · rename_i level level'
     have hlevel := congrArg TweakFields.word2 h
     have := totalHeight_le_28; have := maxLayerHeight_le

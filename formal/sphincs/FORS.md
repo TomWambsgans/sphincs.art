@@ -2,9 +2,9 @@
 
 `FORS` (`lakefile.toml`, namespace `FORS`) is the Lean library of leanSPHINCS: a hypertree of WOTS+C
 keys with FORS as the few-time signature, with leanVM's leanSPHINCS layout (`P` and SK.prf from the
-seed, FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts are derived
-two per hash, and the digest puts the randomizer last in its calls and the index first in its bytes,
-so that a grinding attempt is one hash. This file documents the scheme as the library models it
+seed, FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts and the
+FORS secrets are derived two per hash, and the digest puts the randomizer last in its calls and the
+index first in its bytes, so that a grinding attempt is one hash. This file documents the scheme as the library models it
 ([Scheme.lean](FORS/Scheme.lean)); the proof route is in [PROOF.md](PROOF.md).
 
 ## The hypertree
@@ -40,10 +40,13 @@ of a height so that verification does not depend on it (24 is the fewest trees w
 reaches the `2^(h+4)` signatures of each lifetime), except the layered keys of the lifetimes `2^24`
 and `2^26`, both at `h = 24`: 19 and 23 trees of height 9, the fewest of height 9 whose certificate
 reaches `2^24` and `2^26` (18 trees do not even reach `2^24` in the cover attack). A leaf is the hash of one
-secret, and every FORS secret is its own derivation from the seed, FIPS 205's PRF truncated to 16
-bytes (`forsSecret`); so is every surrogate. The 64 chain starts of a WOTS+C key are 32 derivations,
-two per hash: the derivation at `WOTS_PRF` with `word2 = 2t` gives chain `2t` (its first 16 bytes) and
-chain `2t + 1` (its last 16 bytes) (`otsSecrets`, `hashHalf`).
+secret, and the secrets are derived from the seed two per hash (FIPS 205's PRF, untruncated): the
+derivation of the pair of sibling leaves `(2u, 2u + 1)` of tree `κ`, at `FORS_PRF` with
+`word3 = κ 2^a + 2u` (`KeygenDomain.fors`, `leafPair`), gives leaf `2u` its first 16 bytes and leaf
+`2u + 1` its last 16 bytes (`forsSecret`, `hashHalf`). Likewise the 64 chain starts of a WOTS+C key are
+32 derivations: the derivation at `WOTS_PRF` with `word2 = 2t` gives chain `2t` (its first 16 bytes)
+and chain `2t + 1` (its last 16 bytes) (`otsSecrets`). A surrogate is one derivation, its first 16
+bytes.
 
 Every tree is hashed up to its root (levels `1 .. a`), and the few-time key of an instance is
 T_k of the `k` roots, one 16-byte hash (FIPS 205's fors_pkFromSig): `ForsKey` is a `Digest`,
@@ -63,8 +66,8 @@ randomizer and the digest have no address (next section). A FORS address is at l
 205's split of the index at the bottom layer: tree `idx >> h_bottom` (`instanceTree`), key pair
 `idx mod 2^h_bottom` (`instanceKeypair`), the bottom WOTS+C key that signs the instance's key
 (`instanceFields`). FORS_TREE carries the height `z` (0 for a leaf) in `word2` and the tree index
-`κ 2^(a - z) + j` in `word3` (`forsTreeIndex`); FORS_PRF carries `κ 2^a + s`, the leaf `s`, in
-`word3`. The address bytes determine the fields (`fieldBytes_injective`), the fields determine the
+`κ 2^(a - z) + j` in `word3` (`forsTreeIndex`); FORS_PRF carries `κ 2^a + 2u`, the first leaf of
+the pair `u`, in `word3`. The address bytes determine the fields (`fieldBytes_injective`), the fields determine the
 call among the in-range ones
 (`hashFields_injective`, `HashDomain.InRange`: a node index below `2^(a - z)` at height `z`, which
 every call of the scheme has; `deriveFields_injective`), and the types separate the seed derivations
@@ -73,10 +76,13 @@ from the verifier's hashes (`derive_tag_ne_hash_tag`).
 An opening is one secret and its path of `a` nodes per tree, the siblings at heights `0 .. a - 1`,
 the last one the other child of the root, so the signature carries `k` openings of `16 (a + 1)`
 bytes (`signature_size`). The verifier folds all `a` levels of every tree and hashes the `k` roots
-with T_k. The signer computes an instance's FORS key in `forsKeyCost = k (3 · 2^a - 1) + 1`
-hashes (per tree `2^a` derivations, `2^a` leaves and `2^a - 1` nodes, then T_k) and opens one tree in
-`treeOpenCost` (the derivation of the opened secret, then a path node at height `z` in
-`3 · 2^z - 1`).
+with T_k. The signer computes an instance's FORS key in
+`forsKeyCost = k (2^(a-1) + 2^a + 2^a - 1) + 1` hashes (per tree `2^(a-1)` derivations, one per pair
+of sibling leaves, `2^a` leaves and `2^a - 1` nodes, then T_k; `hashCalls_forsKey`), 61,417 for 24
+trees of height 10, and opens one tree in `treeOpenCost = 5 · 2^(a-1) - a - 2` (2,548 for `a = 10`):
+the derivation of the opened leaf's pair, which gives its secret and its sibling's, the sibling's
+hash (the path node at height 0), then a path node at height `z ≥ 1` in `5 · 2^(z-1) - 1`
+(`hashCalls_treeOpen_exact`).
 
 **Verification cost** (`Scheme/VerificationCost.lean`, `Configurations.lean`). A tweakable model
 input of `n` bytes costs `n / 136 + 1` Keccak-f permutations; SHA-256 and BLAKE2s take FIPS 205's SHA2
@@ -134,8 +140,9 @@ Their lengths are not those of a tweakable input (`48 + payload`: 64, 68, 80, `4
 `randomizerHashInput_length`, `messageDigestInput_ne_tweakable`, `messageDigestInput_ne_keygen`).
 The signature is the randomizer, the `k` openings, then per layer from the bottom up the 4-byte
 big-endian counter, the 64 chain values and the path (`serializeSignature`, `serializeLayer`). The
-layout is leanVM's leanSPHINCS except for the two chain starts per derivation and the digest's order
-(next section), so the scheme no longer gives leanVM's keys and signatures byte for byte.
+layout is leanVM's leanSPHINCS except for the two chain starts and the two FORS secrets per
+derivation and the digest's order (next section), so the scheme no longer gives leanVM's keys and
+signatures byte for byte.
 
 ## The digest
 

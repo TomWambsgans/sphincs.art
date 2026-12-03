@@ -11,8 +11,10 @@ height `h` of which the key keeps a subtree of `2^b` leaves (`numLayers = 1`, `b
 one height (`lowerHeight`, at least 6) and whose key builds the top layer only (`b = h`). The few-time
 signature under every bottom leaf is **FORS** with `k = forsTrees` trees of height `a = forsHeight`:
 
-* a FORS leaf is the hash of a secret, and every FORS secret is its own derivation from the seed
-  (FIPS 205's `PRF`, truncated to 16 bytes);
+* a FORS leaf is the hash of a secret, and the secrets are derived two per hash: the derivation of
+  the pair of sibling leaves `(2u, 2u + 1)` of tree `κ` (FIPS 205's `PRF` at `FORS_PRF` with
+  `word3 = κ 2^a + 2u`, untruncated) gives leaf `2u` its first 16 bytes and leaf `2u + 1` its last
+  16 bytes;
 * a tree is hashed up to its root (levels `1 .. a`), and the FORS key of an instance is
   `T_k(root_0 || ... || root_{k-1})`, one 16-byte hash of the `k` roots (FIPS 205's `fors_pkFromSig`);
 * the digest is FIPS 205's `H_msg` in counter mode with the randomizer last: the calls
@@ -44,8 +46,8 @@ randomizer `SK.prf || P || M'` (93 bytes, FIPS 205's `PRF_msg` with `M'` pure SL
 under the tag); and the digest calls `P || root || m || BE32(i) || R` (84 bytes). Their lengths are
 not those of a tweakable input (`48 + payload`: 64, 68, 80, `48 + 16 k` and 1072) nor of each other,
 which separates them. The layout is leanVM's leanSPHINCS except for three changes: the WOTS+C chain
-starts are derived two per hash, the digest calls put the randomizer last, and the digest puts the
-index first.
+starts and the FORS secrets are derived two per hash, the digest calls put the randomizer last, and
+the digest puts the index first.
 
 The model is one random oracle on these inputs. Keccak-256 hashes them as they are (FIPS 205's SHAKE
 instance); SHA-256 and BLAKE2s hash a tweakable input's `P` in a cached block, then the compressed
@@ -196,6 +198,8 @@ abbrev FTree := Fin forsTrees
 abbrev FLeaf := Fin (2 ^ forsHeight)
 /-- A level of a FORS tree above the leaves, `1 .. a` (the root), as `level - 1`. -/
 abbrev FLevel := Fin forsHeight
+/-- A pair of sibling leaves `(2u, 2u + 1)` of a FORS tree, `u < 2^(a - 1)`: one seed derivation. -/
+abbrev FPair := Fin (2 ^ (forsHeight - 1))
 
 /-- The height of a layer: `h - 6 (d - 1)` at the top, 6 below. -/
 def layerHeight (lay : Layer) : Nat := if lay.val = 0 then maxLayerHeight else lowerHeight
@@ -459,23 +463,37 @@ def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : 
 def chainPair (chain : ChainIndex) : ChainPair :=
   ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; omega⟩
 
+theorem two_pow_forsHeight : 2 ^ forsHeight = 2 * 2 ^ (forsHeight - 1) := by
+  have := Params.forsHeight_ge
+  rw [← pow_succ']
+  congr 1
+  omega
+
+/-- The pair of sibling leaves a FORS leaf belongs to: `u = s / 2` for leaf `s`. -/
+def leafPair (leaf : FLeaf) : FPair :=
+  ⟨leaf.val / 2, by have := leaf.isLt; have := two_pow_forsHeight; omega⟩
+
+/-- The pair of the leaves `2 node` and `2 node + 1` (mod `2^a`): the pair below the node `node` at
+height 1. -/
+def pairOfNat (node : Nat) : FPair :=
+  ⟨node % 2 ^ (forsHeight - 1), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+
 /-- The seed derivations (FIPS 205's `PRF`), one hash each: `ots` gives the starts of the chains
-`2t` and `2t + 1` of the one-time key at a leaf (the two halves of its 32 bytes), `fors` the secret of
-one leaf of tree `κ` of instance `idx` and `surrogate` a surrogate sibling of the pruned top layer
-(their first 16 bytes). -/
+`2t` and `2t + 1` of the one-time key at a leaf, `fors` the secrets of the leaves `2u` and `2u + 1`
+of tree `κ` of instance `idx` (the two halves of its 32 bytes), and `surrogate` a surrogate sibling
+of the pruned top layer (its first 16 bytes). -/
 inductive KeygenDomain where
   | ots (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (pair : ChainPair)
-  | fors (index : Index) (κ : FTree) (leaf : FLeaf)
+  | fors (index : Index) (κ : FTree) (pair : FPair)
   | surrogate (level : Fin maxLayerHeight)
 deriving DecidableEq
 
 /-- The addresses of the seed derivations: `WOTS_PRF = 5` (key pair the leaf, `word2 = 2t` the first
-chain of the pair),
-`FORS_PRF = 6` (the instance, `word3` the tree index `κ 2^a + s` of leaf `s`), `SURROGATE = 11` (`word2`
-the level). -/
+chain of the pair), `FORS_PRF = 6` (the instance, `word3` the tree index `κ 2^a + 2u` of the first
+leaf of the pair), `SURROGATE = 11` (`word2` the level). -/
 def keygenDomainFields : KeygenDomain → TweakFields
   | .ots lay tree leaf pair => treeFields 5 lay tree leaf (2 * pair.val) 0
-  | .fors index κ leaf => instanceFields 6 index 0 (forsTreeIndex κ 0 leaf.val)
+  | .fors index κ pair => instanceFields 6 index 0 (forsTreeIndex κ 0 (2 * pair.val))
   | .surrogate level => globalFields 11 level 0
 
 /-- `P || ADRS || S`, FIPS 205's `PRF(PK.seed, SK.seed, ADRS)` (80 bytes). -/
@@ -837,14 +855,13 @@ def keptPosition (parameter : PublicParameter) (lay : Layer) : Nat :=
 
 end Pruning
 
-/-- One seed derivation (FIPS 205's `PRF`), its first 16 bytes: the secret of a FORS leaf or a
-surrogate. -/
+/-- One seed derivation (FIPS 205's `PRF`), its first 16 bytes: a surrogate. -/
 def deriveKey {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m Digest := do
   return truncateHash (← Concrete.oracleHash (keygenHashInput parameter domain seed))
 
-/-- One seed derivation, all 32 bytes: the starts of two chains of a one-time key are its two
-halves. -/
+/-- One seed derivation, all 32 bytes: the starts of two chains of a one-time key, or the secrets of
+two sibling FORS leaves, are its two halves. -/
 def deriveOutput {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m HashOutput :=
   Concrete.oracleHash (keygenHashInput parameter domain seed)
@@ -977,23 +994,39 @@ open Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- The secret of one FORS leaf (FIPS 205's `fors_skGen`): its own seed derivation. -/
+/-- The secret of one FORS leaf (FIPS 205's `fors_skGen`, two per derivation): the half of its
+parity of the derivation of its pair of sibling leaves, the first 16 bytes for leaf `2u`, the last 16
+for leaf `2u + 1`. -/
 def forsSecret (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
-    (seed : MasterSeed) : m Digest :=
-  deriveKey parameter (.fors index κ leaf) seed
+    (seed : MasterSeed) : m Digest := do
+  let output ← deriveOutput parameter (.fors index κ (leafPair leaf)) seed
+  return hashHalf leaf.val output
 
-/-- A node of a FORS tree at tree level `level` (FIPS 205's `fors_node`): a leaf hashes its secret. -/
+/-- A node of a FORS tree at tree level `level` (FIPS 205's `fors_node`): a leaf hashes its secret,
+and a node at height 1 derives the secrets of its two leaves once, from the derivation of their
+pair. -/
 def forsNode (parameter : PublicParameter) (index : Index) (κ : FTree) (seed : MasterSeed) :
     Nat → Nat → m Digest
   | 0, node => do
       let leaf : FLeaf := ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
       let secret ← forsSecret parameter index κ leaf seed
       forsLeafHash parameter index κ leaf secret
-  | level + 1, node => do
-      let left ← forsNode parameter index κ seed level (2 * node)
-      let right ← forsNode parameter index κ seed level (2 * node + 1)
-      if hlevel : level < forsHeight then
-        tweakableHash parameter (.forsNode index κ ⟨level, hlevel⟩
+  | 1, node => do
+      let output ← deriveOutput parameter (.fors index κ (pairOfNat node)) seed
+      let left ← forsLeafHash parameter index κ
+        ⟨2 * node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (truncateHash output)
+      let right ← forsLeafHash parameter index κ
+        ⟨(2 * node + 1) % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (upperHash output)
+      if hlevel : 0 < forsHeight then
+        tweakableHash parameter (.forsNode index κ ⟨0, hlevel⟩
+          ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) (nodePayload left right)
+      else
+        pure 0
+  | level + 2, node => do
+      let left ← forsNode parameter index κ seed (level + 1) (2 * node)
+      let right ← forsNode parameter index κ seed (level + 1) (2 * node + 1)
+      if hlevel : level + 1 < forsHeight then
+        tweakableHash parameter (.forsNode index κ ⟨level + 1, hlevel⟩
           ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) (nodePayload left right)
       else
         pure 0
@@ -1003,14 +1036,22 @@ def forsKey (parameter : PublicParameter) (index : Index) (seed : MasterSeed) : 
   let roots ← sequenceFin fun κ => forsNode parameter index κ seed forsHeight 0
   forsRootsHash parameter index roots
 
+/-- The sibling leaf `s xor 1` of a FORS leaf `s`: the other leaf of its pair. -/
+def siblingLeaf (leaf : FLeaf) : FLeaf :=
+  ⟨Nat.xor leaf.val 1 % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+
 /-- The opening of one tree at a leaf (FIPS 205's `fors_sign`): the secret and the sibling at every
-height `0 .. a - 1`, the last one the other child of the root. -/
+height `0 .. a - 1`, the last one the other child of the root. One derivation gives the secret and
+its sibling's, whose hash is the sibling at height 0. -/
 def treeOpen (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (seed : MasterSeed) : m TreeOpening := do
-  let secret ← forsSecret parameter index κ leaf seed
+  let output ← deriveOutput parameter (.fors index κ (leafPair leaf)) seed
+  let sibling ← forsLeafHash parameter index κ (siblingLeaf leaf)
+    (hashHalf (siblingLeaf leaf).val output)
   let path ← sequenceFin fun level : Fin forsHeight =>
-    forsNode parameter index κ seed level.val (Nat.xor (leaf.val / 2 ^ level.val) 1)
-  return ⟨secret, path⟩
+    if level.val = 0 then pure sibling
+    else forsNode parameter index κ seed level.val (Nat.xor (leaf.val / 2 ^ level.val) 1)
+  return ⟨hashHalf leaf.val output, path⟩
 
 /-- `Fts.sign`: the opening of every tree. -/
 def forsOpen (parameter : PublicParameter) (index : Index) (leaves : FTree → FLeaf)
