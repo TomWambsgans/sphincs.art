@@ -5,7 +5,9 @@ import FORS.ScanSigner.LoopWalk
 /-! The scan signer `R = R0 + i δ` in the interpreted lazy run: from a start, the weight of the signed
 pair is at most the walk value of `LoopWalk` over the digest cache of the message (cached landed
 pairs are hits, cached rejected ones are misses, the others are fresh and land with probability
-`landing`). Averaged over the uniform start this is the selection law of the scan signer. -/
+`landing`). Averaged over the uniform start this is the selection law of the scan signer.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -34,8 +36,8 @@ theorem nextRand_pow (half : Randomness) (j : ℕ) (ρ : Randomness) :
       push_cast
       ring
 
-/-- The scan does not return to a randomizer within `2^128` steps. -/
-theorem nextRand_pow_ne (half ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < 2 ^ 128) :
+/-- The scan does not return to a randomizer within `2^D` steps. -/
+theorem nextRand_pow_ne (half ρ : Randomness) (j : ℕ) (h0 : 0 < j) (hj : j < 2 ^ digestBits) :
     (nextRand half ^ j) ρ ≠ ρ := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
   have h := walk_iterate_ne half ρ i hj
@@ -324,7 +326,7 @@ theorem scan_boundW
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         W out.1.1 out.2 ≤ (if out.1.1.isSome then (pcache parameter data message out.2 ρ).elim 0
           (pairWeight parameter data message reference gf gp ρ) else 0)) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ digestBits → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =

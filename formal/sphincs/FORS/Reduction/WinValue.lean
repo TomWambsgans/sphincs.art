@@ -339,8 +339,10 @@ noncomputable instance ltableSampleable : SampleableType Det.LTable := Sampleabl
 
 /-- **Averaging the derived base randomizers.** For a program that never repeats a request, the
 deterministic game whose base randomizers are uniform and whose step halves are those of `data`
-wins (within budget) at most as often as the fresh-randomizer game. -/
-theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : PublicData) :
+wins (within budget) at most as often as the fresh-randomizer game. The step halves are ones that a
+randomizer output holds (`hsteps`: no condition at 16 bytes). -/
+theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) :
     ∀ (M : OracleComp AdvSpec Forgery) (S : List Message) (L : QueryLog SigningSpec), NoRepeat M S → ∀ b,
       ∑' lows, Pr[= lows | ($ᵗ Det.LTable : ProbComp Det.LTable)] *
           val g c E (advDet parameter data (Det.joinTable lows data.steps) M L) b ≤
@@ -369,7 +371,7 @@ theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : Pub
           intro low lows
           rw [Det.joinTable_update]
           unfold Det.signCostDet
-          rw [Function.update_self, Det.truncateHash_joinHalves, Det.upperHash_joinHalves]
+          rw [Function.update_self, Det.truncateHash_joinHalves, Det.upperHash_joinHalves, hsteps m]
           exact bind_congr fun r => advDet_update parameter data (next r) (S ++ [m]) _ _ m _ (hrest r)
             (List.mem_append_right _ (List.mem_singleton_self m))
         simp_rw [hloc]
@@ -594,7 +596,8 @@ theorem memo_game_le (parameter : PublicParameter) (data : PublicData) (rnd : De
   exact memo_le g c parameter data rnd _ Memo.emptyRecord [] []
     ⟨fun m σ h => by simp [Memo.emptyRecord] at h, fun e => Iff.rfl, le_rfl⟩ b'
 
-theorem avg_game (parameter : PublicParameter) (data : PublicData) (adversary : Adversary)
+theorem avg_game (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) (adversary : Adversary)
     (hnr : adversary.NoRepeat) (b : ℕ) :
     ∑' lows, Pr[= lows | ($ᵗ Det.LTable : ProbComp Det.LTable)] *
         val g c (· = true) (Det.costGameDet parameter data (Det.joinTable lows data.steps) adversary) b ≤
@@ -602,12 +605,13 @@ theorem avg_game (parameter : PublicParameter) (data : PublicData) (adversary : 
   unfold Det.costGameDet costGame
   refine val_bind_le_avg g c _ _ _ _ _ (fun _ _ b' => ?_) b
   simp only [costRestDet_eq, costRest_eq]
-  exact avg_advDet g c _ parameter data _ [] [] (hnr _) b'
+  exact avg_advDet g c _ parameter data hsteps _ [] [] (hnr _) b'
 
 /-- **Deterministic randomizers, memoized and averaged.** With uniform base randomizers and the step
 halves of `data`, the deterministic game of any adversary wins (within budget) at most as often as
 the fresh-randomizer game of its memoizing version. -/
-theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary : Adversary)
+theorem win_avg_le (parameter : PublicParameter) (data : PublicData)
+    (hsteps : ∀ m, Det.clipHigh (data.steps m) = data.steps m) (adversary : Adversary)
     (hnr : (Memo.memoAdv adversary).NoRepeat) (b : ℕ) :
     Pr[Reduce.Win | do
         let lows ← ($ᵗ Det.LTable : ProbComp Det.LTable)
@@ -620,6 +624,6 @@ theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary 
             (Memo.memoAdv adversary)) b :=
       ENNReal.tsum_le_tsum fun lows => mul_le_mul' le_rfl
         (memo_game_le g c parameter data _ adversary b)
-    _ ≤ _ := avg_game g c parameter data _ hnr b
+    _ ≤ _ := avg_game g c parameter data hsteps _ hnr b
 
 end FORS.Security.DetValue

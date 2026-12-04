@@ -249,48 +249,48 @@ noncomputable local instance : SampleableType DerivedOutputs := derivedOutputsSa
 
 /-! ### Uniform material gives uniform derivation answers
 
-The answer of a derivation is made of the first halves of the material at its two chain starts or
-its two FORS secrets (or is the material at a surrogate), and distinct derivations read distinct
-positions. Each table of answers therefore comes from the same number of materials: one free second
-half per chain start and per FORS secret. -/
+At 16 bytes the answer of a derivation is made of the first halves of the material at its two chain
+starts or its two FORS secrets (or is the material at a surrogate); at 20 and 24 bytes it is the
+material at its one secret. Distinct derivations read distinct positions. Each table of answers
+therefore comes from the same number of materials (`fiberSize`): at 16 bytes one free second half per
+chain start and per FORS secret, above exactly one. -/
 
-/-- The hash outputs with a given first half: one per second half. The count is the same for every
-first half. (It is kept as a variable below: a closed count such as `2^128` as the cardinality of a
-type must never be evaluated.) -/
+/-- The hash outputs with given first `n` bytes: one per value of the other `32 - n` bytes. The
+count is the same for every first part. (It is kept as a variable below: a closed count such as
+`2^128` as the cardinality of a type must never be evaluated.) -/
 theorem card_filter_truncateHash (value : Digest)
     [DecidablePred fun output : HashOutput => truncateHash output = value] :
     (Finset.univ.filter fun output : HashOutput => truncateHash output = value).card =
-      (Finset.univ : Finset Digest).card := by
+      (Finset.univ : Finset (BitVec (hashOutputBits - digestBits))).card := by
   have h : (Finset.univ.filter fun output : HashOutput => truncateHash output = value) =
-      (Finset.univ : Finset Digest).map
-        ⟨joinHalves value, fun left right heq => by
-          have := congrArg upperHash heq
-          rwa [upperHash_joinHalves, upperHash_joinHalves] at this⟩ := by
+      (Finset.univ : Finset (BitVec (hashOutputBits - digestBits))).map
+        ⟨fun high => (splitHashOutputEquiv digestBits digestBits_le_output).symm (value, high),
+          fun left right heq =>
+            (Prod.mk.inj ((splitHashOutputEquiv digestBits digestBits_le_output).symm.injective
+              heq)).2⟩ := by
     ext output
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
       Function.Embedding.coeFn_mk]
     constructor
     · rintro rfl
-      exact ⟨upperHash output, joinHalves_halves output⟩
+      exact ⟨(splitHashOutput digestBits output).2,
+        (splitHashOutputEquiv digestBits digestBits_le_output).symm_apply_apply output⟩
     · rintro ⟨high, rfl⟩
-      exact truncateHash_joinHalves value high
+      exact congrArg Prod.fst
+        ((splitHashOutputEquiv digestBits digestBits_le_output).apply_symm_apply (value, high))
   rw [h, Finset.card_map]
 
 /-- The number of values a table of answers allows at one secret position, with `count` hash
-outputs per first half. -/
+outputs per first half: at 16 bytes the second half of a secret's value is free, at 20 and 24 bytes
+the value is the answer of its derivation. -/
 def fiberSize (count : ℕ) : SecretPosition → ℕ
-  | .inl _ => count
-  | .inr (.inl _) => count
+  | .inl _ => if secretsPerHash = 2 then count else 1
+  | .inr (.inl _) => if secretsPerHash = 2 then count else 1
   | .inr (.inr _) => 1
 
-instance compatibleDecidable (table : DerivedOutputs) (position : SecretPosition) (value : HashOutput) :
-    Decidable (Compatible table position value) :=
-  match position with
-  | .inl p => inferInstanceAs
-      (Decidable (truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))))
-  | .inr (.inl p) => inferInstanceAs
-      (Decidable (truncateHash value = secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p))))))
-  | .inr (.inr level) => inferInstanceAs (Decidable (value = table (.inr (.inr level))))
+noncomputable instance compatibleDecidable (table : DerivedOutputs) (position : SecretPosition)
+    (value : HashOutput) : Decidable (Compatible table position value) :=
+  Classical.propDecidable _
 
 theorem card_compatible (count : ℕ)
     (hcount : ∀ value : Digest,
@@ -298,19 +298,41 @@ theorem card_compatible (count : ℕ)
     (table : DerivedOutputs) (position : SecretPosition) :
     (Finset.univ.filter fun value : HashOutput => Compatible table position value).card =
       fiberSize count position := by
-  rcases position with p | p | level
-  · simp only [fiberSize]
-    rw [← hcount (secretHalf (.inl p) (table (secretDerivation (.inl p))))]
-    exact congrArg Finset.card (Finset.filter_congr fun value _ => Iff.rfl)
-  · simp only [fiberSize]
-    rw [← hcount (secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p)))))]
-    exact congrArg Finset.card (Finset.filter_congr fun value _ => Iff.rfl)
-  · simp only [fiberSize]
-    rw [Finset.card_eq_one]
-    refine ⟨table (.inr (.inr level)), ?_⟩
-    ext value
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-    exact Iff.rfl
+  by_cases hs : secretsPerHash = 2
+  · rcases position with p | p | level
+    · simp only [fiberSize, if_pos hs]
+      rw [← hcount (secretHalf (.inl p) (table (secretDerivation (.inl p))))]
+      exact congrArg Finset.card (Finset.filter_congr fun value _ => by
+        simp only [Compatible, if_pos hs])
+    · simp only [fiberSize, if_pos hs]
+      rw [← hcount (secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p)))))]
+      exact congrArg Finset.card (Finset.filter_congr fun value _ => by
+        simp only [Compatible, if_pos hs])
+    · simp only [fiberSize]
+      rw [Finset.card_eq_one]
+      refine ⟨table (.inr (.inr level)), ?_⟩
+      ext value
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+      exact Iff.rfl
+  · rcases position with p | p | level
+    · simp only [fiberSize, if_neg hs]
+      rw [Finset.card_eq_one]
+      refine ⟨table (secretDerivation (.inl p)), ?_⟩
+      ext value
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton, Compatible,
+        if_neg hs]
+    · simp only [fiberSize, if_neg hs]
+      rw [Finset.card_eq_one]
+      refine ⟨table (secretDerivation (.inr (.inl p))), ?_⟩
+      ext value
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton, Compatible,
+        if_neg hs]
+    · simp only [fiberSize]
+      rw [Finset.card_eq_one]
+      refine ⟨table (.inr (.inr level)), ?_⟩
+      ext value
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+      exact Iff.rfl
 
 /-- Every table of answers comes from the same number of materials. -/
 theorem card_fiber_derivedOutput (count : ℕ)

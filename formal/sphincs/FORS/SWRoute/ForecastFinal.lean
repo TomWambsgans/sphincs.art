@@ -4,13 +4,14 @@ import FORS.SWRoute.ForecastDom
 /-! **The tail account of the own-cell near forecast, closed** (WP-F, CORE-P's WP-F CONTRACT):
 `xs_bound` with its per-query input `hexc` discharged by the domination `excPay_le_psi`:
 
-  `ν · XS … ∅ … (ofReal m) M [] q' start [] [] 0 ≤ ofReal (q' / 2^128 · Pb)`   under `ForecastTail m q' Pb`. -/
+  `ν · XS … ∅ … (ofReal m) M [] q' start [] [] 0 ≤ ofReal (q' / 2^D · Pb)`   under `ForecastTail m q' Pb`. -/
 
 open OracleComp OracleSpec ENNReal NNReal
 
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
@@ -33,7 +34,7 @@ theorem xs_bound_closed (K : Ctx) (data : PublicData) {A : Type} (model : Hidden
     (M : OracleComp (OracleWorld + SigningSpec) Forgery) (hnr : NoRepeat M []) (hsb : SignBound M signatureLimit)
     (known : HiddenReveal.Knowledge Coordinate) (hknown : ∀ i κ l, known (Coordinate.fors i κ l 0) = none) :
     ν * XS K data.root data wbar ∅ model (ENNReal.ofReal m) M [] q' (DebtState.start K.initial known) [] [] 0 ≤
-      ENNReal.ofReal ((q' : ℝ) / 2 ^ 128 * Pb) :=
+      ENNReal.ofReal ((q' : ℝ) / 2 ^ digestBits * Pb) :=
   xs_bound K data model wbar m Pb q' hFT hwbar hH hcalls hparse hkind hclean hfail hout hfair hQ hlam0 M hnr hsb
     known hknown
     (fun tp s P Ms L d k x hH' hw hP hM hL hk hθ hn0 hrate hcoin hkn =>

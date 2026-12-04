@@ -306,19 +306,21 @@ theorem boundaryPosition_value (parameter : PublicParameter) (surrogates : Fin m
   simp only [boundaryPosition, boundary, Nat.sub_add_cancel hpositive, level.isLt,
     ↓reduceDIte, hlay, htree, hlower, and_self, ↓reduceIte]
 
-/-- Full outputs at the boundary retain exactly the seed-derived low 128 bits. -/
+/-- Full outputs at the boundary retain exactly the seed-derived low `digestBits` bits. -/
 def initialLabels (parameter : PublicParameter) (surrogates : Fin maxLayerHeight → Digest) :
     CanonicalGraphLabels := fun position =>
   match boundary parameter surrogates position with
   | none => 0
-  | some value => (0 : BitVec 128) ++ value
+  | some value => value.setWidth hashOutputBits
 
 theorem initialLabels_boundary (parameter : PublicParameter) (surrogates : Fin maxLayerHeight → Digest)
     (position : Position) (value : Digest) (hboundary : boundary parameter surrogates position = some value) :
     truncateHash (initialLabels parameter surrogates position) = value := by
   simp only [initialLabels, hboundary]
-  change ((0 : BitVec 128) ++ value).extractLsb' 0 128 = value
-  exact BitVec.extractLsb'_append_eq_right
+  apply BitVec.eq_of_toNat_eq
+  simp only [truncateHash, BitVec.extractLsb'_toNat, BitVec.toNat_setWidth, Nat.shiftRight_zero]
+  rw [Nat.mod_eq_of_lt (lt_of_lt_of_le value.isLt (Nat.pow_le_pow_right (by decide)
+    digestBits_le_output)), Nat.mod_eq_of_lt value.isLt]
 
 /-- The precise address extracted from an outside-subtree forgery has one surrogate target
 and no exempt canonical input in the retained graph. -/

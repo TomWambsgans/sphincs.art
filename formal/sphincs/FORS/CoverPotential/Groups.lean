@@ -5,7 +5,9 @@ import FORS.ScanSigner.Group
 /-! The groups of the unsigned messages in the virtual future of the scan signer. Every message with
 cached digests acts on a base function by its group operator (`LoopWalk.grp`, over the randomizers
 of the message, the statuses read from the cache); the virtual future of a term is the groups of the
-live messages applied to the one-coin virtual future of the future pairs. -/
+live messages applied to the one-coin virtual future of the future pairs.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -247,7 +249,7 @@ theorem creations_one {U : Finset View} {land : ℝ≥0∞} (G : List View → �
 
 /-- **One digest query, one term.** The block of a new pair of a listed message is read: in the mean
 the groups applied to the virtual future are paid by one more future pair, provided the coin `w`
-pays `(2 − landing)/2^128` through the mass that the group of the message leaves on the identity. -/
+pays `(2 − landing)/2^D` through the mass that the group of the message leaves on the identity. -/
 theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ≥0∞} (hf : Monotone' f) (hfin : ∀ D, f D ≠ ⊤)
     (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none) (excl : Pair → Prop)
     (Ms : List Message) (hMs : Ms.Nodup) (hp : p.1 ∈ Ms)
@@ -295,7 +297,7 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
       from funext hleft, pairE_landed parameter Fh Cm]
   have hstep := probe_step (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hXmono hXfin d
-    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num))) w hw
+    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj digestAttemptLimit_lt)) w hw
     (fun v => if excl p then 0 else {v}) (fun v => by split_ifs <;> simp) hrate
   refine le_trans hstep (le_of_eq ?_)
   -- the right-hand side through the group of the message
@@ -336,7 +338,7 @@ theorem scan_bound_comb
     (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter data m ρ call) = none)
     (hkind : ∀ ρ call, tg.kind (GraphView.pblk parameter data m ρ call) = .none)
     (s : State) (hinv : PairInv parameter data m s)
-    (gf : View → ℝ≥0∞) (gp : Randomness → View → ℝ≥0∞) (attempts : ℕ) (hA : attempts ≤ 2 ^ 128)
+    (gf : View → ℝ≥0∞) (gp : Randomness → View → ℝ≥0∞) (attempts : ℕ) (hA : attempts ≤ 2 ^ digestBits)
     (budget : ℕ) (start : Randomness) :
     ∑' out, Pr[= out | interp tg initial model (signCostSourceLoop parameter data m (data.step m) attempts start) budget s] *
         (freshNewWeight parameter data m s gf out + outWeight parameter data m s 0 gp out) ≤
@@ -526,7 +528,7 @@ theorem sign_term (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter d
     rw [ENNReal.tsum_mul_left, tsum_fintype]
     refine mul_le_mul' le_rfl (Finset.sum_le_sum fun start _ => ?_)
     exact scan_bound_comb tg initial model parameter data m hparse hkind s hinv gf gp digestAttemptLimit
-      (by unfold digestAttemptLimit; norm_num) budget start
+      digestAttemptLimit_le budget start
   have hsum : ∑' out, Pr[= out | interp tg initial model
         ((liftM ($ᵗ Randomness : ProbComp Randomness) : OracleComp CostSpec Randomness) >>= fun start =>
           signCostSourceLoop parameter data m (data.step m) digestAttemptLimit start) budget s] *

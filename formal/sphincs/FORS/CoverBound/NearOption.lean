@@ -121,15 +121,16 @@ theorem hNearOf_eq (q : ℕ) :
   unfold hNearOf hTermO excessW
   simp only [tsub_zero]
 
-/-- **The near H-term for every budget `q ≤ qtop`, from a checked table and certificate.** -/
-theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHeight = b)
+/-- **The near H-term for every budget `q ≤ qtop`, from a checked table and certificate**, at the digest
+size of the parameter set (the rate check `checkRateD digestBits` of `Checkers/Levels.lean`). -/
+theorem hNearOf_leD (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHeight = b)
     (hk : forsTrees = k) (ha : forsHeight = a) (hN : signatureLimit = N)
-    (t : PoisT) (o : OptN) (hr : checkRate H b N qtop t = true) (ht : checkPT t = true)
+    (t : PoisT) (o : OptN) (hr : checkRateD digestBits H b N qtop t = true) (ht : checkPT t = true)
     (ho : checkOptN H k a t o = true) (q : ℕ)
     (hq : q ≤ qtop) : hNearOf q ≤ ENNReal.ofReal ((2 ^ b * o.En : ℚ) : ℝ) := by
   obtain ⟨-, hl, hleaf, -, -, hEn⟩ := checkOptN_parts ho
   set w := wbarOf q with hwdef
-  have hw1 : w ≤ 1 := wbar_le_one q (fair_of_rate H b N qtop t hr hH hb q hq)
+  have hw1 : w ≤ 1 := wbar_le_one q (fair_of_rateD H b N qtop t hr hH hb q hq)
   have hlw : landing * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' ForsPrice.landing_le_one hw1)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
   set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
@@ -152,7 +153,7 @@ theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHe
     push_cast
     calc (signatureLimit : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((landing * w).toReal / 2 ^ b)
         = (signatureLimit : ℝ) / 2 ^ b + (q : ℝ) * (landing * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := rate_le_tableF H b N qtop t hr hH hb hN q hq
+      _ ≤ _ := rate_le_tableFD H b N qtop t hr hH hb hN q hq
   rw [hNearOf_eq]
   refine le_trans (hTermO_near_le w landing hw1 ForsPrice.landing_le_one signatureLimit q
     (fun n => ENNReal.ofReal (leafQ o.nt o.Jn n : ℝ)) (leaf_sepGood hleaf)
@@ -172,5 +173,14 @@ theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHe
           rw [ENNReal.ofReal_of_nonpos hE.le, mul_zero, ENNReal.ofReal_of_nonpos]
           push_cast
           exact mul_nonpos_of_nonneg_of_nonpos (by positivity) hE.le
+
+/-- **The near H-term for every budget `q ≤ qtop`** at 16 bytes, for the rate check of
+`Checkers/Covers.lean`. -/
+theorem hNearOf_le [Digest128] (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHeight = b)
+    (hk : forsTrees = k) (ha : forsHeight = a) (hN : signatureLimit = N)
+    (t : PoisT) (o : OptN) (hr : checkRate H b N qtop t = true) (ht : checkPT t = true)
+    (ho : checkOptN H k a t o = true) (q : ℕ)
+    (hq : q ≤ qtop) : hNearOf q ≤ ENNReal.ofReal ((2 ^ b * o.En : ℚ) : ℝ) :=
+  hNearOf_leD H b k a N qtop hH hb hk ha hN t o ((checkRateD_digestBits H b N qtop t).trans hr) ht ho q hq
 
 end FORS.Security.H0

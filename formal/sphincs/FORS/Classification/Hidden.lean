@@ -19,11 +19,11 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
 def HiddenPredecessor (trace : List HashInput) : Prop :=
   ∃ (index : ChainIndex) (step : ChainStep), step.val < (reference index).val ∧
     tweakableHashInput parameter (.chain lay tree leaf index step)
-      (bytesLE 16 (honestChain f parameter lay tree leaf index (secret index) step.val)) ∈ trace
+      (bytesLE hashBytes (honestChain f parameter lay tree leaf index (secret index) step.val)) ∈ trace
 
 def ChainOutputMatch (trace : List HashInput) : Prop :=
   ∃ (index : ChainIndex) (step : ChainStep) (payload : Digest),
-    tweakableHashInput parameter (.chain lay tree leaf index step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf index step) (bytesLE hashBytes payload) ∈ trace ∧
     ChainHit f parameter lay tree leaf index (secret index) step.val step.isLt payload
 
 theorem contact_hidden_or_output (trace : List HashInput) (index : ChainIndex)
@@ -64,7 +64,7 @@ def HiddenSecretQuery (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (seed : MasterSeed) (revealed : Disclosures) (trace : List HashInput) : Prop :=
   ∃ (index : Index) (κ : FTree) (leaf : FLeaf), leaf ∉ revealed index κ ∧
     tweakableHashInput parameter (.forsLeaf index κ leaf)
-      (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed leaf)) ∈ trace
+      (bytesLE hashBytes (Completeness.forsSecretValue f parameter index κ seed leaf)) ∈ trace
 
 /-- A canonical opening outside the disclosure coverage hashes an unrevealed honest secret during
 the actual verification. The disclosure table can depend on the whole past. -/

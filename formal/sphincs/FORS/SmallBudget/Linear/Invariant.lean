@@ -2,7 +2,9 @@ import FORS.SmallBudget.Linear.FreshAnswer
 
 /-! The invariant of the linear potential, the steps that do not store a fresh answer (reveals,
 canonical continuations, guesses at cached inputs, cached reads), and the closing arithmetic of
-each input class under the numeric conditions. -/
+each input class under the numeric conditions.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -17,27 +19,62 @@ set_option maxRecDepth 10000
 set_option linter.unusedSectionVars false
 attribute [local instance] Classical.propDecidable
 
-/-- The numeric conditions on the plain rate `ρ`, for `x = total / 2^128`. -/
+/-- The numeric conditions on the plain rate `ρ`, for `x = total / 2^D`. Their constants are those of the
+WOTS+C code: a codeword has at most `numChains - 1` unit neighbours at one chain and
+`neighborBound = numChains (numChains - 1)` in all (4032, 66 and 64 for 64 chains). -/
 structure Numeric (ρ x : ℝ) : Prop where
   low : 3 / 2 ≤ ρ
   high : ρ ≤ 2
-  enc : 1 + 4032 * (2 - ρ) * x ≤ ρ
-  contact : 1 + 66 * x ≤ ρ
-  small : 64 * x ≤ 1
+  enc : 1 + (neighborBound : ℝ) * (2 - ρ) * x ≤ ρ
+  contact : 1 + ((numChains : ℝ) + 2) * x ≤ ρ
+  small : (numChains : ℝ) * x ≤ 1
 
-theorem ν_eq_ofReal : ν = ENNReal.ofReal ((2 : ℝ) ^ 128)⁻¹ := by
+/-- One unit per unit of budget fits under the plain rate. -/
+theorem Numeric.one_add_le {ρ x : ℝ} (h : Numeric ρ x) (hx : 0 ≤ x) : 1 + x ≤ ρ := by
+  have hv0 : (0 : ℝ) ≤ (numChains : ℝ) := Nat.cast_nonneg _
+  nlinarith [h.contact, mul_nonneg hv0 hx]
+
+/-- **The numeric conditions from their values at a chain bound `v ≥ numChains`**: the constants
+`v (v - 1)`, `v + 2`, `v` of the checkers (`checkSmallFD`) in place of those of the code. -/
+theorem Numeric.of_chainBound {v : ℕ} (hv : numChains ≤ v) {ρ x : ℝ} (hx : 0 ≤ x) (hlow : 3 / 2 ≤ ρ)
+    (hhigh : ρ ≤ 2) (henc : 1 + ((v * (v - 1) : ℕ) : ℝ) * (2 - ρ) * x ≤ ρ)
+    (hcontact : 1 + ((v + 2 : ℕ) : ℝ) * x ≤ ρ) (hsmall : (v : ℝ) * x ≤ 1) : Numeric ρ x where
+  low := hlow
+  high := hhigh
+  enc := by
+    have hnb : ((neighborBound : ℕ) : ℝ) ≤ ((v * (v - 1) : ℕ) : ℝ) :=
+      Nat.cast_le.2 (Nat.mul_le_mul hv (Nat.sub_le_sub_right hv 1))
+    have h2 : 0 ≤ (2 - ρ) * x := mul_nonneg (by linarith) hx
+    have h3 : (neighborBound : ℝ) * ((2 - ρ) * x) ≤ ((v * (v - 1) : ℕ) : ℝ) * ((2 - ρ) * x) :=
+      mul_le_mul_of_nonneg_right hnb h2
+    calc 1 + (neighborBound : ℝ) * (2 - ρ) * x = 1 + (neighborBound : ℝ) * ((2 - ρ) * x) := by ring
+      _ ≤ 1 + ((v * (v - 1) : ℕ) : ℝ) * ((2 - ρ) * x) := by linarith
+      _ = 1 + ((v * (v - 1) : ℕ) : ℝ) * (2 - ρ) * x := by ring
+      _ ≤ ρ := henc
+  contact := by
+    have hc : (numChains : ℝ) + 2 ≤ ((v + 2 : ℕ) : ℝ) := by
+      have : ((numChains + 2 : ℕ) : ℝ) ≤ ((v + 2 : ℕ) : ℝ) := Nat.cast_le.2 (by omega)
+      simpa using this
+    have h3 : ((numChains : ℝ) + 2) * x ≤ ((v + 2 : ℕ) : ℝ) * x := mul_le_mul_of_nonneg_right hc hx
+    linarith
+  small := by
+    have hc : (numChains : ℝ) ≤ (v : ℝ) := Nat.cast_le.2 hv
+    have h3 : (numChains : ℝ) * x ≤ (v : ℝ) * x := mul_le_mul_of_nonneg_right hc hx
+    linarith
+
+theorem ν_eq_ofReal : ν = ENNReal.ofReal ((2 : ℝ) ^ digestBits)⁻¹ := by
   rw [ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num)]
   simp [ν]
 
-theorem budget_ofReal (y : ℕ) : (y : ℝ≥0∞) * ν = ENNReal.ofReal ((y : ℝ) / 2 ^ 128) := by
+theorem budget_ofReal (y : ℕ) : (y : ℝ≥0∞) * ν = ENNReal.ofReal ((y : ℝ) / 2 ^ digestBits) := by
   rw [ν_eq_ofReal, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _), div_eq_mul_inv]
 
 theorem budget_le_x {y total : ℕ} (hy : y ≤ total) :
-    (y : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 128) := by
+    (y : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ digestBits) := by
   rw [budget_ofReal]
   exact ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right (by exact_mod_cast hy) (by positivity))
 
-theorem payment_eq (ρ : ℝ) : ENNReal.ofReal (ρ / 2 ^ 128) = ν * ENNReal.ofReal ρ := by
+theorem payment_eq (ρ : ℝ) : ENNReal.ofReal (ρ / 2 ^ digestBits) = ν * ENNReal.ofReal ρ := by
   rw [ν_eq_ofReal, div_eq_mul_inv, mul_comm, ENNReal.ofReal_mul (by positivity)]
 
 theorem mul_ofReal_le {Y : ℝ≥0∞} {x c : ℝ} (hY : Y ≤ ENNReal.ofReal x) (hx : 0 ≤ x) (_hc : 0 ≤ c) :
@@ -50,38 +87,44 @@ section Arith
 variable {ρ x : ℝ} (hN : Numeric ρ x) (hx : 0 ≤ x) {Y : ℝ≥0∞} (hY : Y ≤ ENNReal.ofReal x)
 include hN hx hY
 
-theorem arith_contact : 1 + Y * (ENNReal.ofReal (2 - ρ) + 64) ≤ ENNReal.ofReal ρ := by
-  have h64 : ENNReal.ofReal (2 - ρ) + 64 = ENNReal.ofReal (66 - ρ) := by
-    rw [show (64 : ℝ≥0∞) = ENNReal.ofReal 64 by simp, ← ENNReal.ofReal_add (by linarith [hN.high]) (by norm_num)]
-    ring_nf
+theorem arith_contact : 1 + Y * (ENNReal.ofReal (2 - ρ) + numChains) ≤ ENNReal.ofReal ρ := by
+  have hv0 : (0 : ℝ) ≤ (numChains : ℝ) := Nat.cast_nonneg _
+  have h64 : ENNReal.ofReal (2 - ρ) + (numChains : ℝ≥0∞) = ENNReal.ofReal ((numChains : ℝ) + 2 - ρ) := by
+    rw [← ENNReal.ofReal_natCast (numChains), ← ENNReal.ofReal_add (by linarith [hN.high]) hv0]
+    congr 1
+    ring
   rw [h64]
-  calc 1 + Y * ENNReal.ofReal (66 - ρ) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (66 - ρ)) :=
+  calc 1 + Y * ENNReal.ofReal ((numChains : ℝ) + 2 - ρ) ≤
+        ENNReal.ofReal 1 + ENNReal.ofReal (x * ((numChains : ℝ) + 2 - ρ)) :=
         add_le_add (by simp) (mul_ofReal_le hY hx (by linarith [hN.high]))
-    _ = ENNReal.ofReal (1 + x * (66 - ρ)) := (ENNReal.ofReal_add (by norm_num)
+    _ = ENNReal.ofReal (1 + x * ((numChains : ℝ) + 2 - ρ)) := (ENNReal.ofReal_add (by norm_num)
         (mul_nonneg hx (by linarith [hN.high]))).symm
     _ ≤ _ := ENNReal.ofReal_le_ofReal (by nlinarith [hN.contact, hN.low])
 
 theorem arith_pair : 1 + Y ≤ ENNReal.ofReal ρ := by
   calc 1 + Y ≤ ENNReal.ofReal 1 + ENNReal.ofReal x := add_le_add (by simp) hY
     _ = ENNReal.ofReal (1 + x) := (ENNReal.ofReal_add (by norm_num) hx).symm
-    _ ≤ _ := ENNReal.ofReal_le_ofReal (by linarith [hN.contact])
+    _ ≤ _ := ENNReal.ofReal_le_ofReal (hN.one_add_le hx)
 
-theorem arith_small : 64 * Y ≤ 1 := by
-  calc 64 * Y ≤ ENNReal.ofReal 64 * ENNReal.ofReal x := mul_le_mul_of_nonneg_left hY bot_le |>.trans_eq'
-        (by simp)
-    _ = ENNReal.ofReal (64 * x) := (ENNReal.ofReal_mul (by norm_num)).symm
+theorem arith_small : numChains * Y ≤ 1 := by
+  calc (numChains : ℝ≥0∞) * Y ≤ ENNReal.ofReal (numChains : ℝ) * ENNReal.ofReal x := by
+        rw [ENNReal.ofReal_natCast]
+        exact mul_le_mul_of_nonneg_left hY bot_le
+    _ = ENNReal.ofReal ((numChains : ℝ) * x) := (ENNReal.ofReal_mul (Nat.cast_nonneg _)).symm
     _ ≤ ENNReal.ofReal 1 := ENNReal.ofReal_le_ofReal hN.small
     _ = 1 := by simp
 
-theorem arith_enc : 1 + Y * (4032 * ENNReal.ofReal (2 - ρ)) ≤ ENNReal.ofReal ρ := by
-  have h : (4032 : ℝ≥0∞) * ENNReal.ofReal (2 - ρ) = ENNReal.ofReal (4032 * (2 - ρ)) := by
-    rw [ENNReal.ofReal_mul (by norm_num)]
-    simp
+theorem arith_enc : 1 + Y * (neighborBound * ENNReal.ofReal (2 - ρ)) ≤ ENNReal.ofReal ρ := by
+  have hv0 : (0 : ℝ) ≤ (neighborBound : ℝ) := Nat.cast_nonneg _
+  have h : (neighborBound : ℝ≥0∞) * ENNReal.ofReal (2 - ρ) = ENNReal.ofReal ((neighborBound : ℝ) * (2 - ρ)) := by
+    rw [ENNReal.ofReal_mul hv0, ENNReal.ofReal_natCast]
+  have h2 : (0 : ℝ) ≤ (neighborBound : ℝ) * (2 - ρ) := mul_nonneg hv0 (by linarith [hN.high])
   rw [h]
-  calc 1 + Y * ENNReal.ofReal (4032 * (2 - ρ)) ≤ ENNReal.ofReal 1 + ENNReal.ofReal (x * (4032 * (2 - ρ))) :=
-        add_le_add (by simp) (mul_ofReal_le hY hx (by linarith [hN.high]))
-    _ = ENNReal.ofReal (1 + x * (4032 * (2 - ρ))) := (ENNReal.ofReal_add (by norm_num)
-        (mul_nonneg hx (by linarith [hN.high]))).symm
+  calc 1 + Y * ENNReal.ofReal ((neighborBound : ℝ) * (2 - ρ)) ≤
+        ENNReal.ofReal 1 + ENNReal.ofReal (x * ((neighborBound : ℝ) * (2 - ρ))) :=
+        add_le_add (by simp) (mul_ofReal_le hY hx h2)
+    _ = ENNReal.ofReal (1 + x * ((neighborBound : ℝ) * (2 - ρ))) := (ENNReal.ofReal_add (by norm_num)
+        (mul_nonneg hx h2)).symm
     _ ≤ _ := ENNReal.ofReal_le_ofReal (by nlinarith [hN.enc])
 
 end Arith
@@ -335,7 +378,7 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
   have hpoint : ∀ v, K.pot y (s.expose c v) ≤
       (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
         K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-        (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v) := by
+        (y : ℝ≥0∞) * ν * (K.vrate s + numChains * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v) := by
     intro v
     have hD := K.done_le (s := s) (s' := s.expose c v) (v ∈ debts K.tg K.initial s c) (K.bad_expose s c v hc)
     have hD' : K.done (s.expose c v) ≤ K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0 :=
@@ -344,10 +387,10 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
     rw [hUA, hV, hCC]
     calc K.done (s.expose c v) + K.pend (s.expose c v) + K.latent (s.expose c v) +
           ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-          (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s + K.kf (s.expose c v))
+          (y : ℝ≥0∞) * ν * (K.vrate s + numChains * K.contactCount s + K.kf (s.expose c v))
         ≤ (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
           K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-          (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s + K.kf (s.expose c v)) :=
+          (y : ℝ≥0∞) * ν * (K.vrate s + numChains * K.contactCount s + K.kf (s.expose c v)) :=
           add_le_add (add_le_add (add_le_add (add_le_add hD' le_rfl) le_rfl) le_rfl) le_rfl
       _ = _ := by ring
   have hP : ∀ v, K.pend (s.expose c v) + E = K.pend s := fun v => (K.pend_expose s c v hc).symm
@@ -380,12 +423,12 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
   calc ∑ v : Digest, ν * K.pot y (s.expose c v)
       ≤ ∑ v : Digest, ν * ((K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) + K.pend (s.expose c v) +
         K.latent (s.expose c v) + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) +
-        (y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v)) :=
+        (y : ℝ≥0∞) * ν * (K.vrate s + numChains * K.contactCount s) + (y : ℝ≥0∞) * ν * K.kf (s.expose c v)) :=
         Finset.sum_le_sum fun v _ => mul_le_mul_of_nonneg_left (hpoint v) bot_le
     _ = ∑ v : Digest, ν * (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) +
         ∑ v : Digest, ν * K.pend (s.expose c v) + ∑ v : Digest, ν * K.latent (s.expose c v) +
         ∑ _v : Digest, ν * (ν / 2 * ((K.UAset s).encard : ℝ≥0∞)) +
-        ∑ _v : Digest, ν * ((y : ℝ≥0∞) * ν * (K.vrate s + 64 * K.contactCount s)) +
+        ∑ _v : Digest, ν * ((y : ℝ≥0∞) * ν * (K.vrate s + numChains * K.contactCount s)) +
         ∑ v : Digest, ν * ((y : ℝ≥0∞) * ν * K.kf (s.expose c v)) := by
         rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib,
           ← Finset.sum_add_distrib]

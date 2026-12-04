@@ -269,12 +269,57 @@ theorem evalDist_table_split {β : Type} (prf : HashOutput) (parameter : PublicP
 /-- The step halves of a randomizer table. -/
 def highsOf (rnd : RTable) : LTable := fun message => upperHash (rnd message)
 
-theorem highsOf_joinTable (lows highs : LTable) : highsOf (joinTable lows highs) = highs := by
+/-- The step halves read back from a table are the kept parts of the given ones (the given ones at
+16 bytes). -/
+theorem highsOf_joinTable (lows highs : LTable) :
+    highsOf (joinTable lows highs) = fun message => clipHigh (highs message) := by
   funext message
   exact upperHash_joinHalves _ _
 
+theorem joinTable_clipHigh (lows highs : LTable) :
+    joinTable lows (fun message => clipHigh (highs message)) = joinTable lows highs := by
+  funext message
+  exact joinHalves_clipHigh _ _
+
 noncomputable local instance halvesSampleable : SampleableType (LTable × LTable) :=
   SampleableType.ofFintype _
+
+/-- Every randomizer table is the join of the same number of pairs of tables: its base randomizers
+are read back, and so are its step halves up to the bits that a hash output drops (none at 16
+bytes). -/
+theorem card_fiber_joinTable (rnd : RTable) :
+    (Finset.univ.filter fun pair : LTable × LTable => joinTable pair.1 pair.2 = rnd).card =
+      (Finset.univ.filter fun highs : LTable => ∀ message, clipHigh (highs message) = 0).card := by
+  have h : (Finset.univ.filter fun pair : LTable × LTable => joinTable pair.1 pair.2 = rnd) =
+      (Finset.univ.filter fun highs : LTable => ∀ message, clipHigh (highs message) = 0).map
+        ⟨fun highs => ((fun message => truncateHash (rnd message)),
+            (fun message => highs message + upperHash (rnd message))),
+          fun left right heq => funext fun message => by
+            have h := congrArg (· - upperHash (rnd message))
+              (congrFun (congrArg Prod.snd heq) message)
+            simpa only [BitVec.add_sub_cancel] using h⟩ := by
+    ext pair
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
+      Function.Embedding.coeFn_mk]
+    constructor
+    · intro hpair
+      have hjoin : ∀ message, joinHalves (pair.1 message) (pair.2 message) = rnd message :=
+        fun message => congrFun hpair message
+      refine ⟨fun message => pair.2 message - upperHash (rnd message), fun message => ?_, ?_⟩
+      · rw [← clipHigh_add_eq_iff _ (upperHash (rnd message)), BitVec.sub_add_cancel,
+          clipHigh_upperHash, ← hjoin message, upperHash_joinHalves]
+      · refine Prod.ext (funext fun message => ?_) (funext fun message => ?_)
+        · show truncateHash (rnd message) = pair.1 message
+          rw [← hjoin message, truncateHash_joinHalves]
+        · show pair.2 message - upperHash (rnd message) + upperHash (rnd message) = pair.2 message
+          exact BitVec.sub_add_cancel _ _
+    · rintro ⟨highs, hzero, rfl⟩
+      funext message
+      show joinHalves (truncateHash (rnd message)) (highs message + upperHash (rnd message)) =
+        rnd message
+      rw [← joinHalves_clipHigh, (clipHigh_add_eq_iff _ _).2 (hzero message), joinHalves_clipHigh,
+        joinHalves_truncate]
+  rw [h, Finset.card_map]
 
 /-- A uniform randomizer table is a uniform table of step halves and an independent uniform table
 of base randomizers. -/
@@ -285,8 +330,10 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
         let lows ← ($ᵗ LTable : ProbComp LTable)
         F (joinTable lows highs)] := by
   have hjoin : 𝒟[(fun pair : LTable × LTable => joinTable pair.1 pair.2) <$>
-      ($ᵗ (LTable × LTable) : ProbComp (LTable × LTable))] = 𝒟[($ᵗ RTable : ProbComp RTable)] :=
-    evalDist_map_bijective_uniform_cross _ _ joinTable_bijective
+      ($ᵗ (LTable × LTable) : ProbComp (LTable × LTable))] = 𝒟[($ᵗ RTable : ProbComp RTable)] := by
+    exact evalDist_map_uniform_of_fiber (fun pair : LTable × LTable => joinTable pair.1 pair.2)
+      (Finset.univ.filter fun highs : LTable => ∀ message, clipHigh (highs message) = 0).card
+      (fun rnd => by convert card_fiber_joinTable rnd)
   have hpair := evalDist_independent_uniform_pair (α := LTable) (β := LTable)
   calc
     _ = 𝒟[((fun pair : LTable × LTable => joinTable pair.1 pair.2) <$>
@@ -306,14 +353,15 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
 /-! ### One sample -/
 
 theorem flatMap_bytes16_length (values : List Digest) :
-    (values.flatMap (bytesLE 16)).length = 16 * values.length := by
+    (values.flatMap (bytesLE hashBytes)).length = hashBytes * values.length := by
   induction values with
   | nil => simp
   | cons value values ih =>
       simp only [List.flatMap_cons, List.length_append, bytesLE_length, ih, List.length_cons]
       ring
 
-/-- A randomizer derivation is no canonical graph input: those are `48 + 16 n` bytes, it is 93. -/
+/-- A randomizer derivation is no canonical graph input: those are `n + 32 + n c` bytes for a count
+`c` of values, it is `n + 77` (and `n` does not divide 45). -/
 theorem randomizer_ne_canonical (prf : HashOutput) (parameter parameter' : PublicParameter)
     (message : Message) (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
     (ftsSecret : ForsSecrets) (position : Position) (labels : CanonicalGraphLabels) :
@@ -323,7 +371,7 @@ theorem randomizer_ne_canonical (prf : HashOutput) (parameter parameter' : Publi
   have := congrArg List.length h
   rw [randomizerHashInput_length, canonicalGraphInput, tweakableHashInput_length',
     flatMap_bytes16_length] at this
-  omega
+  rcases Params.hashBytes_cases with h | h | h <;> rw [h] at this <;> omega
 
 noncomputable local instance detLabelsSampleable' : SampleableType CanonicalGraphLabels :=
   graphLabelsSampleable
@@ -503,17 +551,22 @@ theorem forgeAdvantage_le_seedFree (adversary : Adversary) (q : Nat)
             let lows ← ($ᵗ LTable : ProbComp LTable)
             detRun (internalize adversary) q material answers table (joinTable lows steps)] ≤ B := by
           intro steps
-          refine le_trans ?_ (hB steps)
+          have hjoin : ∀ lows, joinTable lows steps = joinTable lows (fun m => clipHigh (steps m)) :=
+            fun lows => (joinTable_clipHigh lows steps).symm
+          simp only [hjoin]
+          refine le_trans ?_ (hB (fun m => clipHigh (steps m)))
           unfold seedFreeExperiment
           refine probEvent_bind_mono _ _ _ _ fun material => ?_
           refine probEvent_bind_le_of _ _ _ _ fun _ => ?_
           refine probEvent_bind_mono _ _ _ _ fun answers => ?_
           refine probEvent_bind_mono _ _ _ _ fun table => ?_
           unfold detRun seedFreeRun
-          simp only [highsOf_joinTable]
+          simp only [highsOf_joinTable, clipHigh_clipHigh]
           rw [Memo.internalize_memoAdv]
           exact win_avg_le (graphFn material answers table) (graphCoordinates material answers)
-            (SeedModel.parameter material) (publicData (labelsOf material answers) steps) (internalize adversary)
+            (SeedModel.parameter material)
+            (publicData (labelsOf material answers) (fun m => clipHigh (steps m)))
+            (fun m => clipHigh_clipHigh _) (internalize adversary)
             (noRepeat_internalize_memoAdv adversary) q
         have hsplit : Pr[Win | do
             let material ← sampleMaterial

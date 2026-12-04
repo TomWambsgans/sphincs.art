@@ -25,7 +25,7 @@ parameters `θ_D`,
   the cell-count events.
 * `(1 - m)⁺`: the excess form (`(min(1, Π_c) - m)⁺ ≤ (1 - m)⁺ 1[Π_c > m]`).
 * `CoinCond`: the coins of the cached pairs in the forecast (a signature using a cached pair, mass
-  `2^-128` each) fit in `coinSlack`, given the multi-leaf pattern caps `patCapN` (half for the
+  `2^-D` each) fit in `coinSlack`, given the multi-leaf pattern caps `patCapN` (half for the
   coin-assisted completions `coinR`, half for the coin rate `coinRateK` at one index).
 
 The rational checker and its soundness are in `ForecastCert.lean`. -/
@@ -35,6 +35,7 @@ open ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Security FORS.Security.H0 FORS.Base.H0 ForsPrice
 

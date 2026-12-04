@@ -21,18 +21,20 @@ attribute [local instance] Classical.propDecidable
 theorem msg_ne_chain {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
     {i : ChainIndex} {st : ChainStep} {v : Digest} : x ≠ chainInput p l i st v := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
-  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by simp [bytesLE_length])
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by rw [bytesLE_length]; omega)
 
-/-- A message-digest input is 84 bytes; an encoding input at a 16-byte message is 68. -/
+/-- A message-digest input is `3 n + 36` bytes; an encoding input at an `n`-byte message is
+`2 n + 36`. -/
 theorem msg_ne_enc {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
-    {m : HashInput} {c : Counter} (hm : m.length = 16) : x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
+    {m : HashInput} {c : Counter} (hm : m.length = hashBytes) : x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
-  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by simp [hm, bytesBE_length])
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _
+    (by rw [List.length_append, hm, bytesBE_length]; have := hashBytes_ge; omega)
 
 theorem msg_ne_fleaf {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {f : FIn} :
     x ≠ f.input p := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
-  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by simp [bytesLE_length])
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by rw [bytesLE_length]; omega)
 
 theorem input_chain (p : PublicParameter) (l : OtsKey) (i : ChainIndex) (st : ChainStep) (v : Digest) :
     HiddenGraph.input p (Address.chain l.1 l.2.1 l.2.2 i st, v) = chainInput p l i st v := rfl
@@ -78,7 +80,7 @@ theorem fresh_zero {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = n
   by_cases hB : ∃ l i v, Retained K.p l ∧ K.IsB l i v x
   · obtain ⟨l, i, v, hl, hB⟩ := hB
     simpa using K.fresh_B hN hxr hY hinv hx hl hB (hsec x (K.secondOrder_of_isB hB)) (g := 0) bot_le
-  by_cases hE : ∃ l msg ctr, Retained K.p l ∧ msg.length = 16 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
+  by_cases hE : ∃ (l : _) (msg : HashInput) (ctr : _), Retained K.p l ∧ msg.length = hashBytes ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
   · obtain ⟨l, msg, ctr, hl, hm, hxE⟩ := hE
     simpa using K.fresh_enc hN hxr hY hinv hx hl hm hxE (g := 0) (by rw [zero_add]; exact K.kindUnit_le_one x)
   by_cases hF : ∃ f : FIn, x = f.input K.p

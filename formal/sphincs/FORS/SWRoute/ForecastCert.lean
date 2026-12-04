@@ -19,6 +19,7 @@ open ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Security FORS.Security.H0 FORS.Base.H0 ForsPrice
 open FORS.Base.H0 (expUp expLow exp_le_expUp expLow_le one_le_expLow)

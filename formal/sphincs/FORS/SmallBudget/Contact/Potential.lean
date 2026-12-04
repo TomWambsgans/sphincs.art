@@ -4,17 +4,19 @@ import FORS.SmallBudget.Contact.PaidPotential
 import FORS.SmallBudget.Contact.RevealRate
 
 /-! **The FORS contact potential (A4).** A recorded FORS leaf query is a contact with weight
-`cw` (one if decided, `2^-128` while its written coordinate is unexposed). It is *settled*
+`cw` (one if decided, `2^-D` while its written coordinate is unexposed). It is *settled*
 once a reveal opens its secret: the contact then pays one. An unsettled contact pays
 its coefficient: the reveal rate of the remaining signatures, the coin part (the mass off the identity
 of the groups of the live messages and the creation rate of the remaining budget), and the capped
 near potential. The potential
 
-  `Ψ = Σ_{recorded} cw · (settled ? 1 : sig + coin + min(1, potN(y))) + y 2^-128 coin +
-      κ 2^-128 Σ_{j < y} potN(j) + lam Lmax (live landed pairs) y`
+  `Ψ = Σ_{recorded} cw · (settled ? 1 : sig + coin + min(1, potN(y))) + y 2^-D coin +
+      κ 2^-D Σ_{j < y} potN(j) + lam Lmax (live landed pairs) y`
 
 pays, at the end, a recorded contact at a revealed secret, or a near cover with a
-recorded contact; a FORS leaf query costs `2^-128 (N rate + 1 - κ)`. -/
+recorded contact; a FORS leaf query costs `2^-D (N rate + 1 - κ)`.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -78,7 +80,7 @@ noncomputable def gA (R : List Coordinate) (C : ℝ≥0∞) (f : FIn) : ℝ≥0�
 /-- The reveal rate of the remaining signatures. -/
 noncomputable def sigRiskF (L : QueryLog SigningSpec) : ℝ≥0∞ := ((signatureLimit - L.length : ℕ) : ℝ≥0∞) * revRate
 
-/-- The creation rate of the scan signer: `(2 − landing)/2^128` per query. -/
+/-- The creation rate of the scan signer: `(2 − landing)/2^D` per query. -/
 noncomputable def rateS : ℝ≥0∞ := (Fintype.card Randomness : ℝ≥0∞)⁻¹ * ((1 - landing) + 1)
 
 /-- **The mass off the identity of the group of a message**: the mean over the starts of the walk
@@ -226,7 +228,7 @@ theorem offMass_withPair_other (s : State) (p : Pair) (u : DigestCall → HashOu
   rw [stOf_withPair_other s p u hm]
 
 /-- **A new pair, the mass off the identity of its message.** In the mean it grows by at most the
-creation rate `(2 − landing)/2^128`. -/
+creation rate `(2 − landing)/2^D`. -/
 theorem offMass_newPair (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none) :
     pairE (fun u => offMass parameter data (withPair parameter data s p u) p.1) ≤
       offMass parameter data s p.1 + rateS := by
@@ -248,7 +250,7 @@ theorem offMass_newPair (s : State) (p : Pair) (hp0 : s.cache (pblk parameter da
   rw [pairE_landed parameter (fun _ => cinv * Gh) (cinv * Gm), freshAvg_const _ Finset.univ_nonempty]
   have hc := creation_le (σ := (nextRand (data.steps p.1))) (p := landing) landing_le_one st (fun _ => (1 : ℝ≥0∞)) 0 1
     ENNReal.zero_ne_top ENNReal.one_ne_top p.2 hst digestAttemptLimit
-    (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num)))
+    (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj digestAttemptLimit_lt))
   have hupd : Function.update (fun _ : Randomness => (1 : ℝ≥0∞)) p.2 (0 + 1) = fun _ => 1 := by
     funext x
     by_cases hx : x = p.2
@@ -453,8 +455,8 @@ section Ordinary
 variable (K : Ctx) (data : PublicData) (wbar κ : ℝ≥0∞) (Fail : Finset (Fin (2 ^ subtreeHeight))) (Qtot : ℕ)
   (model : HiddenRows.Model HashInput HashOutput Address Coordinate)
 
-/-- **Any other ordinary query**, paying `2^-128 (N rate) + payB` at a FORS leaf input, once
-`2^-128 ≤ payB + κ 2^-128`. -/
+/-- **Any other ordinary query**, paying `2^-D (N rate) + payB` at a FORS leaf input, once
+`2^-D ≤ payB + κ 2^-D`. -/
 theorem psiF_ordinary (hMp : model.parse = HiddenGraph.parse K.p (candidateActive K.p))
     (hMi : model.incoming = Address.inputCoordinate) (hw : wbar ≤ 1) {payB : ℝ≥0∞}
     (hκ : ν ≤ payB + κ * ν) (Lmax : ℕ) :

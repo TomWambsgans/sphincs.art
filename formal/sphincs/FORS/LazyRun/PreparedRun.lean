@@ -6,7 +6,7 @@ import FORS.Scheme.Encoding
 
 /-! Shared pieces of the routes that run saturation and the FORS potential on the same lazy run:
 the start state, from the stopped experiment to the interpreted run, failing indices of the
-prepared encoding searches and their expected share (at most `2^-201`), the prepared cache holding
+prepared encoding searches and their expected share (at most `2^-512`, `expectedFail_le_pow`), the prepared cache holding
 no message-digest input, and the targeting facts of one prepared sample. -/
 
 open OracleComp OracleSpec ENNReal
@@ -506,7 +506,7 @@ theorem noQ_sequenceFin {bad : HashInput → Prop} [DecidablePred bad] {α : Typ
         fun _ => trivial
 
 theorem msg_not_graph (parameter : PublicParameter) (position : Position) (payload x : HashInput)
-    (hlen : payload.length ≠ 36) (hx : IsMsgInput x) :
+    (hlen : payload.length ≠ 2 * hashBytes + 4) (hx : IsMsgInput x) :
     x ≠ tweakableHashInput parameter position.domain payload := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
   exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ hlen
@@ -528,7 +528,7 @@ theorem prepared_clean (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
       noQ_search (bad := IsMsgInput) _ _ _ _ _
         (fun counter => not_msg_tweakable _ _ _ (by
           simp only [List.length_append, bytesBE_length, keyMessages, GraphView.PublicData.keyMessage]
-          split <;> simp [rootPayload, bytesLE_length])) _ _)
+          split <;> (simp only [rootPayload, bytesLE_length]; have := hashBytes_ge; omega))) _ _)
       fun _ => trivial
   rw [randomOracle_run_avoid (P := IsMsgInput) _ hnoQ _ prepared hrun x hx]
   unfold structCache
@@ -641,48 +641,48 @@ theorem prep_fail_le (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) 
     unfold structCache
     exact programGraphCache_empty_none _ _ _ _ _ _ fun position _ => encoding_not_graph _ _ position _ _ _ _ _
 
-/-- Bernoulli: `(1 - 2⁻¹⁴) ^ 2¹⁴ ≤ 1/2`. -/
-theorem one_sub_pow_le_half : (1 - (2 : ℝ)⁻¹ ^ 14) ^ (2 ^ 14) ≤ 1 / 2 := by
-  set a : ℝ := (2 : ℝ)⁻¹ ^ 14 with ha
+/-- Bernoulli: `(1 - 2⁻¹⁵) ^ 2¹⁵ ≤ 1/2`. -/
+theorem one_sub_pow_le_half : (1 - (2 : ℝ)⁻¹ ^ 15) ^ (2 ^ 15) ≤ 1 / 2 := by
+  set a : ℝ := (2 : ℝ)⁻¹ ^ 15 with ha
   have ha0 : 0 ≤ a := by positivity
   have ha1 : a ≤ 1 := by rw [ha]; norm_num
-  have hbern : 1 + ((2 ^ 14 : ℕ) : ℝ) * a ≤ (1 + a) ^ (2 ^ 14) := one_add_mul_le_pow (by linarith) _
-  have hna : ((2 ^ 14 : ℕ) : ℝ) * a = 1 := by rw [ha]; norm_num
+  have hbern : 1 + ((2 ^ 15 : ℕ) : ℝ) * a ≤ (1 + a) ^ (2 ^ 15) := one_add_mul_le_pow (by linarith) _
+  have hna : ((2 ^ 15 : ℕ) : ℝ) * a = 1 := by rw [ha]; norm_num
   rw [hna] at hbern
-  have hprod : (1 - a) ^ (2 ^ 14) * (1 + a) ^ (2 ^ 14) ≤ 1 := by
+  have hprod : (1 - a) ^ (2 ^ 15) * (1 + a) ^ (2 ^ 15) ≤ 1 := by
     rw [← mul_pow]
     have h0 : 0 ≤ (1 - a) * (1 + a) := mul_nonneg (by linarith) (by linarith)
     have h1 : (1 - a) * (1 + a) ≤ 1 := by nlinarith
     exact pow_le_one₀ h0 h1
-  have hpos : 0 < (1 + a) ^ (2 ^ 14) := by positivity
+  have hpos : 0 < (1 + a) ^ (2 ^ 15) := by positivity
   rw [div_eq_mul_inv, one_mul]
-  calc (1 - a) ^ (2 ^ 14) = (1 - a) ^ (2 ^ 14) * (1 + a) ^ (2 ^ 14) / (1 + a) ^ (2 ^ 14) := by
+  calc (1 - a) ^ (2 ^ 15) = (1 - a) ^ (2 ^ 15) * (1 + a) ^ (2 ^ 15) / (1 + a) ^ (2 ^ 15) := by
         field_simp
-    _ ≤ 1 / (1 + a) ^ (2 ^ 14) := by gcongr
+    _ ≤ 1 / (1 + a) ^ (2 ^ 15) := by gcongr
     _ ≤ 1 / 2 := by gcongr; exact (by norm_num : (2 : ℝ) ≤ 1 + 1).trans hbern
     _ = 2⁻¹ := by norm_num
 
 /-- The trial budget makes a prepared search fail with negligible probability. -/
 theorem fail_pow_le :
     Completeness.failMass (fun out => TargetSum.decodeDigest (truncateHash out)) ^ encodingAttemptLimit ≤
-      (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) := by
+      (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) := by
   set fm := Completeness.failMass (fun out => TargetSum.decodeDigest (truncateHash out)) with hfm
   have hadd := Completeness.failMass_encoding_add_le
-  have hle : fm ≤ ENNReal.ofReal (1 - (2 : ℝ)⁻¹ ^ 14) := by
-    have htop : ((2 : ℝ≥0∞) ^ 14)⁻¹ ≠ ⊤ := by simp
-    have h1 : fm ≤ 1 - ((2 : ℝ≥0∞) ^ 14)⁻¹ := ENNReal.le_sub_of_add_le_right htop hadd
+  have hle : fm ≤ ENNReal.ofReal (1 - (2 : ℝ)⁻¹ ^ 15) := by
+    have htop : ((2 : ℝ≥0∞) ^ 15)⁻¹ ≠ ⊤ := by simp
+    have h1 : fm ≤ 1 - ((2 : ℝ≥0∞) ^ 15)⁻¹ := ENNReal.le_sub_of_add_le_right htop hadd
     refine h1.trans (le_of_eq ?_)
     rw [ENNReal.ofReal_sub _ (by positivity), ENNReal.ofReal_one]
     congr 1
     rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_inv_of_pos (by norm_num), ENNReal.ofReal_ofNat,
       ENNReal.inv_pow]
-  calc fm ^ encodingAttemptLimit ≤ ENNReal.ofReal (1 - (2 : ℝ)⁻¹ ^ 14) ^ (2 ^ 14 * 2 ^ 18) := by
-        rw [show encodingAttemptLimit = 2 ^ 14 * 2 ^ 18 from rfl]
+  calc fm ^ encodingAttemptLimit ≤ ENNReal.ofReal (1 - (2 : ℝ)⁻¹ ^ 15) ^ (2 ^ 15 * 2 ^ 17) := by
+        rw [show encodingAttemptLimit = 2 ^ 15 * 2 ^ 17 from rfl]
         exact pow_le_pow_left' hle _
-    _ = (ENNReal.ofReal ((1 - (2 : ℝ)⁻¹ ^ 14) ^ (2 ^ 14))) ^ (2 ^ 18) := by
+    _ = (ENNReal.ofReal ((1 - (2 : ℝ)⁻¹ ^ 15) ^ (2 ^ 15))) ^ (2 ^ 17) := by
         rw [pow_mul, ENNReal.ofReal_pow (by norm_num)]
-    _ ≤ (ENNReal.ofReal (1 / 2)) ^ (2 ^ 18) := pow_le_pow_left' (ENNReal.ofReal_le_ofReal one_sub_pow_le_half) _
-    _ = (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) := by
+    _ ≤ (ENNReal.ofReal (1 / 2)) ^ (2 ^ 17) := pow_le_pow_left' (ENNReal.ofReal_le_ofReal one_sub_pow_le_half) _
+    _ = (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) := by
         rw [one_div, ENNReal.ofReal_inv_of_pos (by norm_num), ENNReal.ofReal_ofNat]
 
 theorem failMass_le_count (R : OtsKey → Option (Counter × Encoding)) :
@@ -717,11 +717,13 @@ theorem tsum_elim_le {β : Type} (mx : ProbComp ((OtsKey → Option β) × Query
       simp
   | some v => simp
 
-/-- **Expected share of failing indices.** -/
-theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+/-- **Expected share of failing indices**, below `2^-n` for every `n ≤ 512`: at most `2^58` indices, each
+failing with probability at most `2^-(2^17)`. The closing inequalities of the routes use it at their slack
+exponent (`H0.slackOf`, `Checkers/Levels.lean`). -/
+theorem expectedFail_le_pow (n : ℕ) (hn : n ≤ 512) : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
   have hinner : ∀ parameterOutput fixed highs remaining,
       ∑' prepared, Pr[= prepared | preparation parameterOutput fixed highs remaining] *
-        failMass (failSet prepared.1) ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+        failMass (failSet prepared.1) ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
     intro parameterOutput fixed highs remaining
     calc _ ≤ ∑' prepared, Pr[= prepared | preparation parameterOutput fixed highs remaining] *
           ∑ i : OtsKey, (prepared.1 i).elim (1 : ℝ≥0∞) (fun _ => 0) :=
@@ -732,22 +734,24 @@ theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
           rw [Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
       _ ≤ ∑ i : OtsKey, Pr[fun prepared => prepared.1 i = none | preparation parameterOutput fixed highs remaining] :=
           Finset.sum_le_sum fun i _ => tsum_elim_le _ i
-      _ ≤ ∑ _i : OtsKey, (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) :=
+      _ ≤ ∑ _i : OtsKey, (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) :=
           Finset.sum_le_sum fun i _ => (prep_fail_le parameterOutput fixed highs remaining i).trans fail_pow_le
-      _ = (Fintype.card OtsKey : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) := by
+      _ = (Fintype.card OtsKey : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) := by
           rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-      _ ≤ (2 ^ 58 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) := by
+      _ ≤ (2 ^ 58 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) := by
           refine mul_le_mul_left (Nat.cast_le (α := ℝ≥0∞).2 ?_) _
           rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_fin, Fintype.card_fin, Fintype.card_fin]
           calc numLayers * (2 ^ totalHeight * 2 ^ maxLayerHeight) ≤ 4 * (2 ^ 28 * 2 ^ 28) :=
                 Nat.mul_le_mul numLayers_le (Nat.mul_le_mul two_pow_totalHeight_le
                   (Nat.pow_le_pow_right (by norm_num) (maxLayerHeight_le.trans totalHeight_le_28)))
             _ = 2 ^ 58 := by norm_num
-      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-          have hsplit : (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) = (2 : ℝ≥0∞)⁻¹ ^ 58 * ((2 : ℝ≥0∞)⁻¹ ^ 201 *
-              (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18 - 259)) := by
+      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
+          have hsplit : (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17) = (2 : ℝ≥0∞)⁻¹ ^ 58 * ((2 : ℝ≥0∞)⁻¹ ^ n *
+              (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 17 - 58 - n)) := by
             rw [← pow_add, ← pow_add]
             congr 1
+            have : (2 : ℕ) ^ 17 = 131072 := by norm_num
+            omega
           rw [hsplit, Nat.cast_pow, Nat.cast_ofNat, ← mul_assoc, ← mul_pow,
             ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow, one_mul]
           exact mul_le_of_le_one_right' (pow_le_one₀ bot_le (by norm_num))
@@ -759,6 +763,9 @@ theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
   unfold expectedFail
   exact hconst _ _ _ fun parameterOutput => hconst _ _ _ fun fixed => hconst _ _ _ fun highs =>
     hconst _ _ _ fun remaining => hinner parameterOutput fixed highs remaining
+
+/-- **Expected share of failing indices**, at the slack exponent of 128 bits. -/
+theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := expectedFail_le_pow 201 (by norm_num)
 
 end FailBound
 

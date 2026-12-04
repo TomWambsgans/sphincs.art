@@ -328,7 +328,7 @@ def forsNodeValue (level node : Nat) : Digest :=
 /-- The honest leaf of a FORS tree: the hash of its secret. -/
 def forsLeafValue (leaf : FLeaf) : Digest :=
   truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ leaf)
-    (bytesLE 16 (forsSecretValue f parameter index κ seed leaf))))
+    (bytesLE hashBytes (forsSecretValue f parameter index κ seed leaf))))
 
 theorem forsNodeValue_zero_mod (node : Nat) :
     forsNodeValue f parameter index κ seed 0 node =
@@ -350,36 +350,44 @@ private theorem two_mul_add_mod (n b M : Nat) (hb : b < 2) (hM : 0 < M) :
   rw [show 2 * (M * (n / M) + n % M) + b = (2 * (n % M) + b) + 2 * M * (n / M) by ring,
     Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
 
-/-- Leaf `2 node + b` (`b < 2`, mod `2^a`) is in the pair below node `node` at height 1, of parity
-`b`. -/
-theorem leaf_two_mul_add (node b : Nat) (hb : b < 2) :
+/-- At 16 bytes, where the leaves are derived in pairs (`secretsPerHash = 2`): leaf `2 node + b`
+(`b < 2`, mod `2^a`) is in the pair below node `node` at height 1, of parity `b`. -/
+theorem leaf_two_mul_add (hs : secretsPerHash = 2) (node b : Nat) (hb : b < 2) :
     (2 * node + b) % 2 ^ forsHeight = 2 * (pairOfNat node).val + b := by
-  rw [two_pow_forsHeight, two_mul_add_mod _ _ _ hb (Nat.two_pow_pos _)]
-  rfl
+  have h := two_mul_add_mod node b (2 ^ (forsHeight - 1)) hb (Nat.two_pow_pos _)
+  rw [← two_pow_forsHeight] at h
+  simpa only [pairOfNat, forsPairs_of_two hs] using h
 
-theorem leafPair_two_mul (node : Nat) :
+theorem leafPair_two_mul (hs : secretsPerHash = 2) (node : Nat) :
     leafPair ⟨2 * node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ = pairOfNat node := by
   apply Fin.ext
-  have := leaf_two_mul_add node 0 (by decide)
+  have := leaf_two_mul_add hs node 0 (by decide)
   simp only [Nat.add_zero] at this
-  simp only [leafPair, this]
+  simp only [leafPair, this, hs]
   omega
 
-theorem leafPair_two_mul_succ (node : Nat) :
+theorem leafPair_two_mul_succ (hs : secretsPerHash = 2) (node : Nat) :
     leafPair ⟨(2 * node + 1) % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ = pairOfNat node := by
   apply Fin.ext
-  simp only [leafPair, leaf_two_mul_add node 1 (by decide)]
+  simp only [leafPair, leaf_two_mul_add hs node 1 (by decide), hs]
   omega
 
-theorem hashHalf_two_mul (node : Nat) (output : HashOutput) :
+theorem hashHalf_two_mul (hs : secretsPerHash = 2) (node : Nat) (output : HashOutput) :
     hashHalf (2 * node % 2 ^ forsHeight) output = truncateHash output := by
-  have := leaf_two_mul_add node 0 (by decide)
+  have := leaf_two_mul_add hs node 0 (by decide)
   simp only [Nat.add_zero] at this
-  rw [this, hashHalf, if_pos (by omega)]
+  simp only [hashHalf, this, hs]
+  rw [if_pos (by omega)]
 
-theorem hashHalf_two_mul_succ (node : Nat) (output : HashOutput) :
+theorem hashHalf_two_mul_succ (hs : secretsPerHash = 2) (node : Nat) (output : HashOutput) :
     hashHalf ((2 * node + 1) % 2 ^ forsHeight) output = upperHash output := by
-  rw [leaf_two_mul_add node 1 (by decide), hashHalf, if_neg (by omega)]
+  simp only [hashHalf, leaf_two_mul_add hs node 1 (by decide), hs]
+  rw [if_neg (by omega)]
+
+/-- At 20 and 24 bytes every secret is the first `n` bytes of its own derivation. -/
+theorem hashHalf_of_one (hs : secretsPerHash = 1) (n : Nat) (output : HashOutput) :
+    hashHalf n output = truncateHash output := by
+  rw [hashHalf, hs, Nat.mod_one, if_pos rfl]
 
 /-- The sibling of a leaf is the other leaf of its pair, of the other parity. -/
 theorem siblingLeaf_val (leaf : FLeaf) :
@@ -395,8 +403,9 @@ theorem siblingLeaf_val (leaf : FLeaf) :
   · have := (even_parts leaf.val hbit); omega
   · have := (odd_parts leaf.val hbit); omega
 
-theorem leafPair_siblingLeaf (leaf : FLeaf) : leafPair (siblingLeaf leaf) = leafPair leaf :=
-  Fin.ext (siblingLeaf_val leaf).1
+theorem leafPair_siblingLeaf (hs : secretsPerHash = 2) (leaf : FLeaf) :
+    leafPair (siblingLeaf leaf) = leafPair leaf :=
+  Fin.ext (by simp only [leafPair, hs]; exact (siblingLeaf_val leaf).1)
 
 theorem forsNodeValue_succ (level node : Nat) (hlevel : level < forsHeight) :
     forsNodeValue f parameter index κ seed (level + 1) node
@@ -406,11 +415,18 @@ theorem forsNodeValue_succ (level node : Nat) (hlevel : level < forsHeight) :
             (forsNodeValue f parameter index κ seed level (2 * node + 1))))) := by
   cases level with
   | zero =>
-      rw [forsNodeValue_zero_mod, forsNodeValue_zero_mod, forsLeafValue, forsLeafValue,
-        forsSecretValue_eq, forsSecretValue_eq, leafPair_two_mul, leafPair_two_mul_succ]
-      erw [hashHalf_two_mul, hashHalf_two_mul_succ]
-      simp only [forsNodeValue, Seeded.forsNode, evalWithAnswerFn_bind, dif_pos hlevel,
-        eval_tweakableHash, eval_deriveOutput, forsLeafHash]
+      rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+      · rw [forsNodeValue_zero_mod, forsNodeValue_zero_mod, forsLeafValue, forsLeafValue,
+          forsSecretValue_eq, forsSecretValue_eq, leafPair_two_mul hs, leafPair_two_mul_succ hs]
+        erw [hashHalf_two_mul hs, hashHalf_two_mul_succ hs]
+        simp only [forsNodeValue, Seeded.forsNode, if_pos hs, evalWithAnswerFn_bind, dif_pos hlevel,
+          eval_tweakableHash, eval_deriveOutput, forsLeafHash]
+      · have hne : ¬secretsPerHash = 2 := by omega
+        show evalWithAnswerFn f (Seeded.forsNode parameter index κ seed 1 node :
+          OracleComp HashSpec Digest) = _
+        rw [Seeded.forsNode, if_neg hne]
+        simp only [evalWithAnswerFn_bind, dif_pos hlevel, eval_tweakableHash]
+        rfl
   | succ level =>
       simp only [forsNodeValue, Seeded.forsNode, evalWithAnswerFn_bind, dif_pos hlevel,
         eval_tweakableHash]
@@ -478,15 +494,21 @@ theorem eval_treeOpen (κ : FTree) (leaf : FLeaf) :
       = ⟨forsSecretValue f parameter index κ seed leaf,
           fun level => forsNodeValue f parameter index κ seed level.val
             (Nat.xor (leaf.val / 2 ^ level.val) 1)⟩ := by
-  have hsib : evalWithAnswerFn f (forsLeafHash parameter index κ (siblingLeaf leaf)
-      (hashHalf (siblingLeaf leaf).val
-        (f (keygenHashInput parameter (.fors index κ (leafPair leaf)) seed))) :
+  have hsib : evalWithAnswerFn f (Seeded.forsSibling parameter index κ leaf seed
+      (f (keygenHashInput parameter (.fors index κ (leafPair leaf)) seed)) :
         OracleComp HashSpec Digest) = forsNodeValue f parameter index κ seed 0 (Nat.xor leaf.val 1) := by
-    rw [forsNodeValue_zero_mod, forsLeafValue, forsSecretValue_eq, forsLeafHash, eval_tweakableHash]
-    show _ = truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ (siblingLeaf leaf))
-      (bytesLE 16 (hashHalf (siblingLeaf leaf).val
-        (f (keygenHashInput parameter (.fors index κ (leafPair (siblingLeaf leaf))) seed))))))
-    rw [leafPair_siblingLeaf]
+    unfold Seeded.forsSibling
+    rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+    · rw [if_pos hs, forsNodeValue_zero_mod, forsLeafValue, forsSecretValue_eq, forsLeafHash,
+        eval_tweakableHash]
+      show _ = truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ (siblingLeaf leaf))
+        (bytesLE hashBytes (hashHalf (siblingLeaf leaf).val
+          (f (keygenHashInput parameter (.fors index κ (leafPair (siblingLeaf leaf))) seed))))))
+      rw [leafPair_siblingLeaf hs]
+    · rw [if_neg (by omega)]
+      show forsNodeValue f parameter index κ seed 0 (siblingLeaf leaf).val = _
+      rw [forsNodeValue_zero_mod, forsNodeValue_zero_mod]
+      simp only [siblingLeaf, Nat.mod_mod]
   simp only [Seeded.treeOpen, evalWithAnswerFn_bind, evalWithAnswerFn_pure, eval_sequenceFin,
     eval_deriveOutput, hsib]
   congr 1

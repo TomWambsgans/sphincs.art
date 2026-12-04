@@ -314,7 +314,7 @@ theorem upper_scanW (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter
     rw [ENNReal.tsum_mul_left, tsum_fintype]
     refine le_trans (mul_le_mul' le_rfl (Finset.sum_le_sum fun start _ =>
       loop_bound_combSW tg initial model parameter data m hparse hkind s gf gp digestAttemptLimit
-        (by unfold digestAttemptLimit; norm_num) budget s start (fun _ => Or.inl rfl) hinv
+        digestAttemptLimit_le budget s start (fun _ => Or.inl rfl) hinv
         (fun _ _ _ => rfl)))
       (le_of_eq ?_)
     rw [← Finset.mul_sum, mul_left_comm]

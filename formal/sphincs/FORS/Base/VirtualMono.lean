@@ -5,7 +5,9 @@ indicator) is monotone but not supermodular, so the lemmas that add coins by the
 not apply. Instead a list of `ℓ` coins of probability `w` dominates any disclosure of a single item
 of the list with probability `e` per item, `e (1 + w ℓ) ≤ w`, together with the base value: a coin
 coupling that gives each item the leftover mass of the coins before it. For the grinding signer
-`w = 1/R` and `e = 1/(ℓ + R)` with `R = (2^128 - Cmax) landing`. -/
+`w = 1/R` and `e = 1/(ℓ + R)` with `R = (2^D - Cmax) landing`, `2^D` the number of randomizers.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open ENNReal
 

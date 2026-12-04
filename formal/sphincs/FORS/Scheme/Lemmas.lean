@@ -1,7 +1,7 @@
 import FORS.Scheme
 
 /-! Facts about the specification (`Scheme.lean`): the definitions that only the proofs use, the
-randomizer walk, which does not come back within `2^128` steps (`walk_iterate_ne`), and the bounds
+randomizer walk, which does not come back within `2^digestBits` steps (`walk_iterate_ne`), and the bounds
 that the parameters (`Params`) give. -/
 
 namespace FORS
@@ -58,13 +58,17 @@ def finishSign (sk : SecretKey) (message : Message) (randomness : Randomness) :
 
 end Seeded
 
+/-- `2^D = 2 · 2^(D - 1)` over the reals, `D = digestBits`: the target `q / 2^(D - 1)` is `2 q / 2^D`. -/
+theorem two_pow_digestBits_real : (2 : ℝ) ^ digestBits = 2 * 2 ^ (digestBits - 1) := by
+  exact_mod_cast two_pow_digestBits
+
 /-! ### The randomizer walk -/
 
 theorem walkStep_toNat_mod_two (half : Randomness) : (walkStep half).toNat % 2 = 1 := by
   unfold walkStep
   rw [BitVec.toNat_or, Nat.or_mod_two_eq_one]
   right
-  rfl
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.one_lt_two_pow (Nat.pos_iff_ne_zero.mp digestBits_pos))]
 
 /-- `j` steps of the walk from `y`. -/
 theorem walk_iterate (step y : Randomness) (j : Nat) :
@@ -76,8 +80,8 @@ theorem walk_iterate (step y : Randomness) (j : Nat) :
       push_cast
       ring
 
-/-- A walk with an odd step does not come back within `2^128` steps. -/
-theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
+/-- A walk with an odd step does not come back within `2^digestBits` steps. -/
+theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ digestBits) :
     (fun x : Randomness => x + walkStep half)^[j] (y + walkStep half) ≠ y := by
   rw [walk_iterate]
   intro h
@@ -85,11 +89,10 @@ theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
     push_cast
     linear_combination h
   have h2 := congrArg BitVec.toNat hzero
-  have hd : (2 : Nat) ^ digestBits = 2 ^ 128 := rfl
-  rw [BitVec.toNat_mul, BitVec.natCast_eq_ofNat, BitVec.toNat_ofNat, hd, Nat.mod_eq_of_lt hj] at h2
-  have hdvd : 2 ^ 128 ∣ (j + 1) * (walkStep half).toNat := Nat.dvd_of_mod_eq_zero h2
-  have hcop : Nat.Coprime (2 ^ 128) (walkStep half).toNat :=
-    Nat.Coprime.pow_left 128 (Nat.coprime_two_left.mpr (Nat.odd_iff.mpr (walkStep_toNat_mod_two half)))
+  rw [BitVec.toNat_mul, BitVec.natCast_eq_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj] at h2
+  have hdvd : 2 ^ digestBits ∣ (j + 1) * (walkStep half).toNat := Nat.dvd_of_mod_eq_zero h2
+  have hcop : Nat.Coprime (2 ^ digestBits) (walkStep half).toNat :=
+    Nat.Coprime.pow_left digestBits (Nat.coprime_two_left.mpr (Nat.odd_iff.mpr (walkStep_toNat_mod_two half)))
   have := Nat.le_of_dvd (Nat.succ_pos j) (hcop.dvd_of_dvd_mul_right hdvd)
   omega
 

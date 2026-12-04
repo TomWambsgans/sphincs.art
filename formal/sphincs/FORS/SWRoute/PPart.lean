@@ -19,6 +19,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner

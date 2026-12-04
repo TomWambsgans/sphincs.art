@@ -218,7 +218,7 @@ theorem sampleTargeting_compatible (results : OtsKey → Option (Counter × Enco
     obtain ⟨rfl, -⟩ := (parse_some_iff _ _ bytes query).1 hparse
     have hf : parseFields (truncateHash parameterOutput) (HiddenGraph.input (truncateHash parameterOutput) query) =
         some (hashDomainFields query.1.position.domain) :=
-      parseFields_tweakable _ _ _ (by simp [bytesLE_length])
+      parseFields_tweakable _ _ _ (by rw [bytesLE_length]; omega)
     rw [sampleTargeting_kind parameterOutput fixed highs remaining results _ _ hf,
       kindAt_row parameterOutput fixed highs remaining results _ query.1 (rowAt_address query.1)]
     intro heq

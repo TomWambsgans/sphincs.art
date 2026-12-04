@@ -168,7 +168,7 @@ FORS leaf with probability at most the walk value paying the reveal rate at a fr
 landing and 1 at a cached landed pair of the message. -/
 theorem reveal_scan_all (hparse : ∀ p call, model.parse (pblk parameter data p call) = none)
     (hkind : ∀ p call, tg.kind (pblk parameter data p call) = .none)
-    {s : State} (hpi : PairInv parameter data m s) (attempts : ℕ) (hA : attempts ≤ 2 ^ 128) (budget : ℕ)
+    {s : State} (hpi : PairInv parameter data m s) (attempts : ℕ) (hA : attempts ≤ 2 ^ digestBits) (budget : ℕ)
     (start : Randomness) (index : Index) (κ : FTree) (leaf : FLeaf) :
     ∑' o1, Pr[= o1 | interp tg initial model (signCostSourceLoop parameter data m (data.step m) attempts start) budget s] *
         (if ∃ q, Coordinate.fors index κ leaf q ∈ o1.1.2.1 then 1 else 0) ≤
@@ -244,7 +244,7 @@ theorem reveal_le_all (hparse : ∀ p call, model.parse (pblk parameter data p c
           walk (nextRand (data.steps m)) landing (stOf parameter data m s) (fun _ => 1) 0 0 digestAttemptLimit start) :=
         mul_le_mul' le_rfl (Finset.sum_le_sum fun start _ =>
           le_trans (reveal_scan_all tg initial model parameter data m hparse hkind hpi digestAttemptLimit
-            (by unfold digestAttemptLimit; norm_num) budget start index κ leaf)
+            digestAttemptLimit_le budget start index κ leaf)
             (walk_hit_split _ _ _ _ _))
     _ = revRate + hitMass parameter data s m := by
         rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_add, ← mul_assoc, hcard,

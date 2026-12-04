@@ -8,8 +8,10 @@ the rest of the pair follows in the final assembly, and only if it landed. The e
 the reveals never query a message-digest input, so after those calls the selected pair's blocks are
 what the signature discloses (`all_read_bound`, `finish_boundAll`). A cached landed pair of the
 signed message is selected with probability at most `1 / (n + R)` when the message has `n` cached
-landed pairs: every trial picks each of them with probability `2^-128` and a fresh landed pair with
-probability at least `R · 2^-128`. -/
+landed pairs: every trial picks each of them with probability `2^-D` and a fresh landed pair with
+probability at least `R · 2^-D`.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -45,26 +47,27 @@ theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
   rw [isQueryBoundP_query_iff]
   exact fun hm => absurd hm h
 
-/-- A tweakable input whose payload is not 36 bytes is no digest call (which has 84 bytes). -/
+/-- A tweakable input whose payload is not `2 n + 4` bytes is no digest call (which has `3 n + 36`
+bytes, `n = hashBytes`). -/
 theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hlen : payload.length ≠ 36) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+    (hlen : payload.length ≠ 2 * hashBytes + 4) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
   rintro ⟨parameter', root, message, randomness, call, heq⟩
   exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ hlen heq.symm
 
 theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (hlen : payload.length ≠ 36) :
+    (hlen : payload.length ≠ 2 * hashBytes + 4) :
     NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hlen)) fun _ => NoMsg.pure' _
 
 theorem NoMsg.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (hmsg : message.length = 16) (counter : Counter) :
+    (message : HashInput) (hmsg : message.length = hashBytes) (counter : Counter) :
     NoMsg (Concrete.encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
   unfold Concrete.encode
-  exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by simp [hmsg, bytesBE_length])) fun _ => NoMsg.pure' _
+  exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by rw [List.length_append, hmsg, bytesBE_length]; have := hashBytes_ge; omega)) fun _ => NoMsg.pure' _
 
 theorem NoMsg.search (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
-    (message : HashInput) (hmsg : message.length = 16) : ∀ attempts start,
+    (message : HashInput) (hmsg : message.length = hashBytes) : ∀ attempts start,
     NoMsg (ReferenceChoice.search parameter lay tree leaf message attempts start)
   | 0, _ => NoMsg.pure' _
   | attempts + 1, start => by
@@ -516,7 +519,7 @@ theorem outWeight_finish_le (reference : DebtState HashInput HashOutput Coordina
     subst hrand
     exact le_rfl
 
-theorem card_randomness : Fintype.card Randomness = 2 ^ 128 := HiddenDebt.card_digest
+theorem card_randomness : Fintype.card Randomness = 2 ^ digestBits := HiddenDebt.card_digest
 
 theorem landed_mass (parameter : PublicParameter) :
     ∑' u, Pr[= u | ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))] *

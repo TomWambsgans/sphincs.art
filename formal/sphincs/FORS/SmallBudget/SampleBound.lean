@@ -3,9 +3,15 @@ import FORS.CoverBound.NearOption
 import FORS.CoverPotential.OneCoinGame
 
 /-! **One sample of the small-budget route.** The stopped experiment with the
-above-word values exposed is at most the linear potential `ρ q / 2^128`, the one-coin cover
+above-word values exposed is at most the linear potential `ρ q / 2^D`, the one-coin cover
 potential, the coin part of A4, and `κ` times its near term, once
-`2 - ρ + y / 2^128 + N rate ≤ κ ≤ 1`, `y = q - keygenCost`, `rate = 2^-b · 2^-a`. -/
+`2 - ρ + y / 2^D + N rate ≤ κ ≤ 1`, `y = q - keygenCost`, `rate = 2^-b · 2^-a`.
+
+The bound uses three facts about the scan coin at the budget `y`, which the closing theorems get from a
+checked Poisson table and its two options (`Certificates/`): the coin is fair (`hfair`), the one-coin
+H-term at the base `ρ / 2^D` is at most `B` (`hval`), and the near H-term is at most `cN` (`hnear`).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -50,23 +56,24 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
     (known : Knowledge Coordinate)
     (hk : known ∈ support (exposeR (aboveList (truncateHash parameterOutput) prepared.1)
       (knownOf (truncateHash parameterOutput) fixed)))
-    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 128))
-    (κ : ℝ) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    (ρ : ℝ) (hN : Numeric ρ (((q - keygenCost : ℕ) : ℝ) / 2 ^ digestBits))
+    (κ : ℝ) (hκ : 2 - ρ + ((q - keygenCost : ℕ) : ℝ) / 2 ^ digestBits +
       (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ κ) (hκ1 : κ ≤ 1)
-    (H b k a N : ℕ) (hHH : totalHeight = H) (hbb : subtreeHeight = b) (hkk : forsTrees = k)
-    (haa : forsHeight = a) (hNN : signatureLimit = N)
-    (t : H0.PoisT) (o : H0.Opt) (on : H0.OptN) (hpt : H0.checkPT t = true) (qtop : ℕ)
-    (hrt : H0.checkRate H b N qtop t = true) (hqtop : q - keygenCost ≤ qtop)
-    (ho : H0.checkOpt H b k a t o = true) (hon : H0.checkOptN H k a t on = true) (hcthr : (o.cthr : ℝ) ≤ ρ / 2 ^ 128) :
+    (B cN : ℚ)
+    (hfair : (q - keygenCost) + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤
+      2 ^ digestBits)
+    (hval : startExcessO (H0.wbarOf (q - keygenCost)) (ENNReal.ofReal (ρ / 2 ^ digestBits)) (q - keygenCost) ≤
+      ENNReal.ofReal (B : ℝ))
+    (hnear : startNearF (H0.wbarOf (q - keygenCost)) (q - keygenCost) ≤ ENNReal.ofReal (cN : ℝ)) :
     Pr[HiddenReveal.StopOr RichWin | HiddenOutside.stoppedExperiment (sampleModel parameterOutput highs)
         (erase (trace (richProgram (internalize adversary) q (truncateHash parameterOutput)
           (sampleData parameterOutput fixed highs remaining steps)))) known prepared.2] ≤
-      ENNReal.ofReal (ρ * (q - keygenCost : ℕ) / 2 ^ 128) +
-        (((q - keygenCost : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + failMass (failSet prepared.1)) +
+      ENNReal.ofReal (ρ * (q - keygenCost : ℕ) / 2 ^ digestBits) +
+        (((q - keygenCost : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (B : ℝ) + failMass (failSet prepared.1)) +
           signatureLimit * failMass (failSet prepared.1)) +
         ν * (((Nat.choose (q - keygenCost) 2 : ℕ) : ℝ≥0∞) * rateS) +
         (ENNReal.ofReal κ * ((((q - keygenCost : ℕ) : ℝ≥0∞) * ν) *
-            ((q - keygenCost : ℕ) * ENNReal.ofReal (((2 ^ b * on.En : ℚ) / 2 : ℚ) : ℝ))) +
+            ((q - keygenCost : ℕ) * ENNReal.ofReal ((cN / 2 : ℚ) : ℝ))) +
           (((q - keygenCost : ℕ) : ℝ≥0∞) * ν) *
             ((q - keygenCost : ℕ) * failMass (failSet prepared.1) + signatureLimit * failMass (failSet prepared.1))) +
         2 * lam (H0.LmaxOf (q - keygenCost)) 0 (q - keygenCost) := by
@@ -76,20 +83,20 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
   set tgA := targetingA parameterOutput fixed highs remaining prepared.1 with htgA
   set start : State := DebtState.start prepared.2 known with hstart
   set run := interp tgA prepared.2 model (costGameX param data (internalize adversary)) q start with hrun
-  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ 128) with hb0
+  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ digestBits) with hb0
   set pay := payoffA parameterOutput fixed highs remaining prepared known ρ with hpay'
   set q' := q - keygenCost with hq'
   set φ := failMass (failSet prepared.1) with hφ
-  set c0 : ℝ≥0∞ := ENNReal.ofReal ((ρ - 1 - ((q' : ℕ) : ℝ) / 2 ^ 128) / 2 ^ 128) with hc0
+  set c0 : ℝ≥0∞ := ENNReal.ofReal ((ρ - 1 - ((q' : ℕ) : ℝ) / 2 ^ digestBits) / 2 ^ digestBits) with hc0
   set IsF := IsFleafIn param with hIsF
   set κE : ℝ≥0∞ := ENNReal.ofReal κ with hκE
   set payB : ℝ≥0∞ := ν * ENNReal.ofReal (1 - κ) with hpayB
   set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
   set wbar := H0.wbarOf q' with hwbar
-  set c := (2 ^ b * on.En : ℚ) with hc
+  set c := cN with hc
   set Fset := failSet prepared.1 with hFset
   set Lmax := H0.LmaxOf q' with hLmax
-  have hfair : FairS wbar (q' + 2 ^ 32) Lmax := H0.fair_of q' (H0.fair_of_rate H b N qtop t hrt hHH hbb q' hqtop)
+  have hfair : FairS wbar (q' + 2 ^ 32) Lmax := H0.fair_of q' hfair
   have hQ : q' ≤ q' + 2 ^ 32 := Nat.le_add_right _ _
   have hmsg : ∀ x, IsMsgInput x → tgA.kind x = .none := fun x h =>
     targetingA_msgF parameterOutput fixed highs remaining prepared.1 x h
@@ -124,7 +131,7 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
     exact interp_tick_bind_abort tgA prepared.2 model _ _ q start hK
   -- the linear potential with both payments
   have hA3 : ∑' out, Pr[= out | run] * (endValue pay out.2 + b0 * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) +
-      c0 * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞)) ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) := by
+      c0 * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞)) ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ digestBits) := by
     by_cases hK : keygenCost ≤ q
     · rw [hrunK hK, tsum_probOutput_map_mul]
       refine le_trans (le_of_eq ?_) (smallRoute_potentialF parameterOutput fixed highs remaining prepared known ρ hk
@@ -143,7 +150,7 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
         (numeric_monoF hN (by rw [hq0]) (by norm_num)) (costGameX param data (internalize adversary))
   -- the cover potential
   have hcover : ∑' out, Pr[= out | run] * finalValue param data tgA prepared.2 [] out ≤
-      (((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + φ) + signatureLimit * φ) +
+      (((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (B : ℝ) + φ) + signatureLimit * φ) +
         lam Lmax 0 q' + b0 * ∑' out, Pr[= out | run] * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) := by
     by_cases hK : keygenCost ≤ q
     · rw [hrunK hK, tsum_probOutput_map_mul, tsum_probOutput_map_mul]
@@ -153,10 +160,9 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
         (start_prepared prepared.2 known) (start_pinv param data prepared.2 hclean known)
         (start_minv param data prepared.2 hclean known)
         (fun _ _ _ _ h => by cases h) (start_count param data prepared.2 hclean known q')
-      have hval : startExcessO wbar b0 q' ≤ ENNReal.ofReal (o.B : ℝ) :=
-        H0.startExcessO_le_opt H b k a N qtop t o hrt hpt ho hHH hbb hkk haa hNN q' hqtop b0 (ENNReal.ofReal_le_ofReal hcthr)
+      have hval : startExcessO wbar b0 q' ≤ ENNReal.ofReal (B : ℝ) := hval
       have hpot : potO param data wbar b0 Fset tgA prepared.2 Lmax start [] [] [] 0 q' ≤
-          (((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + φ) + signatureLimit * φ) + lam Lmax 0 q' := by
+          (((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (B : ℝ) + φ) + signatureLimit * φ) + lam Lmax 0 q' := by
         refine le_trans (potO_start_le param data wbar b0 Fset tgA prepared.2 Lmax start q') ?_
         gcongr
       calc ∑' out, Pr[= out | interp tgA prepared.2 model
@@ -194,7 +200,7 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
       simp only [fleafCount_cons_inr]
       refine add_le_add ?_ le_rfl
       have hnear : startNearF wbar q' ≤ 2 * ENNReal.ofReal ((c / 2 : ℚ) : ℝ) :=
-        le_trans (H0.hNearOf_le H b k a N qtop hHH hbb hkk haa hNN t on hrt hpt hon q' hqtop) (ofReal_le_two_halfF c)
+        le_trans hnear (ofReal_le_two_halfF c)
       have hsum := start_sum_leF hfair.le_one q' φ _ hnear
       refine add_le_add (add_le_add le_rfl ?_) le_rfl
       exact mul_le_mul_right hsum _
@@ -275,13 +281,13 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
   set Efin := ∑' out, Pr[= out | run] * finalValue param data tgA prepared.2 [] out with hEfin
   set Ed := ∑' out, Pr[= out | run] * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) with hEd
   set Ef := ∑' out, Pr[= out | run] * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞) with hEf
-  have hA3' : Ev + b0 * Ed + c0 * Ef ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) := by
+  have hA3' : Ev + b0 * Ed + c0 * Ef ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ digestBits) := by
     refine le_trans (le_of_eq ?_) hA3
     rw [hEv, hEd, hEf, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
     refine tsum_congr fun out => ?_
     ring
   have hpc : ν * ((signatureLimit : ℝ≥0∞) * revRate) + payB ≤ c0 := arm_paysF ρ _ κ hκ1 hκ
-  set cov : ℝ≥0∞ := ((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + φ) + signatureLimit * φ with hcov
+  set cov : ℝ≥0∞ := ((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (B : ℝ) + φ) + signatureLimit * φ with hcov
   set coin : ℝ≥0∞ := ν * (((Nat.choose q' 2 : ℕ) : ℝ≥0∞) * rateS) with hcoin
   set lm : ℝ≥0∞ := lam Lmax 0 q' with hlm
   set nearM : ℝ≥0∞ := (((q' : ℕ) : ℝ≥0∞) * ν) * ((q' : ℕ) * ENNReal.ofReal ((c / 2 : ℚ) : ℝ)) with hnearM
@@ -303,7 +309,7 @@ theorem sample_boundF (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
     _ = (Ev + b0 * Ed + (ν * ((signatureLimit : ℝ≥0∞) * revRate) + payB) * Ef) + cov + coin +
           (κE * nearM + nearF) + 2 * lm := by ring
     _ ≤ (Ev + b0 * Ed + c0 * Ef) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
-    _ ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
+    _ ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ digestBits) + cov + coin + (κE * nearM + nearF) + 2 * lm := by gcongr
 
 end SampleF
 

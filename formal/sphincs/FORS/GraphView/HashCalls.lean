@@ -81,21 +81,23 @@ theorem hashCalls_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicParam
   | succ steps ih =>
       rw [chainWalk, hashCalls_bind, dif_pos (by omega), hashCalls_tweakableHash, ih _ _ (by omega)]
 
-/-- The `v` chain starts of a one-time key cost `v / 2` seed derivations. -/
+/-- The `v` chain starts of a one-time key cost `v / s` seed derivations, `s = secretsPerHash`:
+`v / 2` at 16 bytes, `v` above. -/
 theorem hashCalls_otsSecrets (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) :
     hashCalls f (Seeded.otsSecrets parameter lay tree leaf seed :
-      OracleComp HashSpec (ChainIndex → Digest)) = numChains / 2 := by
+      OracleComp HashSpec (ChainIndex → Digest)) = numChains / secretsPerHash := by
   simp only [Seeded.otsSecrets, hashCalls_bind, hashCalls_sequenceFin, hashCalls_deriveOutput,
     hashCalls_pure, Nat.add_zero, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul,
     Nat.mul_one]
 
-/-- A one-time key costs `v / 2 + v (2^w - 1)` calls: `32 + 64 · 3 = 224`, or `16 + 32 · 15 = 496`
-for the compact code. -/
+/-- A one-time key costs `v / s + v (2^w - 1)` calls: at 16 bytes `32 + 64 · 3 = 224`, or
+`16 + 32 · 15 = 496` for the compact code. -/
 theorem hashCalls_oneTimePublicKey (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (seed : MasterSeed) :
     hashCalls f (Seeded.oneTimePublicKey parameter lay tree leaf seed :
-      OracleComp HashSpec (ChainIndex → Digest)) = numChains / 2 + numChains * (chainLength - 1) := by
+      OracleComp HashSpec (ChainIndex → Digest)) =
+      numChains / secretsPerHash + numChains * (chainLength - 1) := by
   simp only [Seeded.oneTimePublicKey, hashCalls_sequenceFin, hashCalls_bind, hashCalls_otsSecrets]
   have walk (chain : ChainIndex) (value : Digest) :
       hashCalls f (chainWalk parameter lay tree leaf chain 0 (chainLength - 1) value :
@@ -103,20 +105,19 @@ theorem hashCalls_oneTimePublicKey (f : QueryImpl HashSpec Id) (parameter : Publ
     hashCalls_chainWalk f parameter lay tree leaf chain 0 (chainLength - 1) value (by omega)
   simp only [walk, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
-/-- The hash calls of a one-time leaf with one node of its tree: `v / 2` derivations,
-`v (2^w - 1)` chain steps, the leaf and the node, `32 + 192 + 1 + 1 = 226`, or
-`16 + 480 + 1 + 1 = 498` for the compact code. A subtree of `2^level` leaves costs
-`leafCost · 2^level - 1` calls. -/
-def leafCost : Nat := numChains / 2 + numChains * (chainLength - 1) + 2
-
-theorem leafCost_eq : leafCost = 226 ∨ leafCost = 498 := by
-  unfold leafCost
-  rcases Params.code_cases with ⟨-, hc, hv, -⟩ | ⟨-, hc, hv, -⟩ <;> rw [hc, hv]
-  · exact Or.inl rfl
-  · exact Or.inr rfl
+/-- The hash calls of a one-time leaf with one node of its tree: `v / s` derivations,
+`v (2^w - 1)` chain steps, the leaf and the node. At 16 bytes `32 + 192 + 1 + 1 = 226`, or
+`16 + 480 + 1 + 1 = 498` for the compact code; at 20 bytes 322 and 642; at 24 bytes 386 and 770. A
+subtree of `2^level` leaves costs `leafCost · 2^level - 1` calls. -/
+def leafCost : Nat := numChains / secretsPerHash + numChains * (chainLength - 1) + 2
 
 theorem leafCost_ge : 226 ≤ leafCost := by
-  rcases leafCost_eq with h | h <;> omega
+  unfold leafCost
+  rcases Params.code_cases with h | h | h | h | h | h
+  all_goals
+    obtain ⟨hD, -, hc, hv, -⟩ := h
+    rcases secretsPerHash_cases with ⟨-, hD', hs⟩ | ⟨-, hD', hs⟩
+    all_goals first | omega | (rw [hc, hv, hs] <;> omega)
 
 theorem hashCalls_treeNode (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (seed : MasterSeed) (level nodeIdx : Nat) :
@@ -126,6 +127,7 @@ theorem hashCalls_treeNode (f : QueryImpl HashSpec Id) (parameter : PublicParame
   | zero =>
       simp only [Seeded.treeNode, hashCalls_bind, hashCalls_oneTimePublicKey, leafHash,
         hashCalls_tweakableHash, leafCost, pow_zero, Nat.mul_one]
+      generalize numChains / secretsPerHash = derivations
       omega
   | succ level ih =>
       simp only [Seeded.treeNode, hashCalls_bind, ih, hashCalls_tweakableHash]
@@ -135,40 +137,71 @@ theorem hashCalls_treeNode (f : QueryImpl HashSpec Id) (parameter : PublicParame
       rw [pow_succ, ← Nat.mul_assoc]
       omega
 
-/-- A FORS leaf alone costs 2 calls: the derivation of its pair and its hash. -/
+/-- The hash calls of the sibling leaf of an opened FORS leaf: at 16 bytes its hash (its secret comes
+with the opened one), at 20 and 24 bytes its derivation and its hash. -/
+def forsSiblingCost : Nat := 2 / secretsPerHash
+
+/-- The hash calls per leaf pair of a FORS subtree, with the node above the pair: 5 at 16 bytes (one
+derivation, two leaf hashes, two nodes of which one is counted with the level above), 6 at 20 and 24
+bytes (two derivations). A node at tree level `level + 1` costs `forsNodeFactor · 2^level - 1`. -/
+def forsNodeFactor : Nat := 4 + forsSiblingCost
+
+theorem forsNodeFactor_of_two (hs : secretsPerHash = 2) : forsNodeFactor = 5 := by
+  rw [forsNodeFactor, forsSiblingCost, hs]
+
+theorem forsNodeFactor_of_one (hs : secretsPerHash = 1) : forsNodeFactor = 6 := by
+  rw [forsNodeFactor, forsSiblingCost, hs]
+
+theorem forsNodeFactor_ge : 5 ≤ forsNodeFactor := by
+  rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+  · rw [forsNodeFactor_of_two hs]
+  · rw [forsNodeFactor_of_one hs]; decide
+
+/-- A FORS leaf alone costs 2 calls: its derivation and its hash. -/
 theorem hashCalls_forsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (κ : FTree) (seed : MasterSeed) (node : Nat) :
     hashCalls f (Seeded.forsNode parameter index κ seed 0 node : OracleComp HashSpec Digest) = 2 := by
   simp only [Seeded.forsNode, Seeded.forsSecret, hashCalls_bind, hashCalls_deriveOutput,
     hashCalls_pure, forsLeafHash, hashCalls_tweakableHash]
 
-/-- A FORS node at tree level `level + 1` costs `5 · 2^level - 1` calls: `2^level` derivations (one
-per pair of sibling leaves), `2^(level + 1)` leaf hashes and the `2^(level + 1) - 1` nodes above. -/
+/-- A FORS node at tree level `level + 1` costs `c · 2^level - 1` calls, `c = forsNodeFactor`. At 16
+bytes `5 · 2^level - 1`: `2^level` derivations (one per pair of sibling leaves), `2^(level + 1)` leaf
+hashes and the `2^(level + 1) - 1` nodes above. At 20 and 24 bytes `6 · 2^level - 1`: one derivation
+per leaf. -/
 theorem hashCalls_forsNode (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (κ : FTree) (seed : MasterSeed) (level node : Nat) (hlevel : level < forsHeight) :
     hashCalls f (Seeded.forsNode parameter index κ seed (level + 1) node : OracleComp HashSpec Digest) =
-      5 * 2 ^ level - 1 := by
+      forsNodeFactor * 2 ^ level - 1 := by
   induction level generalizing node with
   | zero =>
-      simp only [Nat.zero_add, Seeded.forsNode, hashCalls_bind, hashCalls_deriveOutput, forsLeafHash,
-        hashCalls_tweakableHash, dif_pos (show 0 < forsHeight by omega)]
-      rfl
+      rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+      · simp only [Nat.zero_add, Seeded.forsNode, if_pos hs, hashCalls_bind, hashCalls_deriveOutput,
+          forsLeafHash, hashCalls_tweakableHash, dif_pos (show 0 < forsHeight by omega),
+          forsNodeFactor_of_two hs]
+        rfl
+      · have hne : ¬secretsPerHash = 2 := by omega
+        rw [Nat.zero_add, Seeded.forsNode, if_neg hne, hashCalls_bind, hashCalls_bind,
+          dif_pos (show 0 < forsHeight by omega), hashCalls_tweakableHash, hashCalls_forsLeaf,
+          hashCalls_forsLeaf, forsNodeFactor_of_one hs]
+        rfl
   | succ level ih =>
       rw [Seeded.forsNode, hashCalls_bind, hashCalls_bind, dif_pos (by omega), hashCalls_tweakableHash,
         ih _ (by omega), ih _ (by omega)]
       have hp : 0 < 2 ^ level := Nat.two_pow_pos level
-      rw [pow_succ]
+      have hmul : 5 * 2 ^ level ≤ forsNodeFactor * 2 ^ level :=
+        Nat.mul_le_mul_right _ forsNodeFactor_ge
+      rw [pow_succ, ← Nat.mul_assoc]
       omega
 
-/-- Building the FORS key costs `k (5 · 2^(a-1) - 1) + 1 = k (2^(a-1) + 2^a + 2^a - 1) + 1` hash
-calls: the root of each of the `k` trees, then `T_k`. -/
+/-- Building the FORS key costs `k (c · 2^(a-1) - 1) + 1` hash calls, `c = forsNodeFactor`: the root
+of each of the `k` trees, then `T_k`. -/
 theorem hashCalls_forsKey (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (seed : MasterSeed) :
     hashCalls f (Seeded.forsKey parameter index seed : OracleComp HashSpec ForsKey) =
-      forsTrees * (5 * 2 ^ (forsHeight - 1) - 1) + 1 := by
+      forsTrees * (forsNodeFactor * 2 ^ (forsHeight - 1) - 1) + 1 := by
   have hroot (κ : FTree) :
       hashCalls f (Seeded.forsNode parameter index κ seed forsHeight 0 : OracleComp HashSpec Digest) =
-        5 * 2 ^ (forsHeight - 1) - 1 := by
+        forsNodeFactor * 2 ^ (forsHeight - 1) - 1 := by
     have h := hashCalls_forsNode f parameter index κ seed (forsHeight - 1) 0
       (by have := Params.forsHeight_ge; omega)
     rwa [Nat.sub_add_cancel (by have := Params.forsHeight_ge; omega)] at h

@@ -17,6 +17,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential HiddenReveal
@@ -60,7 +61,7 @@ def HTail : Prop :=
     ∀ (M : OracleComp (OracleWorld + SigningSpec) Forgery), NoRepeat M [] → SignBound M signatureLimit →
     ∀ (known : HiddenReveal.Knowledge Coordinate), (∀ i κ l, known (Coordinate.fors i κ l 0) = none) →
       ν * XS K data.root data wbar ∅ model (ENNReal.ofReal m) M [] q' (DebtState.start K.initial known) [] [] 0 ≤
-        ENNReal.ofReal ((q' : ℝ) / 2 ^ 128 * Pb)
+        ENNReal.ofReal ((q' : ℝ) / 2 ^ digestBits * Pb)
 
 /-- `HTail` is `xs_bound` with its domination hypothesis (WP-F-A's `excPay_le_psi`). -/
 theorem hTail_of_exc
@@ -267,10 +268,10 @@ end SampleFactsSec
 open Completeness SeedModel Graph Assembly Reduce Internalize in
 /-- **The SW route from the tail bound of the excess account.** -/
 theorem detSW_of (hX : HTail) : DetSW := by
-  intro hb adversary q hHb hab hcalls hbound hq hK hN70 hfairq ρ β δ cU m Pb b0c b0n hN hm0 hcU hFT hb0 hmain
+  intro _hD hb adversary q hHb hab hcalls hbound hq hK hN70 hfairq ρ β δ cU m Pb b0c b0n hN hm0 hcU hFT hb0 hmain
   set q' := q - keygenCost with hq'
   have hsum : q' + keygenCost = q := by omega
-  set x : ℝ := (q' : ℝ) / 2 ^ 128 with hx
+  set x : ℝ := (q' : ℝ) / 2 ^ digestBits with hx
   set wbar := H0.wbarOf q' with hwbar
   set Lmax := H0.LmaxOf q' with hLmax
   set r : ℝ := 1 / (2 ^ subtreeHeight * 2 ^ forsHeight) with hr
@@ -312,7 +313,7 @@ theorem detSW_of (hX : HTail) : DetSW := by
       rw [h1, add_top] at hb0
       exact ENNReal.ofReal_ne_top (top_le_iff.1 hb0)
     exact le_antisymm (hδle.trans hδz.le) bot_le
-  have hb0' : b0c + ENNReal.ofReal δ' * b0n' ≤ ENNReal.ofReal (β / 2 ^ 128) := by
+  have hb0' : b0c + ENNReal.ofReal δ' * b0n' ≤ ENNReal.ofReal (β / 2 ^ digestBits) := by
     refine le_trans (add_le_add le_rfl ?_) hb0
     by_cases ht : b0n = ⊤
     · rw [hb0n', if_pos ht, mul_zero]
@@ -338,19 +339,19 @@ theorem detSW_of (hX : HTail) : DetSW := by
   have hb28 : subtreeHeight ≤ 28 := hHb ▸ totalHeight_le_28
   have hV16 : 16 * (ν * 2 ^ subtreeHeight) ≤ 4 := by
     calc 16 * (ν * 2 ^ subtreeHeight) = ν * 2 ^ (subtreeHeight + 4) := by rw [pow_add]; norm_num; ring
-      _ ≤ ν * 2 ^ 128 := mul_le_mul_right (pow_le_pow_right₀ one_le_two (by omega)) _
+      _ ≤ ν * 2 ^ digestBits := mul_le_mul_right (pow_le_pow_right₀ one_le_two (by omega)) _
       _ = 1 := ENNReal.inv_mul_cancel (by simp) (by simp)
       _ ≤ 4 := by norm_num
-  have hrate : ν * ((signatureLimit : ℝ≥0∞) * revRate + ENNReal.ofReal m) ≤ ENNReal.ofReal (cU / 2 ^ 128) := by
+  have hrate : ν * ((signatureLimit : ℝ≥0∞) * revRate + ENNReal.ofReal m) ≤ ENNReal.ofReal (cU / 2 ^ digestBits) := by
     rw [SWRoute.revRate_eq, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_add (by positivity) hm0, ← nu_eq_ofReal', ← ENNReal.ofReal_mul (by norm_num)]
     refine ENNReal.ofReal_le_ofReal ?_
     have h1 : (signatureLimit : ℝ) * (1 / (2 ^ subtreeHeight * 2 ^ forsHeight)) + m ≤ cU := by
       rw [mul_one_div]
       exact hcU
-    calc 1 / 2 ^ 128 * ((signatureLimit : ℝ) * (1 / (2 ^ subtreeHeight * 2 ^ forsHeight)) + m)
-        ≤ 1 / 2 ^ 128 * cU := mul_le_mul_of_nonneg_left h1 (by norm_num)
-      _ = cU / 2 ^ 128 := by ring
+    calc 1 / 2 ^ digestBits * ((signatureLimit : ℝ) * (1 / (2 ^ subtreeHeight * 2 ^ forsHeight)) + m)
+        ≤ 1 / 2 ^ digestBits * cU := mul_le_mul_of_nonneg_left h1 (by norm_num)
+      _ = cU / 2 ^ digestBits := by ring
   -- the bound of every sample
   have hsample : ∀ steps parameterOutput fixed highs remaining prepared,
       prepared ∈ support (preparation parameterOutput fixed highs remaining) →
@@ -380,7 +381,7 @@ theorem detSW_of (hX : HTail) : DetSW := by
       signBound_internalize_adversary _ _ (truncMemo_signBound adversary) _
     have hknown := known_secret_none parameterOutput fixed prepared known hk
     have hw1 : weightA K data.root start = 1 := weightA_start known K data.root
-    have hpp := ppart_closed K data model wbar b0c b0n' δ' Fail Lmax T (ENNReal.ofReal (cU / 2 ^ 128))
+    have hpp := ppart_closed K data model wbar b0c b0n' δ' Fail Lmax T (ENNReal.ofReal (cU / 2 ^ digestBits))
       (ENNReal.ofReal m) hcalls hHb hF.parse hF.msg hF.digest hF.clean hF.fail hF.out q' hfair hb0n_ne hrate
       M hnr hsb known hknown hw1
     -- the excess account
@@ -411,6 +412,7 @@ theorem detSW_of (hX : HTail) : DetSW := by
       unfold coinSW
       rw [ENNReal.ofReal_add (by positivity) (by positivity)]
       exact add_le_add (coinPotK_le T q' hab hT4097) (capC_start_le param data prepared.2 known T q' hT1 hT3)
+    have h256 : 2 ^ (digestBits - 1) ≤ 2 ^ 256 := by rw [Digest128.eq]; norm_num
     refine le_trans (sample_boundSW hb (truncSign (Memo.memoAdv adversary) signatureLimit) q (by omega)
       parameterOutput fixed highs remaining steps prepared hprepared known hk ρ β δ' cU hN' b0c b0n' hb0'
       (((q' : ℝ≥0∞) * startExcessO wbar b0c q' +

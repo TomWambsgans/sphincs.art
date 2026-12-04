@@ -4,8 +4,10 @@ import FORS.Scheme
 /-! Reveal/guess experiments on independently sampled candidate digest coordinates. The exposed
 coordinates form a knowledge cache and `completion` samples the others uniformly; revealing a
 coordinate commutes with that sampling, and one guessed value at an unexposed coordinate has exact
-probability `2^-128`. This is exact uniform completion of the exposed cache, rather than an
-assumption that a coordinate stays uniform after conditioning on earlier failed guesses. -/
+probability `2^-D`. This is exact uniform completion of the exposed cache, rather than an
+assumption that a coordinate stays uniform after conditioning on earlier failed guesses.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 namespace FORS.Security.HiddenReveal
@@ -61,10 +63,10 @@ theorem completion_reveal {α : Type} (known : Knowledge ι) (coordinate : ι)
         rw [tableExtending_cacheQuery, tableExtending_update_of_none known table hc]
       simp only [continuation, heq, tableExtending, hc, Function.update_self, Option.getD_none]
 
-/-- One guessed value at an unexposed coordinate has exact probability 2^-128. -/
+/-- One guessed value at an unexposed coordinate has exact probability 2^-D. -/
 theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Digest)
     (hunknown : known coordinate = none) :
-    Pr[fun table => table coordinate = value | completion known] = 1 / (2 : ℝ≥0∞) ^ 128 := by
+    Pr[fun table => table coordinate = value | completion known] = 1 / (2 : ℝ≥0∞) ^ digestBits := by
   rw [completion, probEvent_map]
   change Pr[fun table : ι → Digest => (known coordinate).getD (table coordinate) = value |
     ($ᵗ (ι → Digest) : ProbComp (ι → Digest))] = _
@@ -87,7 +89,7 @@ theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Diges
     · simp
   rw [probEvent_congr' (fun _ _ => Iff.rfl) hdist, probEvent_eq_eq_probOutput,
     probOutput_uniformSample]
-  rw [show Fintype.card Digest = 2 ^ 128 by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
+  rw [show Fintype.card Digest = 2 ^ digestBits by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
   simp only [one_div]
 
 noncomputable def run {α : Type} (table : ι → Digest) (computation : OracleComp (ViewSpec ι) α) :

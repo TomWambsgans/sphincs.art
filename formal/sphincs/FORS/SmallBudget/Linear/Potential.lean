@@ -7,9 +7,11 @@ hits pay one unit per query. The WOTS second-order events (two edges into the fr
 contact with an encoding marker, two contacts at one leaf) and the FORS contact events (a contact
 without guess record, two contacts at different leaves of one index) are paid by an armed rate, a
 contact count, credits for two-edge pairs and a pair term. A FORS leaf query whose written
-coordinate is still unexposed is latent: it becomes a contact with chance `2^-128` when that
+coordinate is still unexposed is latent: it becomes a contact with chance `2^-D` when that
 coordinate is exposed, and the potential carries it at that weight. This file holds the definitions and how one
-step of the lazy comparison changes them. -/
+step of the lazy comparison changes them.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -31,7 +33,7 @@ abbrev Retained (p : PublicParameter) (key : OtsKey) : Prop := PrunedGraph.KeyAc
 abbrev St := DebtState HashInput HashOutput Coordinate
 
 /-- One digest's share of the space. -/
-noncomputable def ν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 128)⁻¹
+noncomputable def ν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ digestBits)⁻¹
 
 /-- The fixed data of the potential: the truncated public parameter, the prepared search
 results, the prepared cache, the values of the always-known coordinates, the targeting deciding
@@ -50,11 +52,11 @@ structure Ctx where
 /-- The mean of a function of a uniform digest. -/
 noncomputable def meanD (G : Digest → ℝ≥0∞) : ℝ≥0∞ := ν * ∑ t, G t
 
-theorem card_digest_ennreal : (Fintype.card Digest : ℝ≥0∞) = 2 ^ 128 := by
+theorem card_digest_ennreal : (Fintype.card Digest : ℝ≥0∞) = 2 ^ digestBits := by
   rw [HiddenDebt.card_digest]
   norm_num
 
-theorem ν_mul_space : ν * (2 ^ 128 : ℝ≥0∞) = 1 :=
+theorem ν_mul_space : ν * (2 ^ digestBits : ℝ≥0∞) = 1 :=
   ENNReal.inv_mul_cancel (by simp) (by simp)
 
 theorem ν_ne_top : ν ≠ ⊤ := by
@@ -77,7 +79,7 @@ theorem mean_trunc (G : Digest → ℝ≥0∞) :
 
 theorem meanD_const (a : ℝ≥0∞) : meanD (fun _ => a) = a := by
   rw [meanD, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
-    show (Fintype.card Digest : ℝ≥0∞) = 2 ^ 128 from card_digest_ennreal, ν_mul_space, one_mul]
+    show (Fintype.card Digest : ℝ≥0∞) = 2 ^ digestBits from card_digest_ennreal, ν_mul_space, one_mul]
 
 theorem meanD_add (G H : Digest → ℝ≥0∞) : meanD (fun t => G t + H t) = meanD G + meanD H := by
   simp only [meanD, Finset.sum_add_distrib, mul_add]
@@ -251,11 +253,11 @@ noncomputable def markSet (l : OtsKey) (i : ChainIndex) : Finset Digest :=
 /-- Digests decoding to a unit neighbour of the prepared word. -/
 noncomputable def markAll (l : OtsKey) : Finset Digest := decodingDigests (allUnitNeighbors (K.w l))
 
-/-- A fresh encoding answer of the leaf, at a 16-byte message, decodes to a unit neighbour lowering
-the chain. Verification encodes only 16-byte roots; an encoding input at a 32-byte message has the
-length of a message-digest input and is classed with those. -/
+/-- A fresh encoding answer of the leaf, at a message of `n = hashBytes` bytes, decodes to a unit
+neighbour lowering the chain. Verification encodes only `n`-byte roots; an encoding input at a message
+of `2 n` bytes has the length of a message-digest input and is classed with those. -/
 def Marker (s : St) (l : OtsKey) (i : ChainIndex) : Prop :=
-  ∃ msg ctr u, msg.length = 16 ∧ K.Fr s (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) u ∧ truncateHash u ∈ K.markSet l i
+  ∃ (msg : HashInput) (ctr : _) (u : _), msg.length = hashBytes ∧ K.Fr s (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) u ∧ truncateHash u ∈ K.markSet l i
 
 /-- The WOTS events of a leaf: an observed contact, a contact at a marked chain, or contacts at
 two chains. -/
@@ -296,7 +298,7 @@ noncomputable def contactCount (s : St) : ℝ≥0∞ := ∑ l, if Retained K.p l
 def UAset (s : St) : Set HashInput :=
   {x | ∃ l i u, Retained K.p l ∧ K.IsA l i x ∧ K.Fr s x u ∧ truncateHash u ∉ K.BPay s l i}
 
-/-- The contact weight of a FORS leaf query: one for a decided contact, `2^-128` for a latent
+/-- The contact weight of a FORS leaf query: one for a decided contact, `2^-D` for a latent
 query, zero otherwise. -/
 noncomputable def cw (s : St) (f : FIn) : ℝ≥0∞ := if K.FC s f then 1 else if K.Lat s f then ν else 0
 
@@ -321,14 +323,14 @@ noncomputable def latent (s : St) : ℝ≥0∞ := K.ng s + K.pp s / 2
 noncomputable def vrate (s : St) : ℝ≥0∞ := if K.Armed s then 2 else ENNReal.ofReal K.ρ
 
 /-- The rate per remaining unit of budget. -/
-noncomputable def rate (s : St) : ℝ≥0∞ := K.vrate s + 64 * K.contactCount s + K.kf s
+noncomputable def rate (s : St) : ℝ≥0∞ := K.vrate s + numChains * K.contactCount s + K.kf s
 
 noncomputable def done (s : St) : ℝ≥0∞ := if K.Bad s then 1 else 0
 
 /-- **The potential.** The decided bad event, the pending debts, the weighted FORS contacts
 without guess record and pairs of recorded ones, half a unit per input two steps below the word
 whose answer is no payload one step below, and the remaining budget at the rate: 2 when armed and
-`ρ` otherwise, 64 per contact at a leaf without a WOTS event, and the weighted recorded FORS
+`ρ` otherwise, the number of chains per contact at a leaf without a WOTS event, and the weighted recorded FORS
 contacts. -/
 noncomputable def pot (y : ℕ) (s : St) : ℝ≥0∞ :=
   K.done s + K.pend s + K.latent s + ν / 2 * ((K.UAset s).encard : ℝ≥0∞) + ((y : ℝ≥0∞) * ν) * K.rate s
@@ -472,7 +474,7 @@ theorem contactB_store (hx : s.cache x = none) (hi : K.initial x = none) (l : Ot
 
 theorem marker_store (hx : s.cache x = none) (hi : K.initial x = none) (l : OtsKey) (i : ChainIndex) :
     K.Marker (s.store x u) l i ↔ K.Marker s l i ∨
-      ((∃ msg ctr, msg.length = 16 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) ∧
+      ((∃ (msg : HashInput) (ctr : _), msg.length = hashBytes ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) ∧
         truncateHash u ∈ K.markSet l i) := by
   simp only [Marker, fr_store u hx hi]
   constructor
@@ -622,7 +624,7 @@ theorem wots_of_allSame {s s' : St} (h : ∀ l, Retained K.p l → K.SameLeaf s 
 /-- Under a store, a leaf is unchanged when the input is not of its WOTS shapes. -/
 theorem sameLeaf_store {s : St} {x : HashInput} (u : HashOutput) (hx : s.cache x = none)
     (hi : K.initial x = none) (l : OtsKey) (hA : ∀ i, ¬K.IsA l i x) (hB : ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
+    (hE : ∀ (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
     K.SameLeaf s (s.store x u) l := by
   refine ⟨fun i => ?_, fun i => ?_, fun i => ?_⟩
   · rw [contactB_store u hx hi]
@@ -848,10 +850,10 @@ theorem vrate_le (hρ : K.ρ ≤ 2) {s s' : St} (E : Prop) [Decidable E] (h : K.
 
 theorem rate_le {s s' : St} {dV dC dK : ℝ≥0∞} (hV : K.vrate s' ≤ K.vrate s + dV)
     (hC : K.contactCount s' ≤ K.contactCount s + dC) (hK : K.kf s' ≤ K.kf s + dK) :
-    K.rate s' ≤ K.rate s + (dV + 64 * dC + dK) := by
+    K.rate s' ≤ K.rate s + (dV + numChains * dC + dK) := by
   unfold rate
-  calc K.vrate s' + 64 * K.contactCount s' + K.kf s'
-      ≤ (K.vrate s + dV) + 64 * (K.contactCount s + dC) + (K.kf s + dK) :=
+  calc K.vrate s' + numChains * K.contactCount s' + K.kf s'
+      ≤ (K.vrate s + dV) + numChains * (K.contactCount s + dC) + (K.kf s + dK) :=
         add_le_add (add_le_add hV (mul_le_mul_of_nonneg_left hC bot_le)) hK
     _ = _ := by ring
 

@@ -563,7 +563,7 @@ theorem loop_boundSW
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.1 out.2 ≤ (if out.1.1.isSome then (pcache parameter data message out.2 ρ).elim 0
           (pairWeight parameter data message reference gf gp ρ) else 0)) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ digestBits → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =
@@ -742,7 +742,7 @@ theorem loop_bound_combSW
     (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
     (reference : DebtState HashInput HashOutput Coordinate)
     (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ digestBits → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =

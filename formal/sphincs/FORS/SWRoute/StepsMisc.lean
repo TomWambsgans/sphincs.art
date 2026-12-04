@@ -12,6 +12,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -50,7 +51,7 @@ theorem weightA_record_of_mem (s : St) (g : Coordinate × Digest) (hg : g ∈ s.
 
 /-- **A cached ordinary read** (the state after is `s0`, with the same weight, exponent and pending
 credit): the decrement pays the digest baseline. -/
-theorem step_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU)
+theorem step_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU)
     (s s0 : St) (flag : Bool) (p r0 : ℕ) (hb : ¬BadP K root s) (x : HashInput) (u : HashOutput)
     (hcs : costStep model (.inl (.inr (.inl x))) s = pure (u, s0))
     (hw0 : weightA K root s0 = weightA K root s) (he0 : ∀ fl, expo K ρ fl s0 = expo K ρ fl s)
@@ -65,17 +66,17 @@ theorem step_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
   have hdec := dec_expo_add K root hN (flag := flag) hb p r0 hle
   have hpF : payF K root s (.inl (.inr (.inl x))) ≤ weightA K root s := payF_le_weight K root s _
   calc budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s +
-        ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
+        ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
         weightA K root s * pendA K s
       ≤ budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s +
-          ENNReal.ofReal (β / 2 ^ 128) * weightA K root s + weightA K root s * pendA K s := by gcongr
-    _ = (budgetE (expo K ρ flag s) p (r0 + 1) + ENNReal.ofReal (β / 2 ^ 128)) * weightA K root s +
+          ENNReal.ofReal (β / 2 ^ digestBits) * weightA K root s + weightA K root s * pendA K s := by gcongr
+    _ = (budgetE (expo K ρ flag s) p (r0 + 1) + ENNReal.ofReal (β / 2 ^ digestBits)) * weightA K root s +
           weightA K root s * pendA K s := by ring
     _ ≤ budgetE (expo K ρ flag s) p r0 * weightA K root s + weightA K root s * pendA K s := by gcongr
 
 /-- **A guess at a cached FORS leaf query**: after arming, the decrement pays the contact
 coefficient if the contact would survive. -/
-theorem step_flq_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_flq_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (f : FIn) (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (_hb : ¬BadP K root s) (u : HashOutput)
     (hx : s.cache (f.input K.p) = some u) (hk : s.known f.inC = none) (hle : p + r0 + 1 ≤ total) :
     StepBound K root model ρ β δ cU (flq K f) s flag p (r0 + 1) p := by
@@ -105,17 +106,17 @@ theorem step_flq_cached {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 
     have hmono : budgetE (expo K ρ fl s) p (r0 + 1) ≤ budgetE (expo K ρ fl s) p r0 :=
       budgetE_succ_le (expo_nonneg K ρ (by linarith [hN.low]) fl s) p r0
         (by have := sw_lt hN hle; linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)])
-    have hdec : budgetE (expo K ρ fl s) p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) ≤ budgetE (expo K ρ fl s) p r0 :=
+    have hdec : budgetE (expo K ρ fl s) p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) ≤ budgetE (expo K ρ fl s) p r0 :=
       calc _ ≤ budgetE (expo K ρ fl s) p (r0 + 1) +
             (budgetE (expo K ρ fl s) p r0 - budgetE (expo K ρ fl s) p (r0 + 1)) := add_le_add le_rfl h7
         _ = _ := add_tsub_cancel_of_le hmono
     rw [if_pos ⟨hk, hnl, hnf, hnw⟩]
-    calc budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s + ENNReal.ofReal (cU / 2 ^ 128) * weightA K root s +
+    calc budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s + ENNReal.ofReal (cU / 2 ^ digestBits) * weightA K root s +
           weightA K root s * pendA K s
         ≤ (budgetE (expo K ρ fl s) p (r0 + 1) * weightA K root s + ENNReal.ofReal δ * payA K root flag s (flq K f)) +
-            ENNReal.ofReal (cU / 2 ^ 128) * weightA K root s + weightA K root s * pendA K s :=
+            ENNReal.ofReal (cU / 2 ^ digestBits) * weightA K root s + weightA K root s * pendA K s :=
           add_le_add (add_le_add harm le_rfl) le_rfl
-      _ = (budgetE (expo K ρ fl s) p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128)) * weightA K root s +
+      _ = (budgetE (expo K ρ fl s) p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits)) * weightA K root s +
             (weightA K root s * pendA K s + ENNReal.ofReal δ * payA K root flag s (flq K f)) := by ring
       _ ≤ budgetE (expo K ρ fl s) p r0 * weightA K root s +
             (weightA K root s * pendA K s + ENNReal.ofReal δ * payA K root flag s (flq K f)) :=

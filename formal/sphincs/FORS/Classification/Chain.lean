@@ -80,7 +80,7 @@ theorem honestChain_succ (position : Nat) (hposition : position < chainLength - 
     honestChain f parameter lay tree leaf chainIdx secret (position + 1)
       = truncateHash (f (tweakableHashInput parameter
           (.chain lay tree leaf chainIdx ⟨position, hposition⟩)
-          ((bytesLE 16) (honestChain f parameter lay tree leaf chainIdx secret position)))) := by
+          ((bytesLE hashBytes) (honestChain f parameter lay tree leaf chainIdx secret position)))) := by
   simp only [honestChain, chainWalk, evalWithAnswerFn_bind, Nat.zero_add, dif_pos hposition,
     Completeness.eval_tweakableHash]
 
@@ -89,7 +89,7 @@ theorem walkValue_succ (start : Nat) (value : Digest) (steps : Nat)
     walkValue f parameter lay tree leaf chainIdx start value (steps + 1)
       = truncateHash (f (tweakableHashInput parameter
           (.chain lay tree leaf chainIdx ⟨start + steps, hrange⟩)
-          ((bytesLE 16) (walkValue f parameter lay tree leaf chainIdx start value steps)))) := by
+          ((bytesLE hashBytes) (walkValue f parameter lay tree leaf chainIdx start value steps)))) := by
   simp only [walkValue, chainWalk, evalWithAnswerFn_bind, dif_pos hrange, Completeness.eval_tweakableHash]
 
 /-- A hit at a chain step: something other than the honest value at `position` hashing to the honest
@@ -97,7 +97,7 @@ value at `position + 1`. -/
 def ChainHit (position : Nat) (hposition : position < chainLength - 1) (payload : Digest) : Prop :=
   payload ≠ honestChain f parameter lay tree leaf chainIdx secret position
     ∧ truncateHash (f (tweakableHashInput parameter
-        (.chain lay tree leaf chainIdx ⟨position, hposition⟩) ((bytesLE 16) payload)))
+        (.chain lay tree leaf chainIdx ⟨position, hposition⟩) ((bytesLE hashBytes) payload)))
       = honestChain f parameter lay tree leaf chainIdx secret (position + 1)
 
 theorem chainWalk_extract_above (start : Nat) (value : Digest) (steps cutoff : Nat)
@@ -133,7 +133,7 @@ theorem chainWalk_query_mem (lay : Layer) (tree : TreeIndex) (leafIdx : LeafInde
     (chainIdx : ChainIndex) (start steps : Nat) (value : Digest) (offset : Nat)
     (hoffset : offset < steps) (hrange : start + offset < chainLength - 1) :
     tweakableHashInput parameter (.chain lay tree leafIdx chainIdx ⟨start + offset, hrange⟩)
-        ((bytesLE 16) (walkValue f parameter lay tree leafIdx chainIdx start value offset))
+        ((bytesLE hashBytes) (walkValue f parameter lay tree leafIdx chainIdx start value offset))
       ∈ queriedInputs f (chainWalk parameter lay tree leafIdx chainIdx start steps value) := by
   induction steps generalizing offset with
   | zero => omega
@@ -153,26 +153,26 @@ theorem chainWalk_query_mem (lay : Layer) (tree : TreeIndex) (leafIdx : LeafInde
 /-- A different predecessor queried at or above the published chain position. -/
 def ForwardMatch (reference : Digit) (trace : List HashInput) : Prop :=
   ∃ (step : ChainStep) (payload : Digest), reference.val ≤ step.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE hashBytes payload) ∈ trace ∧
     ChainHit f parameter lay tree leaf chainIdx secret step.val step.isLt payload
 
 /-- One queried edge immediately below a published chain position reaches that frontier. -/
 def Contact (reference : Digit) (frontier : Digest) (trace : List HashInput) : Prop :=
   ∃ (step : ChainStep) (payload : Digest), step.val + 1 = reference.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE hashBytes payload) ∈ trace ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx step)
-      (bytesLE 16 payload))) = frontier
+      (bytesLE hashBytes payload))) = frontier
 
 /-- Two consecutive queried edges below a published position reach its frontier. -/
 def TwoEdge (reference : Digit) (frontier : Digest) (trace : List HashInput) : Prop :=
   ∃ (first second : ChainStep) (payload middle : Digest),
     first.val + 1 = second.val ∧ second.val + 1 = reference.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx first) (bytesLE 16 payload) ∈ trace ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx second) (bytesLE 16 middle) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx first) (bytesLE hashBytes payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx second) (bytesLE hashBytes middle) ∈ trace ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx first)
-      (bytesLE 16 payload))) = middle ∧
+      (bytesLE hashBytes payload))) = middle ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx second)
-      (bytesLE 16 middle))) = frontier
+      (bytesLE hashBytes middle))) = frontier
 
 attribute [local irreducible] chainWalk
 

@@ -2,7 +2,9 @@ import FORS.SmallBudget.Linear.Potential
 
 /-! One fresh answer and the linear potential, input class by input class: an input of no WOTS
 or FORS shape pays its first-order hazard; a FORS leaf query adds a contact weight of mean
-`2^-128`, paid as a contact without guess record, or as pairs and one more recorded contact. -/
+`2^-D`, paid as a contact without guess record, or as pairs and one more recorded contact.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -93,7 +95,7 @@ theorem cw_of_not_fe {s : St} {f : FIn} (h : ¬K.FE s f) : K.cw s f = 0 := by
 /-- **Other inputs.** An input of no WOTS or FORS shape pays at most its first-order hazard. -/
 theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (hi : K.initial x = none)
     (hAB : ∀ l, Retained K.p l → (∀ i, ¬K.IsA l i x) ∧ ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l (msg : HashInput) ctr, Retained K.p l → msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hF : ∀ f : FIn, x ≠ f.input K.p) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y r.2 ≤ K.pot y s + ν * K.kindUnit x := by
   have h := K.mean_store y hx 0 (fun t => (if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) +
@@ -127,7 +129,7 @@ theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
     refine this.trans (le_of_eq ?_)
     simp only [mul_zero, add_zero]
 
-/-- **FORS leaf queries.** A fresh query adds a contact weight of mean `2^-128`: one unit of it
+/-- **FORS leaf queries.** A fresh query adds a contact weight of mean `2^-D`: one unit of it
 without a guess record, and otherwise the weighted recorded contacts it may pair with and one more
 recorded contact at the remaining budget. -/
 theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (hi : K.initial x = none)
@@ -253,7 +255,7 @@ theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
           ≤ K.ng s + (if Recd s f then 0 else N) + (K.pp s / 2 + (if Recd s f then N else 0) * K.kf s) :=
             add_le_add le_rfl h2
         _ = _ := by ring
-    have hR : K.rate s' ≤ K.rate s + (0 + 64 * 0 + (if Recd s f then N else 0)) := by
+    have hR : K.rate s' ≤ K.rate s + (0 + numChains * 0 + (if Recd s f then N else 0)) := by
       refine K.rate_le (by rw [add_zero]; exact le_of_eq (by simp only [vrate, hA])) (by rw [add_zero, hC])
         (le_of_eq hkf)
     have := K.pot_le (cr := 0) y hD hP hL hU hR
@@ -292,13 +294,25 @@ theorem meanD_mul (c : ℝ≥0∞) (f : Digest → ℝ≥0∞) : meanD (fun t =>
   simp only [meanD, ← Finset.mul_sum]
   ring
 
-theorem markSet_card (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ 63 := by
+theorem markSet_card_le (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ unitNeighborBound := by
+  have h1 := decodingDigests_card_le (unitNeighbors (K.w l) i)
+  have h2 := unitNeighbors_card_le (K.w l) i
+  exact_mod_cast h1.trans h2
+
+theorem markAll_card_le (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ neighborBound := by
+  have h1 := decodingDigests_card_le (allUnitNeighbors (K.w l))
+  have h2 := allUnitNeighbors_card_le (K.w l)
+  exact_mod_cast h1.trans h2
+
+/-- At most 64 chains: the value of `markSet_card_le` (for the three-route key, `SWRoute/`). -/
+theorem markSet_card [ChainsLe64] (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ 63 := by
   have h1 := decodingDigests_card_le (unitNeighbors (K.w l) i)
   have h2 := (unitNeighbors_card_le (K.w l) i).trans unitNeighborBound_le
   have : (K.markSet l i).card ≤ 63 := h1.trans h2
   exact_mod_cast this
 
-theorem markAll_card (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ 4032 := by
+/-- At most 64 chains: the value of `markAll_card_le` (for the three-route key, `SWRoute/`). -/
+theorem markAll_card [ChainsLe64] (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ 4032 := by
   have h1 := decodingDigests_card_le (allUnitNeighbors (K.w l))
   have h2 := (allUnitNeighbors_card_le (K.w l)).trans neighborBound_le
   have : (K.markAll l).card ≤ 4032 := h1.trans h2
@@ -328,7 +342,7 @@ theorem step_A (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hnotB : ∀ l' i' v', ¬K.IsB l' i' v' x := fun l' i' v' hB => isA_not_isB hA hB
-    have hnotE : ∀ (l' : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
+    have hnotE : ∀ (l' : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
       fun l' msg ctr _ => isA_ne_enc hA l' msg ctr
     have hnotF : ∀ f : FIn, x ≠ f.input K.p := isA_ne_fleaf hA
     have hsame : ∀ l', Retained K.p l' → l' ≠ l → K.SameLeaf s s' l' := fun l' _ hne =>
@@ -401,10 +415,10 @@ theorem ite_or_le (P : Prop) [Decidable P] (Q : ChainIndex → Prop) [DecidableP
 the arming by a new marker. -/
 theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none)
     (hi : K.initial x = none) {l : OtsKey} {msg : HashInput} {ctr : Counter} (hl : Retained K.p l)
-    (hm : msg.length = 16) (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
+    (hm : msg.length = hashBytes) (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y r.2 ≤ K.pot y s + (ν * K.kindUnit x +
-      ν * (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-      ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)))) := by
+      ν * (if K.Bad s then 0 else unitNeighborBound * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+      ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else neighborBound * ENNReal.ofReal (2 - K.ρ)))) := by
   set PI := ∑ c : Coordinate, if K.tg.kind x = .hidden c ∧ s.known c = none then ν else 0 with hPI
   have h := K.mean_store y hx 0 (fun t => ((if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) + PI) +
       (if K.Bad s then 0 else ∑ i, if (K.ContactB s l i).Nonempty ∧ t ∈ K.markSet l i then 1 else 0) +
@@ -428,7 +442,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
         · rw [if_pos hne, mul_one]
           refine (meanD_ite_le _ (K.markSet l i) (fun t ht => ht.2) 1).trans ?_
           rw [mul_one]
-          exact mul_le_mul_of_nonneg_left (K.markSet_card l i) bot_le
+          exact mul_le_mul_of_nonneg_left (K.markSet_card_le l i) bot_le
         · rw [if_neg hne, mul_zero, mul_zero]
           have h0 : (fun t => if (K.ContactB s l i).Nonempty ∧ t ∈ K.markSet l i then (1 : ℝ≥0∞) else 0) =
               fun _ => 0 := funext fun t => if_neg fun h => hne h.1
@@ -439,7 +453,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
       · simp [ha, meanD_const]
       · simp only [ha, if_false, not_false_eq_true, true_and]
         refine (meanD_ite_le _ (K.markAll l) (fun t ht => ht) _).trans ?_
-        exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (K.markAll_card l) bot_le) bot_le
+        exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (K.markAll_card_le l) bot_le) bot_le
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_ne_enc hA l msg ctr hxE
@@ -529,11 +543,11 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     ∑' r, Pr[= r | readOutside x s] * K.pot y r.2 + (if v ∈ K.AAns s l i then ν / 2 else 0) ≤ K.pot y s +
       ν * (if K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
         then (if K.Bad s then 0 else 1)
-        else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64)) := by
+        else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + numChains)) := by
   set BL := K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
     with hBL
   set c : ℝ≥0∞ := if BL then (if K.Bad s then 0 else 1)
-    else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64) with hc
+    else ((y : ℝ≥0∞) * ν) * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + numChains) with hc
   have h := K.mean_store y hx (if v ∈ K.AAns s l i then ν / 2 else 0)
     (fun t => if t = K.front l i then c else 0) (fun u => ?_)
   · refine h.trans (le_of_eq ?_)
@@ -541,7 +555,7 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
   · set s' := s.store x u with hs'
     set t := truncateHash u with ht
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_not_isB hA hB
-    have hnotE : ∀ (l' : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
+    have hnotE : ∀ (l' : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
       fun l' msg ctr _ => isB_ne_enc hB l' msg ctr
     have hnotF : ∀ f : FIn, x ≠ f.input K.p := isB_ne_fleaf hB
     have hsame : ∀ l', Retained K.p l' → l' ≠ l → K.SameLeaf s s' l' := fun l' _ hne =>

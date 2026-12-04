@@ -19,7 +19,7 @@ attribute [local irreducible] firstEncoding encodingAttemptLimit Seeded.forsKey
 
 /-- The code is not empty (`two_pow_le_codeCount`). -/
 theorem exists_valid : ∃ word : Encoding, TargetSum.Valid word := by
-  have hpos : 0 < codeCount targetSum := lt_of_lt_of_le (Nat.two_pow_pos 114) two_pow_le_codeCount
+  have hpos : 0 < codeCount targetSum := lt_of_lt_of_le (Nat.two_pow_pos _) two_pow_le_codeCount
   obtain ⟨word, hword⟩ := Finset.card_pos.mp hpos
   exact ⟨word, (Finset.mem_filter.mp hword).2⟩
 
@@ -92,7 +92,7 @@ theorem same_word_target (message : HashInput) (counter : Counter)
 
 /-- One target per encoding tweak; the canonical successful input is its only exemption. -/
 def EncodingMatch (trace : List HashInput) : Prop :=
-  ∃ message counter, message.length = 16 ∧
+  ∃ (message : HashInput) (counter : _), message.length = hashBytes ∧
     exemptInput f parameter lay tree leaf referenceMessage ≠
       some (Wots.encodingInput parameter lay tree leaf message counter) ∧
     Wots.encodingInput parameter lay tree leaf message counter ∈ trace ∧
@@ -102,7 +102,7 @@ def EncodingMatch (trace : List HashInput) : Prop :=
 /-- This classification needs no successful honest signature or counter at the leaf. If
 canonical encoding exhausts, recovering the dummy word instead supplies an encoding match. -/
 theorem otsLeaf_classification (secret : ChainIndex → Digest) (message : HashInput)
-    (hmsg : message.length = 16) (counter : Counter) (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
+    (hmsg : message.length = hashBytes) (counter : Counter) (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter :
       OracleComp HashSpec (Option Encoding)) = some candidate)
     (hrun : ContainsRun f trace (otsLeaf parameter lay tree leaf message counter values))

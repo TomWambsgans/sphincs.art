@@ -185,11 +185,11 @@ theorem queried_fleaf_revealedA (table : HiddenGraph.Table) (reveals : List Coor
     (hguess : NoHiddenGuess (sampleModel parameterOutput highs) table known reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 16 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (bytesLE hashBytes (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 16 (table (.fors index κ leaf 0)))) =
+        (bytesLE hashBytes (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -212,12 +212,12 @@ theorem queried_chain_reachA (table : HiddenGraph.Table) (reveals : List Coordin
         (preparedWord results key chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-      (bytesLE 16 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (bytesLE hashBytes (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (preparedWord results key chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-        (bytesLE 16 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (bytesLE hashBytes (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain key.1 key.2.1 key.2.2 chain step,
         table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -297,7 +297,7 @@ theorem treeHit_hitA (hboundary : BoundaryCorrect f parameter seed labels) (pk :
       (orderedPayload (leaf.val.testBit level)
         (merkleValue f pk.parameter (fun height index => .node lay tree height index) leaf.val
           path value level) (path level))
-      (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
+      (by unfold orderedPayload; split <;> (simp only [nodePayload, List.length_append, bytesLE_length]; omega))
       (by
         rw [tree_path_input f pk.parameter seed labels hconsistent hboundary lay tree reference
           hreference level hlevel]
@@ -334,7 +334,7 @@ theorem treeHit_hitA (hboundary : BoundaryCorrect f parameter seed labels) (pk :
       simp only [merkleInput, Nat.sub_add_cancel hpositive, haddress]
     rw [hinput]
     unfold graphTable
-    rw [targets_at_entry _ _ _ _ (by unfold orderedPayload; split <;> simp [nodePayload, bytesLE_length])
+    rw [targets_at_entry _ _ _ _ (by unfold orderedPayload; split <;> (simp only [nodePayload, List.length_append, bytesLE_length]; omega))
       _ hentry]
     simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton]
     rw [← hinput]
@@ -358,7 +358,7 @@ theorem nodeException_hitA (index : Index) (leaves : FTree → FLeaf) (opening :
       active_hit' f parameter seed labels (forsPosition index κ (level + 1) hl1
         ⟨(leaves κ).val / 2 ^ (level + 1), (Nat.div_le_self _ _).trans_lt (leaves κ).isLt⟩)
         trivial _ ⟨_, by rw [fors_path_domain index κ (leaves κ) level hlevel]; rfl⟩
-        (by unfold merkleInput orderedPayload; split <;> simp [tweakableHashInput_length', nodePayload, bytesLE_length])
+        (by unfold merkleInput orderedPayload; split <;> (simp only [tweakableHashInput_length', nodePayload, List.length_append, bytesLE_length]; omega))
         ?_ ?_, fun results => ?_⟩
     · rw [fors_path_input f parameter seed labels hconsistent index κ _ level hlevel]
       exact hneq
@@ -369,7 +369,7 @@ theorem nodeException_hitA (index : Index) (leaves : FTree → FLeaf) (opening :
       exact not_secondOrder _ _ _ _ (fun _ _ _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
   · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
       active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
-        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; omega) ?_ ?_,
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne forsTrees; omega) ?_ ?_,
         fun results => ?_⟩
     · rw [froots_input_canonical f parameter seed labels hconsistent index]
       exact hroots.input_ne
@@ -657,7 +657,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
         ⟨left, right, hne, hcl, hcr⟩ | ⟨chain, ⟨message, counter, candidate, hmlen, hmemE, hdecode, hneighbor⟩, hcontact⟩
       · obtain ⟨input, hinput, hhit'⟩ := chainOutput_hit f (truncateHash parameterOutput) seed _ hcons _ _ _ hactive
           [tweakableHashInput (truncateHash parameterOutput)
-            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 16 payload)]
+            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE hashBytes payload)]
           ⟨chain, step, payload, List.mem_singleton_self _, hhit⟩
         rw [List.mem_singleton] at hinput
         subst hinput
@@ -665,7 +665,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
           rw [← hwordK]; exact hle
         have hns : ¬SecondOrderInput (truncateHash parameterOutput) results
             (tweakableHashInput (truncateHash parameterOutput)
-              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 16 payload)) :=
+              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE hashBytes payload)) :=
           not_secondOrder_chain _ _ (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain step payload ⟨hactive, hle'⟩
         exact hfirst _ hmem hhit' hns
       · have hsw' : second.val + 1 = (preparedWord results (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain).val := by

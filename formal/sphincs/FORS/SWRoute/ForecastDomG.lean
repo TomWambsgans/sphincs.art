@@ -14,6 +14,7 @@ open OracleComp OracleSpec ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base FORS.Base.Domination FORS.Base.H0 FORS.Security.H0Avg ForsPrice Concrete GraphView
   ForsPotential FORS.LoopWalk HiddenGraph PotentialA HiddenBridge
@@ -39,7 +40,7 @@ theorem khValueG_le (hH : totalHeight = subtreeHeight) (hw : wbar ≤ 1) (s : St
     (μ δ : ℝ≥0)
     (hμ : (N : ℝ) / 2 ^ subtreeHeight + (qq : ℝ) * (landing * wbar).toReal / 2 ^ subtreeHeight ≤ μ)
     (c : Index × FTree × FLeaf)
-    (hδ : ((hitsAt parameter data s (fun _ => False) (localIdx c.1) (live L Ms)).card : ℝ≥0) / 2 ^ 128 ≤ δ) :
+    (hδ : ((hitsAt parameter data s (fun _ => False) (localIdx c.1) (live L Ms)).card : ℝ≥0) / 2 ^ digestBits ≤ δ) :
     (k : ℝ≥0∞) * hValueG parameter data (ownW c) wbar 0 s Ms L d n k ≤
       ENNReal.ofReal (freshK subtreeHeight forsTrees forsHeight ((μ + δ : ℝ≥0) : ℝ) qq
         (discAt d (localIdx c.1)).card) := by

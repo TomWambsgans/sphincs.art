@@ -44,7 +44,7 @@ def chainVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : La
   | start, steps + 1, value =>
       if hstep : start + steps < chainLength - 1 then
         th g parameter (.chain lay tree leaf chainIdx ⟨start + steps, hstep⟩)
-          (bytesLE 16 (chainVal g parameter lay tree leaf chainIdx start steps value))
+          (bytesLE hashBytes (chainVal g parameter lay tree leaf chainIdx start steps value))
       else 0
 
 /-- The one-time leaf of the secrets: the hash of the `v` chain ends. -/

@@ -8,13 +8,14 @@ import FORS.SeedGame.Collision
 `Wald.probEvent_win_le` bounds a win by the probability that uniform secrets give the public root,
 measured under `graphFn` (the honest graph programmed with uniform labels). This file shows that
 probability is the probability that two independent keys share a root under a uniform table
-(`probEvent_root_le`), which `Collision.probEvent_root_collision` bounds by `(h_top + 2^w + 1) / 2^128`:
+(`probEvent_root_le`), which `Collision.probEvent_root_collision` bounds by `(h_top + 2^w + 1) / 2^D`:
 
 * the public root is the root of the material's secrets under `graphFn` (`honest_root`);
 * a computation that reads only tweakable inputs has the same law under the graph view and under the
   lazy random oracle (`Graph.evalDist_graph_continuation`), hence under a uniform table
   (`transfer`).
--/
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -110,8 +111,8 @@ theorem eval_rootComp (g : QueryImpl HashSpec Id) (parameter : PublicParameter) 
 
 theorem only_leafComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (secrets : Secrets) : Only (leafComp parameter lay tree leaf secrets) :=
-  Only.bind (Only.sequenceFin _ fun chainIdx => Only.chainWalk _ _ _ _ _ _ _ _)
-    (fun ends => Only.leafHash _ _ _ _ _)
+  Only.bind (Only.sequenceFin _ fun _ => Only.chainWalk _ _ _ _ _ _ _ _)
+    (fun _ => Only.leafHash _ _ _ _ _)
 
 theorem only_nodeComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (secrets : Secrets) (level nodeIdx : Nat) : Only (nodeComp parameter lay tree secrets level nodeIdx) := by
@@ -120,7 +121,7 @@ theorem only_nodeComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
   | succ level ih =>
       rw [nodeComp]
       exact Only.bind (ih _) fun _ => Only.bind (ih _) fun _ =>
-        Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
+        Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]; omega)
 
 theorem only_spineComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (secrets : Secrets) (steps : Nat) : Only (spineComp parameter lay tree secrets steps) := by
@@ -129,8 +130,8 @@ theorem only_spineComp (parameter : PublicParameter) (lay : Layer) (tree : TreeI
   | succ steps ih =>
       rw [spineComp]
       refine Only.bind ih fun _ => ?_
-      exact Only.ite _ (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
-        (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
+      exact Only.ite _ (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]; omega))
+        (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]; omega))
 
 theorem only_rootComp (parameter : PublicParameter) (secrets : Secrets) :
     Only (rootComp parameter secrets) :=
@@ -206,6 +207,7 @@ theorem tweak_not_seedHit (seed : MasterSeed) (parameter : PublicParameter) (dom
   · exact keygenInput_ne_hashInput _ _ _ _ _ _ heq
   · have := congrArg List.length heq
     rw [seedHashInput_length, tweakableHashInput_length'] at this
+    have := hashBytes_ge
     omega
 
 noncomputable local instance transferLabelsSampleable : SampleableType CanonicalGraphLabels :=
@@ -363,7 +365,7 @@ theorem tsum_mul_le {α : Type} (mx : ProbComp α) (c : ℝ≥0∞) : ∑' x, Pr
 
 set_option maxHeartbeats 1000000 in
 /-- **The root bound.** Averaged over the material, the labels and the table, uniform secrets give
-the public root with probability at most `(h_top + 2^w + 1) / 2^128`. -/
+the public root with probability at most `(h_top + 2^w + 1) / 2^D`. -/
 theorem probEvent_root_le (steps : Message → Randomness) :
     Pr[fun x : Material × CanonicalGraphLabels × Eager.Table × Outputs =>
         rootVal (graphFn x.1 x.2.1 x.2.2.1) (SeedModel.parameter x.1) (secretsOfOutputs x.2.2.2) =

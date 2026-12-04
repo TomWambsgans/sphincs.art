@@ -9,10 +9,11 @@ import FORS.SeedGame.Wald
 `seedSecure_250`. The two terms:
 
 * `2 q / 2^256` for a query on the hidden seed or on `SK.prf` (`seedAdvantage_le_seedFree`);
-* `q · 2^-128 · (h + c + 1) 2^-128` for any other seed: a run queries at most `q` seeds
-  (`Wald.probEvent_win_le`), each with the public `P` with probability `2^-128` and the public root
-  with probability at most `(h + c + 1) / 2^128` (`Collision.probEvent_root_collision`).
--/
+* `q · 2^-D · (h + c + 1) 2^-D` for any other seed: a run queries at most `q` seeds
+  (`Wald.probEvent_win_le`), each with the public `P` with probability `2^-D` and the public root
+  with probability at most `(h + c + 1) / 2^D` (`Collision.probEvent_root_collision`).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -38,7 +39,7 @@ private theorem probEvent_bind_le_mul {α β γ : Type} (p : ProbComp α) (k : �
 noncomputable local instance mainLabelsSampleable : SampleableType CanonicalGraphLabels :=
   graphLabelsSampleable
 
-/-- The seed-free win is at most `q · 2^-128` times the root collision. -/
+/-- The seed-free win is at most `q · 2^-D` times the root collision. -/
 theorem probEvent_seedFree_le (adversary : Adversary) (q : Nat) :
     Pr[Win | FORS.SeedGame.seedFreeExperiment adversary q] ≤
       q * eps * (((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps) := by
@@ -65,11 +66,21 @@ theorem probEvent_seedFree_le (adversary : Adversary) (q : Nat) :
 layer and `c` the length of a chain. -/
 theorem seedAdvantage_le (adversary : Adversary) (q : Nat) (hbound : QueryBound adversary q) :
     advantage adversary ≤ ((maxLayerHeight + chainLength + 3 : ℕ) : ℝ≥0∞) * q / 2 ^ 256 := by
+  have hinv : eps * eps ≤ ((2 : ℝ≥0∞) ^ 256)⁻¹ := by
+    have hD : 256 ≤ digestBits + digestBits := by
+      have h := output_le_two_digestBits
+      unfold hashOutputBits at h
+      omega
+    rw [eps, ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
+    exact pow_le_pow_of_le_one zero_le (ENNReal.inv_le_one.2 one_le_two) hD
+  have hmain : (q : ℝ≥0∞) * eps * (((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps) ≤
+      ((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * q / 2 ^ 256 := by
+    rw [div_eq_mul_inv]
+    refine le_trans (le_of_eq ?_) (mul_le_mul' le_rfl hinv)
+    ring
   refine le_trans (seedAdvantage_le_seedFree adversary q hbound)
-    (le_trans (add_le_add (probEvent_seedFree_le _ q) le_rfl) (le_of_eq ?_))
-  set x : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹
-  have heps : eps = x ^ 128 := by simp [eps, x, ENNReal.inv_pow]
-  simp only [heps, div_eq_mul_inv, ENNReal.inv_pow]
+    (le_trans (add_le_add (le_trans (probEvent_seedFree_le _ q) hmain) le_rfl) (le_of_eq ?_))
+  simp only [div_eq_mul_inv]
   push_cast
   ring
 

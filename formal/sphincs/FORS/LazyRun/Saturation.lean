@@ -6,9 +6,11 @@ import FORS.LazyRun.OutsideTable
 none, a fixed digest, or the table value of a hidden coordinate. A guess at an unexposed
 coordinate, and an answer whose target is still hidden, become debts of that coordinate; they
 are resolved, with exact probability, when the coordinate is sampled. Fixed targets are hit
-immediately with probability 2^-128. Composing these hazards multiplicatively keeps the x^2
-slack of the bound 1 - (1 - 2^-128)^(2q). The saturation theorem, with weighted payments, is in
-`LargeBudget/SurvivalWeight`. -/
+immediately with probability 2^-D. Composing these hazards multiplicatively keeps the x^2
+slack of the bound 1 - (1 - 2^-D)^(2q). The saturation theorem, with weighted payments, is in
+`LargeBudget/SurvivalWeight`.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -63,14 +65,14 @@ def Hit (table : ι → Digest) (state : DebtState D R ι) : Prop :=
     table coordinate ∈ debts tg initial state coordinate
 
 /-- Number of digests. -/
-noncomputable def space : ℝ≥0∞ := (2 : ℝ≥0∞) ^ 128
+noncomputable def space : ℝ≥0∞ := (2 : ℝ≥0∞) ^ digestBits
 
 /-- Probability that completing the unexposed coordinates avoids every debt. -/
 noncomputable def survival (state : DebtState D R ι) : ℝ≥0∞ :=
   ∏ coordinate, if state.known coordinate = none then
     1 - ((debts tg initial state coordinate).encard : ℝ≥0∞) / space else 1
 
-theorem card_digest : Fintype.card Digest = 2 ^ 128 := by
+theorem card_digest : Fintype.card Digest = 2 ^ digestBits := by
   simp [Digest, digestBits]
 
 /-- **Exact avoidance.** Completing a knowledge cache avoids finite sets at its unexposed
@@ -383,7 +385,7 @@ theorem space_ne_zero : space ≠ 0 := by simp [space]
 theorem space_ne_top : space ≠ ⊤ := by simp [space]
 
 /-- Averaging the factor after one more uniformly placed debt value. -/
-theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ 128) :
+theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ digestBits) :
     (count : ℝ≥0∞) / space * (1 - (count : ℝ≥0∞) / space) +
         (1 - (count : ℝ≥0∞) / space) * (1 - ((count + 1 : ℕ) : ℝ≥0∞) / space) =
       (1 - (count : ℝ≥0∞) / space) * (1 - 1 / space) := by
@@ -395,17 +397,17 @@ theorem factor_insert_mean (count : ℕ) (hcount : count ≤ 2 ^ 128) :
   have hsucc : ((count + 1 : ℕ) : ℝ≥0∞) / space = share + unit := by
     rw [hshare, hunit, Nat.cast_succ, ENNReal.add_div]
   rw [hsucc, ← tsub_tsub]
-  rcases Nat.lt_or_ge count (2 ^ 128) with hlt | hge
+  rcases Nat.lt_or_ge count (2 ^ digestBits) with hlt | hge
   · have hsharetop : share ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hle
     have hunitle : unit ≤ 1 - share := by
       rw [ENNReal.le_sub_iff_add_le_right hsharetop hle, hunit, hshare, ← ENNReal.add_div,
         ENNReal.div_le_iff space_ne_zero space_ne_top, one_mul, space]
-      have h : 1 + count ≤ 2 ^ 128 := by omega
+      have h : 1 + count ≤ 2 ^ digestBits := by omega
       exact_mod_cast h
     have hunittop : unit ≠ ⊤ := by rw [hunit]; exact ENNReal.div_ne_top ENNReal.one_ne_top space_ne_zero
     rw [mul_comm share, ← mul_add, add_comm share, ENNReal.sub_add_eq_add_sub hunitle hunittop,
       tsub_add_cancel_of_le hle]
-  · have heq : count = 2 ^ 128 := le_antisymm hcount hge
+  · have heq : count = 2 ^ digestBits := le_antisymm hcount hge
     have hzero : 1 - share = 0 := by
       rw [hshare, heq, space, Nat.cast_pow, Nat.cast_ofNat, ENNReal.div_self (by simp) (by simp), tsub_self]
     simp only [hzero, mul_zero, zero_mul, add_zero, zero_tsub]
@@ -540,7 +542,7 @@ theorem tsum_uniform_const (value : ℝ≥0∞) :
     ∑' output, Pr[= output | ($ᵗ R : ProbComp R)] * value = value := by
   rw [ENNReal.tsum_mul_right, tsum_probOutput_eq_one' (probFailure_uniformSample _), one_mul]
 
-/-- **Fresh answer.** Storing a fresh uniform answer keeps at least a `1 - 2^-128` share of the
+/-- **Fresh answer.** Storing a fresh uniform answer keeps at least a `1 - 2^-D` share of the
 survival weight in expectation, whatever its target. -/
 theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : DebtState D R ι)
     (input : D) (hfresh : state.cache input = none) (hinitial : initial input = none)
@@ -622,7 +624,7 @@ theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : Debt
           rw [uniform_split, prob_uniform_mem _ (hfinite coordinate),
             prob_uniform_not_mem _ (hfinite coordinate), hencard, survival_split' tg initial state coordinate,
             if_pos hc, factor, hencard]
-          have hle : count ≤ 2 ^ 128 := by
+          have hle : count ≤ 2 ^ digestBits := by
             rw [hcount, ← card_digest]
             exact Finset.card_le_univ _
           have hmean := factor_insert_mean count hle
@@ -634,7 +636,7 @@ theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : Debt
 /-! ### Real-valued budget -/
 
 /-- The space size as a real number. -/
-noncomputable def spaceReal : ℝ := (2 : ℝ) ^ 128
+noncomputable def spaceReal : ℝ := (2 : ℝ) ^ digestBits
 
 theorem spaceReal_pos : 0 < spaceReal := by unfold spaceReal; positivity
 
@@ -642,7 +644,7 @@ theorem space_eq_ofReal : space = ENNReal.ofReal spaceReal := by
   rw [space, spaceReal, ENNReal.ofReal_pow (by norm_num)]
   simp
 
-theorem oneSub_div_space (count : ℕ) (hcount : count ≤ 2 ^ 128) :
+theorem oneSub_div_space (count : ℕ) (hcount : count ≤ 2 ^ digestBits) :
     1 - (count : ℝ≥0∞) / space = ENNReal.ofReal (1 - count / spaceReal) := by
   have hle : (count : ℝ) / spaceReal ≤ 1 := by
     rw [div_le_one spaceReal_pos, spaceReal]
@@ -715,7 +717,7 @@ theorem budget_probe (probes remaining : ℕ) (hbudget : (probes + remaining + 1
 
 theorem probeFactor_le_fresh (probes : ℕ) (hprobes : (probes : ℝ) < spaceReal) :
     probeFactor probes ≤ 1 - 1 / space := by
-  have hone : (1 : ℕ) ≤ 2 ^ 128 := Nat.one_le_two_pow
+  have hone : (1 : ℕ) ≤ 2 ^ digestBits := Nat.one_le_two_pow
   have h := oneSub_div_space 1 hone
   simp only [Nat.cast_one] at h
   rw [h, probeFactor]
@@ -730,14 +732,14 @@ theorem probeFactor_debt (count probes : ℕ) (hcount : count ≤ probes) (hprob
     probeFactor probes * (1 - (count : ℝ≥0∞) / space) ≤ 1 - ((count + 1 : ℕ) : ℝ≥0∞) / space := by
   have hspace : (probes : ℝ) + 1 ≤ spaceReal := by
     have : (probes : ℝ) < spaceReal := hprobes
-    have h2 : spaceReal = ((2 ^ 128 : ℕ) : ℝ) := by norm_num [spaceReal]
+    have h2 : spaceReal = ((2 ^ digestBits : ℕ) : ℝ) := by norm_num [spaceReal]
     rw [h2] at this ⊢
-    have : probes < 2 ^ 128 := by exact_mod_cast this
+    have : probes < 2 ^ digestBits := by exact_mod_cast this
     exact_mod_cast this
-  have hnat : count + 1 ≤ 2 ^ 128 := by
-    have h2 : spaceReal = ((2 ^ 128 : ℕ) : ℝ) := by norm_num [spaceReal]
+  have hnat : count + 1 ≤ 2 ^ digestBits := by
+    have h2 : spaceReal = ((2 ^ digestBits : ℕ) : ℝ) := by norm_num [spaceReal]
     rw [h2] at hspace
-    have : probes + 1 ≤ 2 ^ 128 := by exact_mod_cast hspace
+    have : probes + 1 ≤ 2 ^ digestBits := by exact_mod_cast hspace
     omega
   rw [oneSub_div_space count (by omega), oneSub_div_space (count + 1) hnat, probeFactor,
     ← ENNReal.ofReal_mul]

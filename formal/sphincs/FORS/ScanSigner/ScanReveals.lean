@@ -164,7 +164,7 @@ theorem loop_boundV
       Landed parameter (blockIndex (u firstCall)) →
       ∀ out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s'),
         V out.1.2.1 ≤ pairWeight parameter data message reference gf gp ρ u) :
-    ∀ attempts, attempts ≤ 2 ^ 128 → ∀ budget state ρ, Related parameter data message reference state →
+    ∀ attempts, attempts ≤ 2 ^ digestBits → ∀ budget state ρ, Related parameter data message reference state →
       PairInv parameter data message state →
       (∀ i, i < attempts → ∀ call,
         state.cache (pblk parameter data message ((nextRand (data.steps message) ^ i) ρ) call) =

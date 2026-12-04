@@ -5,7 +5,9 @@ at a revealed secret, or a near cover with a recorded contact, against a
 completed table, has probability at most the weighted recorded contacts with their coefficients: a
 contact has the chance of its weight, settled contacts pay one, and a near cover makes the capped
 near potential one. Through the whole game the event is paid by the start potential and
-`2^-128 (N rate) + payB` per FORS leaf query. -/
+`2^-D (N rate) + payB` per FORS leaf query.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -199,9 +201,9 @@ variable (K : Ctx) (data : PublicData) (wbar κ : ℝ≥0∞) (Fail : Finset (Fi
 include hMp hMi hMo in
 /-- **The contact bound.** In the lazy run of the rest of the game of an adversary that never
 repeats a message, a valid finished game with the event A4 has chance at most the start potential
-(the coin risk `total (2 − landing)/2^128` per contact, the near forecasts and the cap term
-`lam Lmax 0 total`) plus `2^-128 N rate + payB` per expected FORS leaf query, once
-`2^-128 ≤ payB + κ 2^-128`. -/
+(the coin risk `total (2 − landing)/2^D` per contact, the near forecasts and the cap term
+`lam Lmax 0 total`) plus `2^-D N rate + payB` per expected FORS leaf query, once
+`2^-D ≤ payB + κ 2^-D`. -/
 theorem a4F_bound (hparse : ∀ p call, model.parse (pblk K.p data p call) = none)
     (hmsg : ∀ x, IsMsgInput x → K.tg.kind x = .none)
     (hclean : ∀ p call, K.initial (pblk K.p data p call) = none)

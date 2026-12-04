@@ -2,7 +2,7 @@ import FORS.SWRoute.StepsChain
 
 /-! **The SW route: first-order answers, a FORS leaf query without guess, a fresh digest block.**
 A fresh answer at an input of no FORS leaf, digest, or chain shape below the word keeps at least a
-`1 - 2^-128` share of the survival weight in mean; an encoding of a retained key may also mark a
+`1 - 2^-D` share of the survival weight in mean; an encoding of a retained key may also mark a
 chain (arming the unarmed state, or killing at the key of a WOTS contact). A FORS leaf query whose
 secret is known makes an unrecorded contact, which kills. A fresh digest block frees the digest
 decrement and may complete a FORS contact (a kill, booked in `WK`). -/
@@ -12,6 +12,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -20,17 +21,17 @@ set_option maxRecDepth 10000
 set_option linter.unusedSectionVars false
 attribute [local instance] Classical.propDecidable
 
-theorem one_sub_inv_space : (1 : ℝ≥0∞) - 1 / space = ENNReal.ofReal (1 - 1 / 2 ^ 128) := by
+theorem one_sub_inv_space : (1 : ℝ≥0∞) - 1 / space = ENNReal.ofReal (1 - 1 / 2 ^ digestBits) := by
   have h := oneSub_div_space 1 Nat.one_le_two_pow
   simpa [spaceReal] using h
 
-theorem one_sub_nu_eq : ENNReal.ofReal (1 - 1 / 2 ^ 128) = 1 - ν := by
+theorem one_sub_nu_eq : ENNReal.ofReal (1 - 1 / 2 ^ digestBits) = 1 - ν := by
   rw [← one_sub_nu_add, ENNReal.add_sub_cancel_right ν_ne_top]
 
-/-- The plain kill form, as a factor `1 - 2^-128`. -/
-theorem kill_plain' {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) {p r : ℕ}
+/-- The plain kill form, as a factor `1 - 2^-D`. -/
+theorem kill_plain' {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) {p r : ℕ}
     (hle : p + r + 1 ≤ T) {e : ℝ} (he : 1 ≤ e) :
-    budgetE e p (r + 1) ≤ ENNReal.ofReal (1 - 1 / 2 ^ 128) * budgetE e (p + 1) r := by
+    budgetE e p (r + 1) ≤ ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * budgetE e (p + 1) r := by
   have hk := kill_plain h hle he
   have hfin : ν * budgetE e (p + 1) r ≠ ⊤ := ENNReal.mul_ne_top ν_ne_top ENNReal.ofReal_ne_top
   rw [← ENNReal.add_le_add_iff_right hfin, ← add_mul, one_sub_nu_add, one_mul]
@@ -43,7 +44,7 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
 
 /-- **A fresh first-order answer with a set `S` of special answers** (each costing at most `c`
 times the weight). -/
-theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s) {x : HashInput}
     (hx : s.cache x = none) (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x s)
     (hnF : ∀ f : FIn, x ≠ f.input K.p) (hM : ¬ForsSigner.IsMsgInput x)
@@ -52,7 +53,7 @@ theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) /
     (hpt : ∀ u, B0 * weight K.tg K.initial (s.store x u) ≤
       budgetE (expo K ρ flag (s.store x u)) (p + 1) r0 * weightA K root (s.store x u) +
         (if truncateHash u ∈ S then c * weight K.tg K.initial (s.store x u) else 0))
-    (hR : budgetE (expo K ρ flag s) p (r0 + 1) + n * ν * c ≤ ENNReal.ofReal (1 - 1 / 2 ^ 128) * B0) :
+    (hR : budgetE (expo K ρ flag s) p (r0 + 1) + n * ν * c ≤ ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * B0) :
     StepBound K root model ρ β δ cU (.inl (.inr (.inl x))) s flag p (r0 + 1) (p + 1) := by
   have hi : K.initial x = none := initial_none_of_fresh K.initial s hinv.sat.prepared x hx
   have hnQ : ¬IsFLQ K (.inl (.inr (.inl x))) := fun h => by
@@ -72,8 +73,8 @@ theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) /
       rw [if_neg h1, if_neg h2]
       gcongr
       exact K.uaSet_store_of_not u hx hi hA
-  have hpay0 : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
+  have hpay0 : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
     rw [payF_ordinary, hH.digest, if_neg hM, payC_of_not K root s _ hnQ]
     simp
   have harm0 : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
@@ -102,12 +103,12 @@ theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) /
       _ ≤ ν * (n * (c * weightA K root s)) := by gcongr
       _ = n * ν * c * weightA K root s := by ring
   -- the mean of the first-order part
-  have hmean : ENNReal.ofReal (1 - 1 / 2 ^ 128) * weightA K root s ≤
+  have hmean : ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * weightA K root s ≤
       ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] * weight K.tg K.initial (s.store x u) := by
     rw [← one_sub_inv_space, hw]
     exact weight_store_mean K.tg K.initial hH.trunc s x hx hi (fun c => Set.toFinite _)
-  have hsum : B0 * (ENNReal.ofReal (1 - 1 / 2 ^ 128) * weightA K root s) ≤ E + n * ν * c * weightA K root s := by
-    calc B0 * (ENNReal.ofReal (1 - 1 / 2 ^ 128) * weightA K root s)
+  have hsum : B0 * (ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * weightA K root s) ≤ E + n * ν * c * weightA K root s := by
+    calc B0 * (ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * weightA K root s)
         ≤ B0 * ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] * weight K.tg K.initial (s.store x u) :=
           mul_le_mul_right hmean _
       _ = ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] * (B0 * weight K.tg K.initial (s.store x u)) := by
@@ -127,8 +128,8 @@ theorem step_firstOrder {total : ℕ} (_hN : SWNumeric ρ β δ ((total : ℝ) /
   have key : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s + n * ν * c * weightA K root s ≤
       E + n * ν * c * weightA K root s :=
     calc _ = (budgetE (expo K ρ flag s) p (r0 + 1) + n * ν * c) * weightA K root s := by ring
-      _ ≤ ENNReal.ofReal (1 - 1 / 2 ^ 128) * B0 * weightA K root s := mul_le_mul_left hR _
-      _ = B0 * (ENNReal.ofReal (1 - 1 / 2 ^ 128) * weightA K root s) := by ring
+      _ ≤ ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * B0 * weightA K root s := mul_le_mul_left hR _
+      _ = B0 * (ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * weightA K root s) := by ring
       _ ≤ _ := hsum
   exact (ENNReal.add_le_add_iff_right hfin).1 key
 
@@ -143,12 +144,12 @@ theorem markAll_mem_iff (l : OtsKey) (t : Digest) : t ∈ K.markAll l ↔ ∃ i,
     exact K.markSet_subset l i h
 
 /-- **A fresh first-order answer of no special shape.** -/
-theorem step_other1 {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_other1 {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s) {x : HashInput}
     (hx : s.cache x = none) (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x s)
     (hnF : ∀ f : FIn, x ≠ f.input K.p) (hM : ¬ForsSigner.IsMsgInput x)
     (hA : ∀ l i, Retained K.p l → ¬K.IsA l i x) (hB : ∀ l i v, Retained K.p l → ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l (msg : HashInput) ctr, Retained K.p l → msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hle : p + r0 + 1 ≤ total) :
     StepBound K root model ρ β δ cU (.inl (.inr (.inl x))) s flag p (r0 + 1) (p + 1) := by
   have hi : K.initial x = none := initial_none_of_fresh K.initial s hinv.sat.prepared x hx
@@ -168,9 +169,9 @@ theorem step_other1 {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     exact kill_plain' hN hle he1
 
 /-- **A fresh encoding of a retained key.** -/
-theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
-    {l : OtsKey} (hl : Retained K.p l) (msg : HashInput) (ctr : Counter) (hm : msg.length = 16)
+    {l : OtsKey} (hl : Retained K.p l) (msg : HashInput) (ctr : Counter) (hm : msg.length = hashBytes)
     (hx : s.cache (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) = none)
     (hcs : costStep model (.inl (.inr (.inl (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)))) s =
       readOutside (Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) s)
@@ -333,9 +334,10 @@ theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128
           rw [hexp]
       · rw [show expo K ρ flag s = ρ from heρ]
         have h1 := swR1 hN p r0 hle
-        have h4032 : ENNReal.ofReal (4032 / 2 ^ 128) = 4032 * ν := by
+        have h4032 : ENNReal.ofReal (4032 / 2 ^ digestBits) = 4032 * ν := by
           rw [← nu_eq_ofReal', ← ENNReal.ofReal_ofNat, ← ENNReal.ofReal_mul (by norm_num)]
-          norm_num
+          congr 1
+          ring
         rw [h4032] at h1
         have hfin : 4032 * ν * budgetE 2 (p + 1) r0 ≠ ⊤ :=
           ENNReal.mul_ne_top (ENNReal.mul_ne_top (by norm_num) ν_ne_top) ENNReal.ofReal_ne_top
@@ -347,7 +349,7 @@ theorem step_enc {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128
           _ ≤ _ := h1
 
 /-- **A fresh FORS leaf query whose secret is known**: an unrecorded contact kills. -/
-theorem step_flq_noguess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_flq_noguess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (f : FIn) (s : St) (flag : Bool) (p r0 : ℕ) (_hinv : InvS K s p) (hb : ¬BadP K root s)
     (hx : s.cache (f.input K.p) = none) (canonical : Digest) (hk : s.known f.inC = some canonical)
     (hne : f.v ≠ canonical) (hle : p + r0 + 1 ≤ total) :
@@ -401,8 +403,8 @@ theorem step_flq_noguess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) /
     · exact le_rfl
     · gcongr
       exact K.uaSet_store_of_not u hx hi fun l i _ hA => Ctx.isA_ne_fleaf hA f rfl
-  have hpay0 : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (flq K f) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (flq K f) ≤ 0 * weightA K root s := by
+  have hpay0 : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (flq K f) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (flq K f) ≤ 0 * weightA K root s := by
     rw [payF_flq K root hH.digest, payC_flq, if_neg (fun h => hknone h.1)]
     simp
   have harm0 : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
@@ -433,7 +435,7 @@ theorem step_flq_noguess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) /
     rw [h1, h2, hw, mul_comm]
 
 /-- **A fresh digest block**: the decrement pays the digest baseline; a kill is booked. -/
-theorem step_digest_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_digest_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s) {x : HashInput}
     (hx : s.cache x = none) (hd : ForsSigner.IsMsgInput x)
     (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x s) (hle : p + r0 + 1 ≤ total) :
@@ -493,7 +495,7 @@ theorem step_digest_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) 
           obtain ⟨st, pay, -, rfl⟩ := hA
           exact msg_ne_chain hd rfl
   have hdec := dec_expo_add K root hN (flag := flag) hb p r0 hle
-  calc budgetE e0 p (r0 + 1) * weightA K root s + ENNReal.ofReal (β / 2 ^ 128) * weightA K root s +
+  calc budgetE e0 p (r0 + 1) * weightA K root s + ENNReal.ofReal (β / 2 ^ digestBits) * weightA K root s +
         ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] * (weightA K root (s.store x u) * pendA K (s.store x u))
       ≤ budgetE e0 p r0 * weightA K root s + weightA K root s * pendA K s := by
         rw [← add_mul]

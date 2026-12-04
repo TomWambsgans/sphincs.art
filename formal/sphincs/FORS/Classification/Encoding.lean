@@ -135,15 +135,15 @@ theorem allUnitNeighbors_card_le (reference : Encoding) : (allUnitNeighbors refe
       simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul, neighborBound,
         unitNeighborBound]
 
-/-! ### Values, for the closing arithmetic only -/
+/-! ### Values for at most 64 chains, for the closing arithmetic of the checkers -/
 
-theorem unitNeighborBound_le : unitNeighborBound ≤ 63 := by
-  have := numChains_le
+theorem unitNeighborBound_le [ChainsLe64] : unitNeighborBound ≤ 63 := by
+  have := ChainsLe64.le
   rw [unitNeighborBound]
   omega
 
-theorem neighborBound_le : neighborBound ≤ 4032 := by
-  have h := numChains_le
+theorem neighborBound_le [ChainsLe64] : neighborBound ≤ 4032 := by
+  have h := ChainsLe64.le
   rw [neighborBound]
   exact Nat.mul_le_mul h (show numChains - 1 ≤ 63 by omega)
 
@@ -211,14 +211,14 @@ theorem valid_encoding_classification {reference candidate : Encoding} (hreferen
   · exact Or.inr (Or.inl (unitNeighbor_of_backwardWeight_one hreference hcandidate hone))
   exact Or.inr (Or.inr (backwardWeight_two_witness (by omega)))
 
-/-- All 128 digest bits occur in the candidate's `v` digits of `w` bits: the offsets
+/-- All digest bits occur in the candidate's `v` digits of `w` bits: the offsets
 `w digitSlot i` are the `v` multiples of `w`, the digits of a byte most significant first. -/
 theorem digestEncoding_injective : Function.Injective digestEncoding := by
   intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
-  have hbound : bit < 128 := hbit
-  have hw : 0 < winternitzBits := by rcases Params.code with ⟨h, -, -⟩ | ⟨h, -, -⟩ <;> omega
+  have hbound : bit < digestBits := hbit
+  have hw : 0 < winternitzBits := by rcases Params.width_cases with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   have hslot : bit / winternitzBits < numChains := by
     rw [Nat.div_lt_iff_lt_mul hw, numChains_mul_winternitzBits]
     exact hbound

@@ -5,8 +5,10 @@ import FORS.CoverPotential.FairCoin
 /-! **One sample of the small-budget route.** On the stopped experiment with the above-word values
 exposed, a correct guess or the refined bad event of a valid finished run is a payoff event of the
 linear potential, the event of the contact bound A4 against the completed table, or a cover. The
-linear potential leaves `(ρ - 1 - x) 2^-128` per FORS leaf query unused; A4 takes
-`2^-128 (N rate + 1 - κ)` of it, which fits once `κ ≥ 2 - ρ + x + N rate`. -/
+linear potential leaves `(ρ - 1 - x) 2^-D` per FORS leaf query unused; A4 takes
+`2^-D (N rate + 1 - κ)` of it, which fits once `κ ≥ 2 - ρ + x + N rate`.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -162,11 +164,19 @@ theorem numeric_monoF {ρ x x' : ℝ} (h : Numeric ρ x) (hx : x' ≤ x) (_hx0 :
   high := h.high
   enc := by
     have h1 := h.enc
-    have h2 : 0 ≤ 2 - ρ := by linarith [h.high]
-    have h3 : (2 - ρ) * x' ≤ (2 - ρ) * x := mul_le_mul_of_nonneg_left hx h2
-    nlinarith
-  contact := by have := h.contact; linarith
-  small := by have := h.small; linarith
+    have h2 : 0 ≤ (EncodingCode.neighborBound : ℝ) * (2 - ρ) := mul_nonneg (Nat.cast_nonneg _) (by linarith [h.high])
+    have h3 : (EncodingCode.neighborBound : ℝ) * (2 - ρ) * x' ≤ (EncodingCode.neighborBound : ℝ) * (2 - ρ) * x :=
+      mul_le_mul_of_nonneg_left hx h2
+    linarith
+  contact := by
+    have h1 := h.contact
+    have h3 : ((numChains : ℝ) + 2) * x' ≤ ((numChains : ℝ) + 2) * x :=
+      mul_le_mul_of_nonneg_left hx (by positivity)
+    linarith
+  small := by
+    have h1 := h.small
+    have h3 : (numChains : ℝ) * x' ≤ (numChains : ℝ) * x := mul_le_mul_of_nonneg_left hx (Nat.cast_nonneg _)
+    linarith
 
 theorem probEvent_le_endValueF (payoff : (Coordinate → Digest) → State → ℝ≥0∞) (s : State)
     (E : (Coordinate → Digest) → Prop) (h : ∀ T, E T → payoff T s = 1) :
@@ -189,7 +199,7 @@ theorem revRate_eq : revRate = ENNReal.ofReal (((2 : ℝ) ^ subtreeHeight * 2 ^ 
   push_cast
   norm_num
 
-/-- One contact split between the A4 payment `(1 - κ) 2^-128` and `κ 2^-128`. -/
+/-- One contact split between the A4 payment `(1 - κ) 2^-D` and `κ 2^-D`. -/
 theorem arm_splitF (κ : ℝ) : ν ≤ ν * ENNReal.ofReal (1 - κ) + ENNReal.ofReal κ * ν :=
   calc ν = ν * ENNReal.ofReal ((1 - κ) + κ) := by rw [sub_add_cancel, ENNReal.ofReal_one, mul_one]
     _ ≤ ν * (ENNReal.ofReal (1 - κ) + ENNReal.ofReal κ) := mul_le_mul_right ENNReal.ofReal_add_le _
@@ -199,9 +209,9 @@ theorem arm_splitF (κ : ℝ) : ν ≤ ν * ENNReal.ofReal (1 - κ) + ENNReal.of
 theorem arm_paysF (ρ x κ : ℝ) (hκ1 : κ ≤ 1)
     (hκ : 2 - ρ + x + (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ κ) :
     ν * ((signatureLimit : ℝ≥0∞) * revRate) + ν * ENNReal.ofReal (1 - κ) ≤
-      ENNReal.ofReal ((ρ - 1 - x) / 2 ^ 128) := by
+      ENNReal.ofReal ((ρ - 1 - x) / 2 ^ digestBits) := by
   have hm : (0 : ℝ) ≤ (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) := by positivity
-  have hν : (0 : ℝ) ≤ ((2 : ℝ) ^ 128)⁻¹ := by positivity
+  have hν : (0 : ℝ) ≤ ((2 : ℝ) ^ digestBits)⁻¹ := by positivity
   have h1 : (0 : ℝ) ≤ 1 - κ := by linarith
   rw [ν_eq_ofReal, revRate_eq, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _),
     ← ENNReal.ofReal_mul hν, ← ENNReal.ofReal_mul hν, ← ENNReal.ofReal_add (mul_nonneg hν hm) (mul_nonneg hν h1)]
@@ -242,12 +252,12 @@ theorem start_sum_leF {wbar : ℝ≥0∞} (hw : wbar ≤ 1) (y : ℕ) (φ h : �
         exact le_trans (le_mul_of_one_le_right' one_le_two) hT
     _ = _ := by ring
 
-/-- The creation rate of the scan signer in real form: `(2 − 1/M) / 2^128`, `M = scanM`. -/
-theorem rateS_eqF : rateS = ENNReal.ofReal ((2 - 1 / (H0.scanM : ℝ)) / 2 ^ 128) := by
+/-- The creation rate of the scan signer in real form: `(2 − 1/M) / 2^D`, `M = scanM`. -/
+theorem rateS_eqF : rateS = ENNReal.ofReal ((2 - 1 / (H0.scanM : ℝ)) / 2 ^ digestBits) := by
   have hM : (1 : ℝ) ≤ (H0.scanM : ℝ) := by exact_mod_cast H0.scanM_pos
   have h1M : (0 : ℝ) ≤ 1 - 1 / (H0.scanM : ℝ) := by
     rw [sub_nonneg, div_le_one (by linarith)]; exact hM
-  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 128) := by
+  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ digestBits) := by
     rw [GraphView.card_randomness, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
     congr 1
     rw [← ENNReal.ofReal_natCast]

@@ -213,7 +213,7 @@ theorem treeInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpenin
 
 /-- Every selected secret is explicitly hashed during recovery. -/
 theorem leafInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) (κ : FTree) :
-    tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret) ∈
+    tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE hashBytes (opening κ).secret) ∈
       queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
   apply treeInput_mem f parameter index leaves opening κ
   rw [treeRecover]
@@ -260,9 +260,9 @@ theorem Exception.queried_output_match (leaves : FTree → FLeaf) (opening : FTr
       input ∈ queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) ∧
       input ≠ canonicalInput ∧ truncateHash (f input) = truncateHash (f canonicalInput) := by
   rcases hexception with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, hnode⟩ | hroots
-  · refine ⟨tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret),
+  · refine ⟨tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE hashBytes (opening κ).secret),
       tweakableHashInput parameter (.forsLeaf index κ (leaves κ))
-        (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed (leaves κ))),
+        (bytesLE hashBytes (Completeness.forsSecretValue f parameter index κ seed (leaves κ))),
       leafInput_mem f parameter index leaves opening κ, ?_, ?_⟩
     · intro hinput
       exact hne (bytesLE_injective (List.append_cancel_left hinput))

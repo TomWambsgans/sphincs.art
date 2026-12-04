@@ -113,7 +113,7 @@ theorem leaf_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 16))
+  apply congrArg (fun values : List Digest => values.flatMap (bytesLE hashBytes))
   apply congrArg List.ofFn
   funext chain
   simp only [Function.comp_apply]
@@ -419,7 +419,7 @@ theorem chain_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.chain lay tree leaf chain step) labels =
     tweakableHashInput parameter (.chain lay tree leaf chain step)
-      (bytesLE 16 (Chain.honestChain f parameter lay tree leaf chain
+      (bytesLE hashBytes (Chain.honestChain f parameter lay tree leaf chain
         (otsSecrets f parameter seed lay tree leaf chain) step.val)) := by
   obtain ⟨step, hstep⟩ := step
   cases step with
@@ -672,7 +672,7 @@ theorem fleaf_input (leaf : FLeaf) :
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.fleaf index κ leaf) labels =
     tweakableHashInput parameter (.forsLeaf index κ leaf)
-      (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
+      (bytesLE hashBytes (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
   simp only [canonicalGraphInput, canonicalGraphSlots, Position.domain, ftsSecrets,
     List.flatMap_cons, List.flatMap_nil, List.append_nil]
 

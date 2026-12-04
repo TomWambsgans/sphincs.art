@@ -3,7 +3,7 @@ import FORS.SWRoute.ForecastDomA
 
 /-! **The domination of the own-cell forecast, part D: the group coins of the cached pairs.**
 On a full key the group of a live message selects each of its cached landed pairs with chance
-`ε = 2^-128` and discloses its view. For target leaves `ℓ` at index `I` and a set `S` of trees:
+`ε = 2^-D` and discloses its view. For target leaves `ℓ` at index `I` and a set `S` of trees:
 
 * `grpAll_cov_le` (the `κ0` recursion): if `κ0 ∈ S` is not covered yet, the chance that the groups
   cover `S` is at most `Σ_g ε · (chance after adding g's view)` over the selectable pairs `g`
@@ -16,6 +16,7 @@ open ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base FORS.Base.Domination FORS.Base.H0 FORS.Security.H0Avg ForsPrice Concrete GraphView
   ForsPotential FORS.LoopWalk
@@ -31,12 +32,12 @@ variable (b a cf q : ℕ)
 
 /-- The next coin bound from the list of the previous ones. -/
 noncomputable def newV (n : ℕ) (L : List ℝ) : ℝ :=
-  ((List.range (n + 1)).map fun j => chooseK n j * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ 128 *
+  ((List.range (n + 1)).map fun j => chooseK n j * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ digestBits *
     L.getD (n - j) 0).sum
 
 theorem coinGo_succ' : ∀ (t n : ℕ) (L : List ℝ),
     coinGo b a cf q (t + 1) n L = coinGo b a cf q t n L ++ [newV b a cf q (n + t) (coinGo b a cf q t n L)]
-  | 0, n, L => by simp [coinGo, newV]
+  | 0, n, L => by simp [coinGo, newV, Digest128.eq]
   | t + 1, n, L => by
       rw [coinGo, coinGo_succ' t (n + 1)]
       rw [show n + 1 + t = n + (t + 1) by omega]
@@ -63,7 +64,7 @@ theorem coinW_getD : ∀ (n i : ℕ), i ≤ n → (coinGo b a cf q n 0 [1]).getD
 /-- **The recursion of `coinV`.** -/
 theorem coinV_succ (t : ℕ) :
     (coinV b a cf q (t + 1) : ℝ) = ∑ j ∈ Finset.range (t + 1),
-      (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ 128 * coinV b a cf q (t - j) := by
+      (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ digestBits * coinV b a cf q (t - j) := by
   have h1 : (coinV b a cf q (t + 1) : ℝ) = newV b a cf q t (coinGo b a cf q t 0 [1]) := by
     unfold coinV
     rw [coinGo_succ', zero_add, List.getD_append_right _ _ _ _ (by
@@ -101,11 +102,11 @@ theorem vE_succ (t : ℕ) :
   unfold vE
   rw [coinV_succ, ENNReal.ofReal_sum_of_nonneg (fun j _ => by have := coinV_nonneg b a cf q (t - j); positivity)]
   refine Finset.sum_congr rfl fun j _ => ?_
-  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 128) := by
+  have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ digestBits) := by
     rw [card_randomness, one_div, ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
       ENNReal.ofReal_ofNat, Nat.cast_pow, Nat.cast_ofNat]
-  rw [hc, show (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ 128 * coinV b a cf q (t - j) =
-      (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) * (1 / 2 ^ 128) * coinV b a cf q (t - j) by ring,
+  rw [hc, show (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) / 2 ^ digestBits * coinV b a cf q (t - j) =
+      (t.choose j : ℝ) * ((patCapN b a cf q (j + 1) : ℕ) : ℝ) * (1 / 2 ^ digestBits) * coinV b a cf q (t - j) by ring,
     ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity),
     ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
 

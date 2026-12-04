@@ -74,7 +74,7 @@ theorem flatMap_ofFn_injective {α β : Type} (g : α → List β) (len : Nat)
 /-- `T_k`'s payload determines the `k` roots. -/
 theorem rootsPayload_injective {roots roots' : FTree → Digest}
     (h : rootsPayload roots = rootsPayload roots') : roots = roots' :=
-  flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16) (fun _ _ h => bytesLE_injective h) h
+  flatMap_ofFn_injective (bytesLE hashBytes) hashBytes (bytesLE_length hashBytes) (fun _ _ h => bytesLE_injective h) h
 
 def orderedPayload (bit : Bool) (current sibling : Digest) : HashInput :=
   if bit then nodePayload sibling current else nodePayload current sibling

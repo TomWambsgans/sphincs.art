@@ -1,5 +1,6 @@
 import FORS.CoverBound.HTermOption
 import FORS.CoverBound.ClassLaw
+import FORS.Checkers.Levels
 
 /-! **The option of the split by big indices.** An option fixes the cap `c1`, the Chernoff parameters
 `θ_0, …, θ_m`, the threshold `cthr`, the number `nb` of views above which an index is big (with
@@ -11,7 +12,11 @@ the support bound `y ≤ κ (n / A)^k`, the class law on `nx` and the moment tab
 computed in integers (numerators over powers of two, exponentials by `expUpN`), made convex, and
 averaged against the Poisson table. The bound is
 `B ≥ L E[ḡ] + Σ_j C(L, j) E[ā_j]^j E[h̄_j]^L e^{-θ_j cthr} / (e θ_j)` (`hTermO_le_optJ`). With `m = 0` and
-no class law it is the option of `CoverBound/HTermOption.lean` with the support bound added. -/
+no class law it is the option of `CoverBound/HTermOption.lean` with the support bound added.
+
+The table `ḡ` is of the order of the target `2^-D` (`D` the digest bits), so its fixed-point precision
+follows `D`: numerators over `2^(D + 63)` (the checker `checkOptJD D` of `Checkers/Levels.lean`, which is
+`checkOptJ` at `D = 128`). The statements hold for every precision `D`; the tables `ā`, `h̄` keep 128 bits. -/
 
 open ENNReal NNReal
 
@@ -29,7 +34,9 @@ set_option linter.unusedSectionVars false
 `θ`, `c2Q`, `capQ`, `expAtN`, `lawSumN`, `lawGN`, `lawEN`, `gEntryJ`, `eAN`, `eHN`, `eH1N`, `zQ`, `A2Jn`,
 `aEntryJ`, `hEntryJ`, `tabJ`, `gkJ`, `gtJ`, `JgJ`, `EgJ`, `akJ`, `atJ`, `JaJ`, `EaJ`, `hkJ`, `htJ`, `JhJ`,
 `EhJ`, `expLowJ`, `termJ`, `BJ`, `okJ`, `checkOptJ`, `Opt`, `casesOn`, `rec`, `cthr`, `B`, `checkOpt`) are in
-`Checkers/Options.lean`, which imports no proof. -/
+`Checkers/Options.lean`, and their forms at a precision that follows the digest bits `D` (`lawGND`,
+`gEntryJD`, `gkJD`, `gtJD`, `JgJD`, `EgJD`, `BJD`, `okJD`, `checkOptJD`, `checkOptD`) in
+`Checkers/Levels.lean`; neither imports a proof. -/
 
 theorem le_ceilDiv' (a d : ℕ) (hd : 0 < d) : (a : ℝ) / d ≤ (((a + (d - 1)) / d : ℕ) : ℝ) := by
   rw [div_le_iff₀ (by exact_mod_cast hd)]
@@ -129,13 +136,13 @@ theorem div_le_cdiv_divR (R : ℕ) {x d : ℕ} (hd : 0 < d) :
 /-! ### The option -/
 
 
-theorem okJ_parts {H b k a : ℕ} {t : PoisT} {o : OptJ} (h : okJ H b k a t o = true) :
+theorem okJ_parts {D H b k a : ℕ} {t : PoisT} {o : OptJ} (h : okJD D H b k a t o = true) :
     0 < o.c1 ∧ 1 ≤ o.ths.length ∧ (∀ j < o.m + 1, 0 < o.θ j ∧ o.θ j * o.c1 < 2 ^ o.s) ∧
       0 ≤ o.cthr ∧ 1 ≤ o.nb ∧ o.nb ^ k * o.c1.den ≤ o.c1.num.toNat * 2 ^ (H + a * k) ∧ o.T ≤ k ∧
-      (∀ n ∈ o.nx, 2 ≤ n) ∧ 1 ≤ t.n1 ∧ t.n1 ≤ 255 ∧ 0 ≤ (gtJ H k a t o).getD 0 0 ∧
+      (∀ n ∈ o.nx, 2 ≤ n) ∧ 1 ≤ t.n1 ∧ t.n1 ≤ 255 ∧ 0 ≤ (gtJD D H k a t o).getD 0 0 ∧
       (∀ j < o.m + 1, 0 ≤ (atJ H k a t o j).getD 0 0 ∧ 0 ≤ (htJ H k a t o j).getD 0 0) ∧
-      0 ≤ EgJ H b k a t o ∧ (∀ j < o.m + 1, 0 ≤ EaJ H b k a t o j ∧ 0 ≤ EhJ H b k a t o j) := by
-  simp only [okJ, Bool.and_eq_true, decide_eq_true_eq] at h
+      0 ≤ EgJD D H b k a t o ∧ (∀ j < o.m + 1, 0 ≤ EaJ H b k a t o j ∧ 0 ≤ EhJ H b k a t o j) := by
+  simp only [okJD, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
@@ -264,12 +271,12 @@ theorem exp_le_expAtN (θ cap : ℚ) (E Y s P : ℕ) (hθ : 0 < θ) (hcap : 0 < 
 
 /-! ### The moment bounds in integers -/
 
-/-- The excess part by the moment tables, in integers over `2^191`. -/
-theorem avgN_gS_le_mom {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+/-- The excess part by the moment tables, in integers over `2^(D + 63)`. -/
+theorem avgN_gS_le_mom {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
     (ha : forsHeight = a) (c1 : ℚ) (hc1 : 0 < c1) (n : ℕ) (hn : n ≤ 255) :
-    avgN (gS (c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((((min (cdivZ (((p1N a n ^ k : ℕ) : ℤ) * 2 ^ 191) (p2 (H + 128 * k)))
-      (cdivZ (((p2N a n ^ k * c1.den : ℕ) : ℤ) * 2 ^ 191) (p2 (2 * H + 128 * k) * 4 * c1.num)) : ℤ) : ℚ) /
-        2 ^ 191 : ℚ) : ℝ) := by
+    avgN (gS (c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((((min (cdivZ (((p1N a n ^ k : ℕ) : ℤ) * 2 ^ (D + 63)) (p2 (H + 128 * k)))
+      (cdivZ (((p2N a n ^ k * c1.den : ℕ) : ℤ) * 2 ^ (D + 63)) (p2 (2 * H + 128 * k) * 4 * c1.num)) : ℤ) : ℚ) /
+        2 ^ (D + 63) : ℚ) : ℝ) := by
   subst hk
   subst ha
   have hc1' : (0 : ℝ) < (c1 : ℝ) := by exact_mod_cast hc1
@@ -305,13 +312,13 @@ theorem avgN_gS_le_mom {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
   have hu : 0 < c1.num := Rat.num_pos.mpr hc1
   have hc1e : (c1 : ℚ) = c1.num / c1.den := (Rat.num_div_den c1).symm
   have hq1 : κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees ≤
-      (cdivZ (((p1N forsHeight n ^ forsTrees : ℕ) : ℤ) * 2 ^ 191) (p2 (H + 128 * forsTrees)) : ℚ) / 2 ^ 191 := by
+      (cdivZ (((p1N forsHeight n ^ forsTrees : ℕ) : ℤ) * 2 ^ (D + 63)) (p2 (H + 128 * forsTrees)) : ℚ) / 2 ^ (D + 63) := by
     apply le_cdivZ_div (p2_pos _)
     rw [getD_P1tab _ _ hn, P1Q]
     unfold κQ; simp only [tab_pow]; push_cast; field_simp; ring
   have hq2 : κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees / (4 * c1) ≤
-      (cdivZ (((p2N forsHeight n ^ forsTrees * c1.den : ℕ) : ℤ) * 2 ^ 191)
-        (p2 (2 * H + 128 * forsTrees) * 4 * c1.num) : ℚ) / 2 ^ 191 := by
+      (cdivZ (((p2N forsHeight n ^ forsTrees * c1.den : ℕ) : ℤ) * 2 ^ (D + 63))
+        (p2 (2 * H + 128 * forsTrees) * 4 * c1.num) : ℚ) / 2 ^ (D + 63) := by
     apply le_cdivZ_div (mul_pos (mul_pos (p2_pos _) (by norm_num)) hu)
     rw [getD_P2tab _ _ hn, P2Q]
     conv_lhs => rw [hc1e]
@@ -320,9 +327,9 @@ theorem avgN_gS_le_mom {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     have : (0 : ℚ) < c1.den := by exact_mod_cast c1.den_pos
     field_simp; ring
   rw [min_overP]
-  rcases min_choice ((cdivZ (((p1N forsHeight n ^ forsTrees : ℕ) : ℤ) * 2 ^ 191) (p2 (H + 128 * forsTrees)) : ℚ) /
-      2 ^ 191) ((cdivZ (((p2N forsHeight n ^ forsTrees * c1.den : ℕ) : ℤ) * 2 ^ 191)
-        (p2 (2 * H + 128 * forsTrees) * 4 * c1.num) : ℚ) / 2 ^ 191) with h | h <;> rw [h]
+  rcases min_choice ((cdivZ (((p1N forsHeight n ^ forsTrees : ℕ) : ℤ) * 2 ^ (D + 63)) (p2 (H + 128 * forsTrees)) : ℚ) /
+      2 ^ (D + 63)) ((cdivZ (((p2N forsHeight n ^ forsTrees * c1.den : ℕ) : ℤ) * 2 ^ (D + 63))
+        (p2 (2 * H + 128 * forsTrees) * 4 * c1.num) : ℚ) / 2 ^ (D + 63)) with h | h <;> rw [h]
   · exact le_trans hlin (ENNReal.ofReal_le_ofReal ((Rat.cast_le (K := ℝ)).mpr hq1))
   · exact le_trans hsq (ENNReal.ofReal_le_ofReal ((Rat.cast_le (K := ℝ)).mpr hq2))
 
@@ -441,7 +448,7 @@ theorem div_le_one_add_sub (x D : ℕ) (hD : 0 < D) : (x : ℝ) / D ≤ 1 + ((x 
     linarith
 
 /-- The facts on the scalars that the bounds use. -/
-theorem okJ_facts {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1) :
+theorem okJ_facts {D H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1) :
     0 < o.c1 ∧ 0 < o.θ j ∧ 0 < capQ H k a o j ∧ capQ H k a o j ≤ o.c1 ∧ o.θ j * o.c1 < 2 ^ o.s ∧
       o.θ j * capQ H k a o j < 2 ^ o.s := by
   obtain ⟨hc1, -, hθs, -, hnb, hc2, -⟩ := okJ_parts ho
@@ -456,11 +463,11 @@ theorem okJ_facts {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJ H b k a t o =
   exact ⟨hc1, hθ, hcap0, hcap1, hs, lt_of_le_of_lt (mul_le_mul_of_nonneg_left hcap1 hθ.le) hs⟩
 
 /-- **The entries of `ḡ`.** -/
-theorem avgN_gS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (n : ℕ) (hn : n ≤ 255) :
-    avgN (gS (o.c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((((gEntryJ H k a o n : ℤ) : ℚ) / 2 ^ 191 : ℚ) : ℝ) := by
+theorem avgN_gS_le_entry {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (n : ℕ) (hn : n ≤ 255) :
+    avgN (gS (o.c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((((gEntryJD D H k a o n : ℤ) : ℚ) / 2 ^ (D + 63) : ℚ) : ℝ) := by
   obtain ⟨hc1, -, -, -, -, -, hT, hnx, -⟩ := okJ_parts ho
-  unfold gEntryJ
+  unfold gEntryJD
   split_ifs with h1 h2
   · rw [avgN_zero_of_card fun Ms hMs => ?_]
     · positivity
@@ -472,16 +479,16 @@ theorem avgN_gS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHei
   · rw [gS_eq_F]
     refine le_trans (avgN_law_le hH hb hk ha (hnx n h2) hT (fun x => max (x - (o.c1 : ℝ)) 0)
       (fun _ => le_max_right _ _) (fun _ _ h => max_le_max (sub_le_sub_right h _) le_rfl)
-      (fun Y => Y * o.c1.den - o.c1.num.toNat * 2 ^ (H + a * k)) (2 ^ (H + a * k) * o.c1.den) 191
+      (fun Y => Y * o.c1.den - o.c1.num.toNat * 2 ^ (H + a * k)) (2 ^ (H + a * k) * o.c1.den) (D + 63)
       (by positivity) (fun Y => le_of_eq (max_sub_eq_natSub Y _ o.c1 hc1))) (le_of_eq ?_)
-    unfold lawGN
+    unfold lawGND
     push_cast
     rfl
   · exact avgN_gS_le_mom hH hb hk ha o.c1 hc1 n hn
 
 /-- **The entries of `ā_j`.** -/
-theorem avgN_aS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
+theorem avgN_aS_le_entry {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
     (n : ℕ) :
     avgN (aS (o.c1 : ℝ) (o.θ j : ℝ) o.nb) n 0 ≤
       ENNReal.ofReal ((((aEntryJ H k a o t.P j n : ℤ) : ℚ) / 2 ^ 128 : ℚ) : ℝ) := by
@@ -516,7 +523,7 @@ theorem avgN_aS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHei
     linarith
 
 /-- `e^{θ_j cap_j} ≤ 1 + eH1N / 2^128`. -/
-theorem exp_cap_le {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1) :
+theorem exp_cap_le {D H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1) :
     Real.exp ((o.θ j : ℝ) * (capQ H k a o j : ℝ)) ≤ 1 + (eH1N H k a o t.P j : ℝ) / 2 ^ 128 := by
   obtain ⟨-, hθ, hcap, -, -, hs⟩ := okJ_facts ho j hj
   unfold eH1N eHN
@@ -538,8 +545,8 @@ theorem exp_cap_le {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : okJ H b k a t o 
   linarith
 
 /-- **The entries of `h̄_j - 1`.** -/
-theorem avgN_hS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
+theorem avgN_hS_le_entry {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
     (n : ℕ) (hn : n ≤ 255) :
     avgN (hS (capQ H k a o j : ℝ) (o.θ j : ℝ)) n 0 ≤
       1 + ENNReal.ofReal ((((hEntryJ H k a o t.P j n : ℤ) : ℚ) / 2 ^ 128 : ℚ) : ℝ) := by
@@ -648,12 +655,12 @@ theorem avgN_le_tab {φ : Multiset (FTree → FLeaf) → ℝ≥0∞} (c0 : ℝ�
     exact le_trans (le_leafJ _ _ _) h
 
 /-- **The table `ḡ`.** -/
-theorem avgN_gS_le_tabJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (n : ℕ) :
-    avgN (gS (o.c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((leafQ (gtJ H k a t o) (JgJ H k a t o) n : ℚ) : ℝ) := by
+theorem avgN_gS_le_tabJ {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (n : ℕ) :
+    avgN (gS (o.c1 : ℝ)) n 0 ≤ ENNReal.ofReal ((leafQ (gtJD D H k a t o) (JgJD D H k a t o) n : ℚ) : ℝ) := by
   obtain ⟨hc1, -, -, -, -, -, -, -, h1, h255, hg0, -⟩ := okJ_parts ho
   have hc1' : (0 : ℝ) < (o.c1 : ℝ) := by exact_mod_cast hc1
-  have h := avgN_le_tab (φ := gS (o.c1 : ℝ)) 0 (P := 191) (gEntryJ H k a o) (κQ H) h1 hg0
+  have h := avgN_le_tab (φ := gS (o.c1 : ℝ)) 0 (P := D + 63) (gEntryJD D H k a o) (κQ H) h1 hg0
     (fun n hn => by rw [zero_add]; exact avgN_gS_le_entry hH hb hk ha ho n (by omega))
     (fun n => by
       rw [zero_add]
@@ -664,8 +671,8 @@ theorem avgN_gS_le_tabJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeig
   exact h
 
 /-- **The tables `ā_j`.** -/
-theorem avgN_aS_le_tabJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
+theorem avgN_aS_le_tabJ {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
     (n : ℕ) :
     avgN (aS (o.c1 : ℝ) (o.θ j : ℝ) o.nb) n 0 ≤
       ENNReal.ofReal ((leafQ (atJ H k a t o j) (JaJ H k a t o j) n : ℚ) : ℝ) := by
@@ -688,8 +695,8 @@ theorem avgN_aS_le_tabJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeig
   exact h
 
 /-- **The tables `h̄_j - 1`.** -/
-theorem avgN_hS_le_tabJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
-    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJ H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
+theorem avgN_hS_le_tabJ {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k)
+    (ha : forsHeight = a) {t : PoisT} {o : OptJ} (ho : okJD D H b k a t o = true) (j : ℕ) (hj : j < o.m + 1)
     (n : ℕ) :
     avgN (hS (capQ H k a o j : ℝ) (o.θ j : ℝ)) n 0 ≤
       1 + ENNReal.ofReal ((leafQ (htJ H k a t o j) (JhJ H k a t o j) n : ℚ) : ℝ) := by
@@ -727,13 +734,13 @@ theorem choose_eq_desc (L j : ℕ) : (L.choose j : ℝ≥0∞) = ((L.descFactori
 
 /-- **One option of the split by big indices bounds the FORS H-term**: `H ≤ B` whenever the rate
 `N / 2^b + q λ w / 2^b` is below the table rate and the base `b0` is at least the threshold `cthr`. -/
-theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
+theorem hTermO_le_optJ {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
     (hk : forsTrees = k) (ha : forsHeight = a) (t : PoisT) (o : OptJ) (ht : checkPT t = true)
-    (ho : checkOptJ H b k a t o = true) (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N q : ℕ)
+    (ho : checkOptJD D H b k a t o = true) (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N q : ℕ)
     (hrate : (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b ≤ (t.mu : ℝ))
     (b0 : ℝ≥0∞) (hb0 : ENNReal.ofReal (o.cthr : ℝ) ≤ b0) :
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤ ENNReal.ofReal (o.B : ℝ) := by
-  simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
+  simp only [checkOptJD, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
   obtain ⟨hc1, hlen, hθs, hcthr, hnb, hc2n, hT, hnx, h1, h255, hg0, hah0, hEg0, hEah0⟩ := okJ_parts hok
   have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
@@ -774,7 +781,7 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
   set S := Finset.range (o.m + 1) with hS
   have hmain := hTermO_fors_leJ w lam hw hlam N q b0 (o.cthr : ℝ) (o.c1 : ℝ) ((c2Q H k a o.nb : ℚ) : ℝ) hb0 hc2
     o.nb hsmall o.m (fun j => ((o.θ j : ℚ) : ℝ)) hθR
-    (fun n => ENNReal.ofReal ((leafQ (gtJ H k a t o) (JgJ H k a t o) n : ℚ) : ℝ))
+    (fun n => ENNReal.ofReal ((leafQ (gtJD D H k a t o) (JgJD D H k a t o) n : ℚ) : ℝ))
     (fun j n => ENNReal.ofReal ((leafQ (atJ H k a t o j) (JaJ H k a t o j) n : ℚ) : ℝ))
     (fun j n => 1 + ENNReal.ofReal ((leafQ (htJ H k a t o j) (JhJ H k a t o j) n : ℚ) : ℝ))
     (leaf_sepGood (checkLeaf_overP (by simp) h1 hg0 _))
@@ -790,12 +797,12 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
   have hlenT : ∀ (f : ℕ → ℤ), (overP 0 (convexZ ((List.range (t.n1 + 1)).map f))).length = t.n1 + 1 := fun f => by
     simp [length_overP, length_convexZ]
   have hp : 2 ≤ t.pm.length := by unfold PoisT.n1 at h1; omega
-  have hEg : poisMean μ (fun n => ENNReal.ofReal ((leafQ (gtJ H k a t o) (JgJ H k a t o) n : ℚ) : ℝ)) ≤
-      ENNReal.ofReal (EgJ H b k a t o : ℝ) := by
-    refine le_trans (poisMean_leaf_le ht (checkLeaf_overP (by simp) h1 hg0 _) (by simp [gtJ, gkJ, tabJ,
+  have hEg : poisMean μ (fun n => ENNReal.ofReal ((leafQ (gtJD D H k a t o) (JgJD D H k a t o) n : ℚ) : ℝ)) ≤
+      ENNReal.ofReal (EgJD D H b k a t o : ℝ) := by
+    refine le_trans (poisMean_leaf_le ht (checkLeaf_overP (by simp) h1 hg0 _) (by simp [gtJD, gkJD, tabJ,
       length_overP, length_convexZ])) (ENNReal.ofReal_le_ofReal ((Rat.cast_le (K := ℝ)).mpr ?_))
-    exact (meanZ_eq (P := 191) (ks := gkJ H k a t o) (JgJ H k a t o)
-      (by simp [gkJ, tabJ, length_convexZ]) hp).trans_le (le_rup _ _)
+    exact (meanZ_eq (P := D + 63) (ks := gkJD D H k a t o) (JgJD D H k a t o)
+      (by simp [gkJD, tabJ, length_convexZ]) hp).trans_le (le_rup _ _)
   have hEa : ∀ j ∈ S, poisMean μ (fun n => ENNReal.ofReal ((leafQ (atJ H k a t o j) (JaJ H k a t o j) n : ℚ) : ℝ)) ≤
       ENNReal.ofReal (EaJ H b k a t o j : ℝ) := fun j hj => by
     refine le_trans (poisMean_leaf_le ht (checkLeaf_overP (by simp) h1 (hah0 j (Finset.mem_range.1 hj)).1 _)
@@ -883,16 +890,16 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     have : (0 : ℚ) < eLowQ := by unfold eLowQ; norm_num
     have : (0 : ℚ) ≤ termJ H b k a t o j := by unfold termJ; positivity
     exact_mod_cast this
-  have hEgr : (0 : ℝ) ≤ (EgJ H b k a t o : ℝ) := by exact_mod_cast hEg0
+  have hEgr : (0 : ℝ) ≤ (EgJD D H b k a t o : ℝ) := by exact_mod_cast hEg0
   rw [hL, hcard]
-  calc _ ≤ ENNReal.ofReal ((2 : ℝ) ^ b * (EgJ H b k a t o : ℝ)) + ∑ j ∈ S, ENNReal.ofReal (termJ H b k a t o j : ℝ) := by
+  calc _ ≤ ENNReal.ofReal ((2 : ℝ) ^ b * (EgJD D H b k a t o : ℝ)) + ∑ j ∈ S, ENNReal.ofReal (termJ H b k a t o j : ℝ) := by
         gcongr with j hj
         · rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
           exact mul_le_mul_right hEg _
         · have := hterm j hj
           rw [hcard] at this
           exact this
-    _ = ENNReal.ofReal (((2 ^ b * EgJ H b k a t o + ((List.range (o.m + 1)).map (termJ H b k a t o)).sum : ℚ)) : ℝ) := by
+    _ = ENNReal.ofReal (((2 ^ b * EgJD D H b k a t o + ((List.range (o.m + 1)).map (termJ H b k a t o)).sum : ℚ)) : ℝ) := by
         rw [← ENNReal.ofReal_sum_of_nonneg hterm0, ← ENNReal.ofReal_add (by positivity)
           (Finset.sum_nonneg hterm0), hsumT]
         congr 1
@@ -900,13 +907,13 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
         ring
     _ ≤ ENNReal.ofReal (o.B : ℝ) := by
         apply ENNReal.ofReal_le_ofReal
-        have : 2 ^ b * EgJ H b k a t o + ((List.range (o.m + 1)).map (termJ H b k a t o)).sum ≤ o.B :=
+        have : 2 ^ b * EgJD D H b k a t o + ((List.range (o.m + 1)).map (termJ H b k a t o)).sum ≤ o.B :=
           le_trans (le_rup _ _) hB
         exact_mod_cast this
 
 /-- The bound of a checked option is nonnegative. -/
-theorem optJ_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : checkOptJ H b k a t o = true) : 0 ≤ o.B := by
-  simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
+theorem optJ_B_nonneg {D H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : checkOptJD D H b k a t o = true) : 0 ≤ o.B := by
+  simp only [checkOptJD, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
   obtain ⟨hc1, hlen, hθs, hcthr, -, -, -, -, -, -, -, -, hEg0, hEah0⟩ := okJ_parts hok
   refine le_trans ?_ (le_trans (le_rup _ _) hB)
@@ -942,9 +949,9 @@ theorem optF_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptF} (ho : checkOptF H b
 
 
 /-- **A checked option of either kind bounds the FORS H-term** (`hTermO_le_optF`, `hTermO_le_optJ`). -/
-theorem hTermO_le_opt {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
+theorem hTermO_le_opt {D H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
     (hk : forsTrees = k) (ha : forsHeight = a) (t : PoisT) (o : Opt) (ht : checkPT t = true)
-    (ho : checkOpt H b k a t o = true) (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N q : ℕ)
+    (ho : checkOptD D H b k a t o = true) (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N q : ℕ)
     (hrate : (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b ≤ (t.mu : ℝ))
     (b0 : ℝ≥0∞) (hb0 : ENNReal.ofReal (o.cthr : ℝ) ≤ b0) :
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤ ENNReal.ofReal (o.B : ℝ) := by
@@ -953,7 +960,7 @@ theorem hTermO_le_opt {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight
   | J o => exact hTermO_le_optJ hH hb hk ha t o ht ho w lam hw hlam N q hrate b0 hb0
 
 /-- The bound of a checked option is nonnegative. -/
-theorem opt_B_nonneg {H b k a : ℕ} {t : PoisT} {o : Opt} (ho : checkOpt H b k a t o = true) : 0 ≤ o.B := by
+theorem opt_B_nonneg {D H b k a : ℕ} {t : PoisT} {o : Opt} (ho : checkOptD D H b k a t o = true) : 0 ≤ o.B := by
   cases o with
   | F o => exact optF_B_nonneg ho
   | J o => exact optJ_B_nonneg ho

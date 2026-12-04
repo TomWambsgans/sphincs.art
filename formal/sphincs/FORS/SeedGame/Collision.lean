@@ -7,14 +7,16 @@ import FORS.Reduction.EagerOracle
 
 Under a uniform table `T` of short inputs and one public parameter `P`, two independent uniform
 tables of secrets `v` and `w` give the same root of the top layer with probability at most
-`(h_top + 2^w + 1) / 2^128` (`probEvent_root_collision`), `2^w` the length of a chain.
+`(h_top + 2^w + 1) / 2^D` (`probEvent_root_collision`), `2^w` the length of a chain.
 
 The argument follows one path of the tree. Two equal values at a node either come from two
-different inputs at that node's address, which collide in 16 bytes (`2^-128`: the two inputs are
+different inputs at that node's address, which collide in their first `n` bytes (`2^-D`: the two inputs are
 read from the table off that address, `Resample.probEvent_fresh_pair`), or from equal inputs, hence
 equal children. A pruned key stops at the root, whose sibling is a surrogate (one secret each); a
 full or layered key goes down to a leaf, then down one chain to its two starts.
--/
+
+In the comments of this file `n` is `hashBytes`, the bytes of a hash value (16, 20 or 24), and `D = 8 n` is
+`digestBits`, its bits. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -102,12 +104,12 @@ theorem th_eq_split {g : QueryImpl HashSpec Id} {parameter : PublicParameter} {d
   · exact Or.inl ⟨heq, h⟩
 
 /-- Two inputs at the address of `domain`, each built from the table off that address and from
-the two tables of outputs, collide in 16 bytes, while different, with probability at most
-`2^-128`. -/
+the two tables of outputs, collide in their first `n` bytes, while different, with probability at most
+`2^-D`. -/
 theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
     (left right : Eager.Table → Outputs → Outputs → HashInput)
-    (hleft : ∀ table v w, (left table v w).length ≤ 16 * numChains)
-    (hright : ∀ table v w, (right table v w).length ≤ 16 * numChains)
+    (hleft : ∀ table v w, (left table v w).length ≤ hashBytes * numChains)
+    (hright : ∀ table v w, (right table v w).length ≤ hashBytes * numChains)
     (hleftDep : ∀ v w table table', (∀ input, ¬AtDomain parameter domain input →
       table input = table' input) → left table v w = left table' v w)
     (hrightDep : ∀ v w table table', (∀ input, ¬AtDomain parameter domain input →
@@ -118,8 +120,8 @@ theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
         truncateHash (answersOf x.1 (tweakableHashInput parameter domain (left x.1 x.2.1 x.2.2))) =
           truncateHash (answersOf x.1
             (tweakableHashInput parameter domain (right x.1 x.2.1 x.2.2))) | sample] ≤
-      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
-  have hshort : ∀ payload : HashInput, payload.length ≤ 16 * numChains →
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
+  have hshort : ∀ payload : HashInput, payload.length ≤ hashBytes * numChains →
       IsShort (tweakableHashInput parameter domain payload) := by
     intro payload hlen
     simp only [IsShort, bound, tweakableHashInput_length]
@@ -151,13 +153,13 @@ theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
   exact h
 
 /-- Two independent outputs agree in a part `half` that a uniform output hits with probability
-`2^-128` with probability `2^-128`. -/
+`2^-D` with probability `2^-D`. -/
 theorem probEvent_baseWith (half : HashOutput → Digest)
     (hhalf : ∀ c, Pr[fun u : HashOutput => half u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
-      (2 ^ 128 : ℝ≥0∞)⁻¹) (domain : KeygenDomain) :
+      (2 ^ digestBits : ℝ≥0∞)⁻¹) (domain : KeygenDomain) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         half (x.2.1 domain) = half (x.2.2 domain) | sample] ≤
-      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   unfold sample
   refine probEvent_bind_le _ _ _ _ fun v => ?_
   rw [probEvent_bind_eq_tsum]
@@ -190,18 +192,18 @@ theorem probEvent_baseWith (half : HashOutput → Digest)
   · have h' : ¬half (w domain) = half (v domain) := fun h'' => h h''.symm
     simp [h, h']
 
-/-- Two independent outputs agree in their first 16 bytes with probability `2^-128`. -/
+/-- Two independent outputs agree in their first `n` bytes with probability `2^-D`. -/
 theorem probEvent_base (domain : KeygenDomain) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         truncateHash (x.2.1 domain) = truncateHash (x.2.2 domain) | sample] ≤
-      (2 ^ 128 : ℝ≥0∞)⁻¹ :=
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ :=
   probEvent_baseWith truncateHash probEvent_truncate_eq domain
 
-/-- Two independent outputs agree in the half that starts chain `n` with probability `2^-128`. -/
+/-- Two independent outputs agree in the half that starts chain `n` with probability `2^-D`. -/
 theorem probEvent_baseHalf (n : Nat) (domain : KeygenDomain) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         hashHalf n (x.2.1 domain) = hashHalf n (x.2.2 domain) | sample] ≤
-      (2 ^ 128 : ℝ≥0∞)⁻¹ :=
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ :=
   probEvent_baseWith (hashHalf n) (probEvent_hashHalf_eq n) domain
 
 theorem nodePayload_inj {a b a' b' : Digest} (h : nodePayload a b = nodePayload a' b') :
@@ -212,7 +214,7 @@ theorem nodePayload_inj {a b a' b' : Digest} (h : nodePayload a b = nodePayload 
 
 theorem leafPayload_head {e e' : ChainIndex → Digest} (h : leafPayload e = leafPayload e') :
     e ⟨0, numChains_pos⟩ = e' ⟨0, numChains_pos⟩ :=
-  congrFun (flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16)
+  congrFun (flatMap_ofFn_injective (bytesLE hashBytes) hashBytes (bytesLE_length hashBytes)
     (fun _ _ => bytesLE_injective) h) _
 
 /-! ### What a value reads -/
@@ -352,8 +354,8 @@ theorem agreeLevel_of_off {g g' : QueryImpl HashSpec Id} {parameter : PublicPara
 
 /-! ### The path -/
 
-/-- `ε = 2^-128`. -/
-noncomputable abbrev eps : ℝ≥0∞ := (2 ^ 128 : ℝ≥0∞)⁻¹
+/-- `ε = 2^-D`. -/
+noncomputable abbrev eps : ℝ≥0∞ := (2 ^ digestBits : ℝ≥0∞)⁻¹
 
 theorem union_le (event left right : Eager.Table × Outputs × Outputs → Prop)
     (h : ∀ x, event x → left x ∨ right x) :
@@ -376,7 +378,7 @@ theorem probEvent_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (cha
       have hs : steps < chainLength - 1 := by omega
       let step : ChainStep := ⟨steps, hs⟩
       let value : Eager.Table → Outputs → HashInput := fun table v =>
-        bytesLE 16 (chainVal (answersOf table) parameter lay tree leaf chainIdx 0 steps
+        bytesLE hashBytes (chainVal (answersOf table) parameter lay tree leaf chainIdx 0 steps
           (hashHalf chainIdx.val (secretsOfOutputs v (.ots lay tree leaf (chainPair chainIdx)))))
       have hdep : ∀ (v : Outputs) table table', (∀ input,
           ¬AtDomain parameter (.chain lay tree leaf chainIdx step) input →
@@ -406,8 +408,8 @@ theorem probEvent_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (cha
         · exact Or.inr (bytesLE_injective hpayload)
       · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => value table v)
           (fun table _ w => value table w)
-          (fun _ _ _ => by have := numChains_ge; simp only [value, bytesLE_length]; omega)
-          (fun _ _ _ => by have := numChains_ge; simp only [value, bytesLE_length]; omega)
+          (fun _ _ _ => by simp only [value, bytesLE_length]; exact hashBytes_le_mul)
+          (fun _ _ _ => by simp only [value, bytesLE_length]; exact hashBytes_le_mul)
           (fun v _ table table' h => hdep v table table' h)
           (fun _ w table table' h => hdep w table table' h)) (ih (by omega))) (le_of_eq ?_)
         push_cast
@@ -490,8 +492,8 @@ theorem probEvent_node (lay : Layer) (tree : TreeIndex) (parameter : PublicParam
         · exact Or.inr (nodePayload_inj hpayload).1
       · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => payload table v)
           (fun table _ w => payload table w)
-          (fun _ _ _ => by have := numChains_ge; simp only [payload, nodePayload_length]; omega)
-          (fun _ _ _ => by have := numChains_ge; simp only [payload, nodePayload_length]; omega)
+          (fun _ _ _ => by simp only [payload, nodePayload_length]; exact two_hashBytes_le)
+          (fun _ _ _ => by simp only [payload, nodePayload_length]; exact two_hashBytes_le)
           (fun v _ table table' h => hdep v table table' h)
           (fun _ w table table' h => hdep w table table' h))
           (ih (by omega) (2 * nodeIdx))) (le_of_eq ?_)
@@ -575,9 +577,9 @@ theorem probEvent_root_collision (parameter : PublicParameter) :
     · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => payload table v)
         (fun table _ w => payload table w)
         (fun _ _ _ => by
-          have := numChains_ge; simp only [payload]; split <;> rw [nodePayload_length] <;> omega)
+          simp only [payload]; split <;> rw [nodePayload_length] <;> exact two_hashBytes_le)
         (fun _ _ _ => by
-          have := numChains_ge; simp only [payload]; split <;> rw [nodePayload_length] <;> omega)
+          simp only [payload]; split <;> rw [nodePayload_length] <;> exact two_hashBytes_le)
         (fun v _ table table' h => hdep v table table' h)
         (fun _ w table table' h => hdep w table table' h)) (probEvent_base _)) ?_
       rw [← two_mul]

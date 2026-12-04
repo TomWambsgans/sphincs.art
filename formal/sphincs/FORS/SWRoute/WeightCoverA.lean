@@ -12,6 +12,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
@@ -64,7 +65,7 @@ theorem upper_expectA (hparse : ∀ ρ call, model.parse (GraphView.pblk paramet
     rw [ENNReal.tsum_mul_left, tsum_fintype]
     refine le_trans (mul_le_mul' le_rfl (Finset.sum_le_sum fun start _ =>
       loop_bound_combSA tg initial hW hcalls parameter data m hparse hkind s gf gp digestAttemptLimit
-        (by unfold digestAttemptLimit; norm_num) budget s start (fun _ => Or.inl rfl) hinv
+        digestAttemptLimit_le budget s start (fun _ => Or.inl rfl) hinv
           (fun _ _ _ => rfl)))
       (le_of_eq ?_)
     rw [← Finset.mul_sum, mul_left_comm]
@@ -89,7 +90,7 @@ theorem fresh_expectA (hparse : ∀ ρ call, model.parse (GraphView.pblk paramet
       wt s * freshAvg Finset.univ gf := by
     intro start
     have h := loop_bound_combSA tg initial hW hcalls parameter data m hparse hkind s gf (fun _ _ => 0)
-      digestAttemptLimit (by unfold digestAttemptLimit; norm_num) budget s start (fun _ => Or.inl rfl)
+      digestAttemptLimit digestAttemptLimit_le budget s start (fun _ => Or.inl rfl)
       hinv (fun _ _ _ => rfl)
     refine le_trans (ENNReal.tsum_le_tsum fun out => mul_le_mul' le_rfl (mul_le_mul' le_rfl le_self_add))
       (le_trans h (mul_le_mul' le_rfl ?_))

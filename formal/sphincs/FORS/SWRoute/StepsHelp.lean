@@ -10,6 +10,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -239,7 +240,7 @@ theorem stepBound_fresh (s s0 : St) (x : HashInput)
     (flag : Bool) (p r0 p' : ℕ) (Bb c Padd : ℝ≥0∞)
     (harm : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
       Bb * weightA K root s + ENNReal.ofReal δ * payA K root flag s (.inl (.inr (.inl x))))
-    (hpays : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) + ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤
+    (hpays : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) + ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤
       c * weightA K root s)
     (hP : ∀ u, weightA K root (s0.store x u) * pendA K (s0.store x u) ≤ weightA K root s * pendA K s + Padd)
     (hmain : (Bb + c) * weightA K root s + Padd ≤
@@ -255,7 +256,7 @@ theorem stepBound_fresh (s s0 : St) (x : HashInput)
       (weightA K root (s0.store x u) * pendA K (s0.store x u)) ≤ weightA K root s * pendA K s + Padd :=
     tsum_le_const_of_pointwise _ _ _ hP
   calc budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s +
-        (ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) + ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x)))) +
+        (ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) + ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x)))) +
         ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] *
           (weightA K root (s0.store x u) * pendA K (s0.store x u))
       ≤ (Bb * weightA K root s + ENNReal.ofReal δ * payA K root flag s (.inl (.inr (.inl x)))) + c * weightA K root s +
@@ -271,8 +272,8 @@ theorem stepBound_fresh' (s s0 : St) (x : HashInput)
     (flag : Bool) (p r0 p' : ℕ) (Bb c Padd Prel : ℝ≥0∞) (hrel : Prel ≠ ⊤)
     (harm : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
       Bb * weightA K root s + ENNReal.ofReal δ * payA K root flag s (.inl (.inr (.inl x))))
-    (hpays : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤ c * weightA K root s)
+    (hpays : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤ c * weightA K root s)
     (hP : ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] *
         (weightA K root (s0.store x u) * pendA K (s0.store x u)) + Prel ≤ weightA K root s * pendA K s + Padd)
     (hmain : (Bb + c) * weightA K root s + Padd ≤
@@ -290,8 +291,8 @@ theorem stepBound_fresh' (s s0 : St) (x : HashInput)
   set EP := ∑' u, Pr[= u | ($ᵗ HashOutput : ProbComp HashOutput)] *
     (weightA K root (s0.store x u) * pendA K (s0.store x u))
   set A := ENNReal.ofReal δ * payA K root flag s (.inl (.inr (.inl x)))
-  set pays := ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-    ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x)))
+  set pays := ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+    ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x)))
   have key : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s + pays + EP + Prel ≤
       E + (weightA K root s * pendA K s + A) + Prel :=
     calc budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s + pays + EP + Prel

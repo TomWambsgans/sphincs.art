@@ -16,6 +16,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -47,7 +48,7 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
 `(probes', remaining - cost)`. -/
 def StepBound (input : CostSpec.Domain) (s : St) (flag : Bool) (probes remaining probes' : ℕ) : Prop :=
   budgetE (expo K ρ flag s) probes remaining * weightA K root s +
-      (ENNReal.ofReal (β / 2 ^ 128) * payF K root s input + ENNReal.ofReal (cU / 2 ^ 128) * payC K root s input) +
+      (ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s input + ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s input) +
       ∑' r, Pr[= r | costStep model input s] * (weightA K root r.2 * pendA K r.2) ≤
     ∑' r, Pr[= r | costStep model input s] *
         (budgetE (expo K ρ (nextFlag K root flag s input) r.2) probes' (remaining - sourceCost input) *

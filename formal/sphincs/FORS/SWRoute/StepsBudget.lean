@@ -3,7 +3,7 @@ import FORS.SWRoute.State
 import FORS.SmallBudget.Linear.Invariant
 
 /-! **The SW route: budget steps by class.** The exponent of a state with positive weight is one of
-`ρ, 2, 3, 66`; a digest query frees `β / 2^128` at each of them; arming costs at most `δ`; a step
+`ρ, 2, 3, 66`; a digest query frees `β / 2^D` at each of them; arming costs at most `δ`; a step
 whose only hazards are a guess and a killing contact, or a first-order hazard and a killing event,
 fits at any exponent at least `2` (resp. `1`, resp. `66` with `64` killing values). -/
 
@@ -12,6 +12,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -22,22 +23,23 @@ attribute [local instance] Classical.propDecidable
 
 /-! ### Units -/
 
-theorem nu_eq_ofReal' : ENNReal.ofReal (1 / 2 ^ 128) = ν := by
+theorem nu_eq_ofReal' : ENNReal.ofReal (1 / 2 ^ digestBits) = ν := by
   rw [ν_eq_ofReal, one_div]
 
-theorem half_nu_eq_ofReal : ENNReal.ofReal (1 / 2 ^ 129) = ν / 2 := by
-  rw [show (1 : ℝ) / 2 ^ 129 = (1 / 2 ^ 128) / 2 by norm_num, ENNReal.ofReal_div_of_pos (by norm_num),
+theorem half_nu_eq_ofReal : ENNReal.ofReal (1 / 2 ^ (digestBits + 1)) = ν / 2 := by
+  rw [show (1 : ℝ) / 2 ^ (digestBits + 1) = (1 / 2 ^ digestBits) / 2 by ring, ENNReal.ofReal_div_of_pos (by norm_num),
     nu_eq_ofReal', ENNReal.ofReal_ofNat]
 
 theorem nu_le_one : ν ≤ 1 := by
   unfold ν
   exact ENNReal.inv_le_one.2 (one_le_pow₀ (by norm_num))
 
-theorem one_sub_nu_add : ENNReal.ofReal (1 - 1 / 2 ^ 128) + ν = 1 := by
-  rw [← nu_eq_ofReal', ← ENNReal.ofReal_add (by norm_num) (by positivity), sub_add_cancel, ENNReal.ofReal_one]
+theorem one_sub_nu_add : ENNReal.ofReal (1 - 1 / 2 ^ digestBits) + ν = 1 := by
+  rw [← nu_eq_ofReal', ← ENNReal.ofReal_add (sub_nonneg.2 inv_space_le_one) (by positivity), sub_add_cancel,
+    ENNReal.ofReal_one]
 
 theorem probeFactor_add_nu_le (p : ℕ) (hp : (p : ℝ) + 1 < spaceReal) : probeFactor p + ν ≤ 1 := by
-  have hN : spaceReal = 2 ^ 128 := rfl
+  have hN : spaceReal = 2 ^ digestBits := rfl
   have hden : 0 < spaceReal - p := by linarith
   have h1 : 1 / spaceReal ≤ 1 / (spaceReal - p) :=
     one_div_le_one_div_of_le hden (by linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)])
@@ -68,7 +70,7 @@ theorem one_sub_mul_le_inv_pow {hz : ℝ} (h1 : hz ≤ 1) (n : ℕ) :
 
 section Kill
 
-variable {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) {p r : ℕ} (hle : p + r + 1 ≤ T)
+variable {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) {p r : ℕ} (hle : p + r + 1 ≤ T)
 include h hle
 
 theorem sw_hp : (p : ℝ) + 1 < spaceReal := by
@@ -98,7 +100,7 @@ theorem kill_guess {e : ℝ} (he : 2 ≤ e) :
     _ ≤ probeFactor p * 1 * budgetE e (p + 1) r := by gcongr
     _ = _ := by rw [mul_one]
 
-/-- **A killing event of mean `2^-128` without guess** at an exponent `e ≥ 1`. -/
+/-- **A killing event of mean `2^-D` without guess** at an exponent `e ≥ 1`. -/
 theorem kill_plain {e : ℝ} (he : 1 ≤ e) :
     budgetE e p (r + 1) + ν * budgetE e (p + 1) r ≤ budgetE e (p + 1) r := by
   rw [budgetE_probe (by linarith) p r (sw_lt h hle)]
@@ -125,26 +127,27 @@ theorem kill_enc66 :
   have hz0 := swHz_pos h hle
   have hz1 := swHz_lt_one h hle
   have hν := nu_le_swHz h hle
-  have hzs : swHz p ≤ 2 / 2 ^ 128 := by
+  have hzs : swHz p ≤ 2 / 2 ^ digestBits := by
     have hT := sw_T_le h hle
     have hreal := sw_hreal h hle
     unfold swHz
-    have hN : spaceReal = 2 ^ 128 := rfl
+    have hN : spaceReal = 2 ^ digestBits := rfl
     rw [hN, div_le_div_iff₀ (by linarith [(Nat.cast_nonneg r : (0 : ℝ) ≤ r)]) (by positivity)]
     nlinarith [(Nat.cast_nonneg r : (0 : ℝ) ≤ r)]
   have hv0 := swV_pos h hle
   have hpow := one_sub_mul_le_inv_pow hz1.le 66
-  have key : (1 - swHz p) ^ (66 : ℕ) + 64 * (1 / 2 ^ 128) ≤ 1 := by
+  have key : (1 - swHz p) ^ (66 : ℕ) + 64 * (1 / 2 ^ digestBits) ≤ 1 := by
     have hpos : 0 < 1 + (66 : ℕ) * swHz p := by positivity
     have hle1 : (1 - swHz p) ^ (66 : ℕ) ≤ 1 / (1 + (66 : ℕ) * swHz p) := by
       rw [le_div_iff₀ hpos]; exact hpow
     have h2 : 1 / (1 + (66 : ℕ) * swHz p) ≤ 1 - 64 * swHz p := by
+      have hsmall : (2 : ℝ) / 2 ^ digestBits ≤ 1 / 2112 := by rw [Digest128.eq]; norm_num
       rw [div_le_iff₀ hpos]
       push_cast
       nlinarith
     linarith
   rw [budgetE_probe_sw h hle (by norm_num), budgetE_succ_eq_swV]
-  rw [show (64 : ℝ≥0∞) * ν = ENNReal.ofReal (64 * (1 / 2 ^ 128)) by
+  rw [show (64 : ℝ≥0∞) * ν = ENNReal.ofReal (64 * (1 / 2 ^ digestBits)) by
     rw [ENNReal.ofReal_mul (by norm_num), nu_eq_ofReal']; simp]
   rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
   apply ENNReal.ofReal_le_ofReal
@@ -207,12 +210,12 @@ end Expo
 
 section Dec
 
-variable (K : Ctx) (root : Digest) {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU)
+variable (K : Ctx) (root : Digest) {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU)
 
 include h in
-/-- **A digest query frees `β / 2^128`** at the exponent of every state with positive weight. -/
+/-- **A digest query frees `β / 2^D`** at the exponent of every state with positive weight. -/
 theorem dec_expo {flag : Bool} {s : St} (hb : ¬BadP K root s) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE (expo K ρ flag s) p r - budgetE (expo K ρ flag s) p (r + 1) := by
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE (expo K ρ flag s) p r - budgetE (expo K ρ flag s) p (r + 1) := by
   rcases expo_cases K root ρ hb with he | he | he | he <;> rw [he]
   · exact h.dec_rho p r hle
   · exact h.dec_two p r hle
@@ -222,12 +225,12 @@ theorem dec_expo {flag : Bool} {s : St} (hb : ¬BadP K root s) (p r : ℕ) (hle 
 include h in
 /-- The decrement in additive form. -/
 theorem dec_expo_add {flag : Bool} {s : St} (hb : ¬BadP K root s) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    budgetE (expo K ρ flag s) p (r + 1) + ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE (expo K ρ flag s) p r := by
+    budgetE (expo K ρ flag s) p (r + 1) + ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE (expo K ρ flag s) p r := by
   have hd := dec_expo K root h (flag := flag) hb p r hle
   have hmono : budgetE (expo K ρ flag s) p (r + 1) ≤ budgetE (expo K ρ flag s) p r :=
     budgetE_succ_le (expo_nonneg K ρ (by linarith [h.low]) flag s) p r
       (by have := sw_lt h hle; linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)])
-  calc budgetE (expo K ρ flag s) p (r + 1) + ENNReal.ofReal (β / 2 ^ 128)
+  calc budgetE (expo K ρ flag s) p (r + 1) + ENNReal.ofReal (β / 2 ^ digestBits)
       ≤ budgetE (expo K ρ flag s) p (r + 1) +
           (budgetE (expo K ρ flag s) p r - budgetE (expo K ρ flag s) p (r + 1)) := add_le_add le_rfl hd
     _ = _ := add_tsub_cancel_of_le hmono

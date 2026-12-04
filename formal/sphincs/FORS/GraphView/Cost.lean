@@ -43,15 +43,18 @@ attribute [local irreducible] firstEncoding ReferenceChoice.search encodingAttem
   chainWalk sequenceFin encode Seeded.treeRoot Seeded.forsNode
 
 /-- The cost of the FORS key: the root of every tree, then `T_k`. A root costs
-`2^(a-1) + 2^a + (2^a - 1) = 5 · 2^(a-1) - 1`: one derivation per pair of sibling leaves, the leaf
-hashes and the nodes. -/
-def forsKeyCost : Nat := forsTrees * (5 * 2 ^ (forsHeight - 1) - 1) + 1
+`c · 2^(a-1) - 1` with `c = forsNodeFactor`: at 16 bytes `2^(a-1) + 2^a + (2^a - 1) = 5 · 2^(a-1) - 1`,
+one derivation per pair of sibling leaves, the leaf hashes and the nodes; at 20 and 24 bytes
+`6 · 2^(a-1) - 1`, one derivation per leaf. -/
+def forsKeyCost : Nat := forsTrees * (forsNodeFactor * 2 ^ (forsHeight - 1) - 1) + 1
 
-/-- The cost of opening one tree: the derivation of the pair of the opened leaf (its secret and its
-sibling's), the hash of the sibling leaf (the path node at height 0), then the path nodes above, a
-node at height `z ≥ 1` costing `5 · 2^(z-1) - 1`. -/
+/-- The cost of opening one tree: the derivation of the opened leaf, the sibling leaf (the path node
+at height 0: `forsSiblingCost`, its hash at 16 bytes, where its secret comes with the opened one, its
+derivation and its hash above), then the path nodes above, a node at height `z ≥ 1` costing
+`c · 2^(z-1) - 1`. -/
 def treeOpenCost : Nat :=
-  2 + ∑ level : Fin forsHeight, if level.val = 0 then 0 else 5 * 2 ^ (level.val - 1) - 1
+  1 + forsSiblingCost +
+    ∑ level : Fin forsHeight, if level.val = 0 then 0 else forsNodeFactor * 2 ^ (level.val - 1) - 1
 
 theorem hashCalls_forsKey_exact (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (seed : MasterSeed) :
@@ -62,8 +65,15 @@ theorem hashCalls_treeOpen_exact (f : QueryImpl HashSpec Id) (parameter : Public
     (index : Index) (κ : FTree) (leaf : FLeaf) (seed : MasterSeed) :
     hashCalls f (Seeded.treeOpen parameter index κ leaf seed : OracleComp HashSpec TreeOpening) =
       treeOpenCost := by
-  simp only [Seeded.treeOpen, hashCalls_bind, hashCalls_deriveOutput, forsLeafHash,
-    hashCalls_tweakableHash, hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero, treeOpenCost]
+  have hsib (output : HashOutput) :
+      hashCalls f (Seeded.forsSibling parameter index κ leaf seed output :
+        OracleComp HashSpec Digest) = forsSiblingCost := by
+    unfold Seeded.forsSibling
+    rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+    · rw [if_pos hs, forsLeafHash, hashCalls_tweakableHash, forsSiblingCost, hs]
+    · rw [if_neg (by omega), hashCalls_forsLeaf, forsSiblingCost, hs]
+  simp only [Seeded.treeOpen, hashCalls_bind, hashCalls_deriveOutput, hsib,
+    hashCalls_sequenceFin, hashCalls_pure, Nat.add_zero, treeOpenCost]
   rw [← Nat.add_assoc]
   congr 1
   refine Finset.sum_congr rfl fun level _ => ?_
@@ -82,10 +92,10 @@ theorem hashCalls_forsOpen_exact (f : QueryImpl HashSpec Id) (parameter : Public
   simp only [Seeded.forsOpen, hashCalls_sequenceFin, hashCalls_treeOpen_exact, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
-/-- The hash calls of the published values of a WOTS+C signature: the `v / 2` seed derivations of
-the chain starts and the `T` chain steps of a codeword, `32 + 128 = 160`, or `16 + 301 = 317` for the
-compact code. -/
-def publishedCost : Nat := numChains / 2 + targetSum
+/-- The hash calls of the published values of a WOTS+C signature: the `v / s` seed derivations of
+the chain starts (`s = secretsPerHash`) and the `T` chain steps of a codeword: at 16 bytes
+`32 + 128 = 160`, or `16 + 301 = 317` for the compact code. -/
+def publishedCost : Nat := numChains / secretsPerHash + targetSum
 
 /-- The published values of a WOTS+C signature cost `publishedCost` calls. -/
 theorem hashCalls_published_values (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -102,7 +112,7 @@ theorem hashCalls_published_values (f : QueryImpl HashSpec Id) (parameter : Publ
     hashCalls_chainWalk f parameter lay tree leaf chain 0 (word chain).val value
       (by have := (word chain).isLt; omega)
   simp only [hwalk]
-  change numChains / 2 + TargetSum.sum word = publishedCost
+  change numChains / secretsPerHash + TargetSum.sum word = publishedCost
   rw [show TargetSum.sum word = targetSum from hword]
   rfl
 

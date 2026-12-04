@@ -181,70 +181,71 @@ theorem stepEA_real {ρ x v : ℝ} (hρ1 : 1 ≤ ρ) (hx1 : x ≤ 1) (hv : 1 - x
     mul_le_mul_of_nonneg_left (by linarith) (by linarith)
   linarith
 
-/-! ### The budget steps paid by the side conditions (at `x = T / 2^128`) -/
+/-! ### The budget steps paid by the side conditions (at `x = T / 2^D`) -/
 
 variable [Params]
+variable [Digest128]
 
 namespace SWNumeric
 
 variable {ρ β δ cU : ℝ} {total : ℕ}
 
-theorem total_lt_space (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) : (total : ℝ) < spaceReal := by
+theorem total_lt_space (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) : (total : ℝ) < spaceReal := by
   have h8 := h.x8
   rw [div_le_iff₀ (by positivity)] at h8
-  have : spaceReal = 2 ^ 128 := rfl
+  have : spaceReal = 2 ^ digestBits := rfl
   rw [this]
-  linarith [(by positivity : (0 : ℝ) < 2 ^ 128)]
+  linarith [(by positivity : (0 : ℝ) < 2 ^ digestBits)]
 
-/-- A digest query at the unarmed exponent `ρ` frees `β / 2^128`. -/
-theorem dec_rho (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+/-- A digest query at the unarmed exponent `ρ` frees `β / 2^D`. -/
+theorem dec_rho (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE ρ probes remaining - budgetE ρ probes (remaining + 1) :=
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE ρ probes remaining - budgetE ρ probes (remaining + 1) :=
   budgetE_dec_rho h.one_le_rho h.high total h.total_lt_space h.beta probes remaining hle
 
-/-- A digest query at a natural exponent `n` frees `β / 2^128` once `β ≤ n (1 - x)^(n - 1)`. -/
-theorem dec_nat (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (n : ℕ) (hn : 1 ≤ n)
-    (hβ : β ≤ n * (1 - (total : ℝ) / 2 ^ 128) ^ (n - 1)) (probes remaining : ℕ)
+/-- A digest query at a natural exponent `n` frees `β / 2^D` once `β ≤ n (1 - x)^(n - 1)`. -/
+theorem dec_nat (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (n : ℕ) (hn : 1 ≤ n)
+    (hβ : β ≤ n * (1 - (total : ℝ) / 2 ^ digestBits) ^ (n - 1)) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE n probes remaining - budgetE n probes (remaining + 1) :=
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE n probes remaining - budgetE n probes (remaining + 1) :=
   budgetE_dec_nat n hn total h.total_lt_space.le hβ probes remaining hle
 
-/-- A digest query at the armed exponent `2` frees `β / 2^128`. -/
-theorem dec_two (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+/-- A digest query at the armed exponent `2` frees `β / 2^D`. -/
+theorem dec_two (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE 2 probes remaining - budgetE 2 probes (remaining + 1) := by
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE 2 probes remaining - budgetE 2 probes (remaining + 1) := by
   have := h.dec_nat 2 (by norm_num) (by simpa using h.dA) probes remaining hle
   simpa using this
 
-/-- A digest query at the exponent `3` frees `β / 2^128`. -/
-theorem dec_three (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+/-- A digest query at the exponent `3` frees `β / 2^D`. -/
+theorem dec_three (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE 3 probes remaining - budgetE 3 probes (remaining + 1) := by
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE 3 probes remaining - budgetE 3 probes (remaining + 1) := by
   have := h.dec_nat 3 (by norm_num) (by simpa using h.d3) probes remaining hle
   simpa using this
 
-/-- A digest query at the exponent `66` frees `β / 2^128`. -/
-theorem dec_66 (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+/-- A digest query at the exponent `66` frees `β / 2^D`. -/
+theorem dec_66 (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE 66 probes remaining - budgetE 66 probes (remaining + 1) := by
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE 66 probes remaining - budgetE 66 probes (remaining + 1) := by
   have := h.dec_nat 66 (by norm_num) (by simpa using h.d66) probes remaining hle
   simpa using this
 
-/-- A digest query at the exponent `67` frees `β / 2^128`. -/
-theorem dec_67 (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+/-- A digest query at the exponent `67` frees `β / 2^D`. -/
+theorem dec_67 (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining + 1 ≤ total) :
-    ENNReal.ofReal (β / 2 ^ 128) ≤ budgetE 67 probes remaining - budgetE 67 probes (remaining + 1) := by
+    ENNReal.ofReal (β / 2 ^ digestBits) ≤ budgetE 67 probes remaining - budgetE 67 probes (remaining + 1) := by
   have := h.dec_nat 67 (by norm_num) (by simpa using h.d67) probes remaining hle
   simpa using this
 
 /-- **Arming** (exponent `ρ → 2`) at `p + r ≤ T` loses at most `δ`. -/
-theorem arm (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+theorem arm (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining ≤ total) :
     budgetE ρ probes remaining ≤ budgetE 2 probes remaining + ENNReal.ofReal δ :=
   budgetE_arm h.one_le_rho h.high total h.x8 h.delta probes remaining hle
 
 /-- **Arming**, subtraction form. -/
-theorem arm_sub (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (probes remaining : ℕ)
+theorem arm_sub (h : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (probes remaining : ℕ)
     (hle : probes + remaining ≤ total) :
     budgetE ρ probes remaining - budgetE 2 probes remaining ≤ ENNReal.ofReal δ :=
   budgetE_arm_sub h.one_le_rho h.high total h.x8 h.delta probes remaining hle

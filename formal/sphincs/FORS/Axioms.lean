@@ -1,12 +1,13 @@
 import FORS
 
 /-!
-Axiom guards. The `#print axioms` below pin the main theorems (127 and 100 bits, and the 250 bits of
-the seed, `seed_secure`), the 20 size and 20 cost theorems of
-`Configurations` and the theorems the documentation cites. The last command checks
-every declaration of every `FORS` module (`FORS.lean` imports all of them) and fails if
-one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`, such as the
-`sorryAx` of `sorry` or the `Lean.ofReduceBool` of `native_decide`.
+Axiom guards. The `#print axioms` below pin the twelve collections of main theorems (the level of 127
+bits at 127 and 100 bits, the level of 159 bits at 159 and 127 bits, the level of 191 bits at 191 and
+159 bits, each for the two parameter sets), the 250 bits of the seed (`seed_secure`), the 60 size and
+60 cost theorems of `Configurations` (20 and 20 per level) and the theorems the documentation cites.
+The last command checks every declaration of every `FORS` module (`FORS.lean` imports all of them)
+and fails if one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`, such
+as the `sorryAx` of `sorry` or the `Lean.ofReduceBool` of `native_decide`.
 -/
 
 /-- info: 'FORS.requestedSecurity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -28,6 +29,38 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 /-- info: 'FORS.requestedSecurityCompact100' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.requestedSecurityCompact100
+
+/-- info: 'FORS.requestedSecurity159' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity159
+
+/-- info: 'FORS.requestedSecurity159Compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity159Compact
+
+/-- info: 'FORS.requestedSecurity159_127' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity159_127
+
+/-- info: 'FORS.requestedSecurity159Compact_127' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity159Compact_127
+
+/-- info: 'FORS.requestedSecurity191' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity191
+
+/-- info: 'FORS.requestedSecurity191Compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity191Compact
+
+/-- info: 'FORS.requestedSecurity191_159' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity191_159
+
+/-- info: 'FORS.requestedSecurity191Compact_159' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurity191Compact_159
 
 /-- info: 'FORS.h24_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -197,9 +230,337 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Configurations.size_h28_pruned_k24
 
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h22_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h22_pruned_k19
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h24_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h24_pruned_k19
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h26_layered_k17' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h26_layered_k17
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h26_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h26_layered_k19
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h26_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h26_layered_k21
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h26_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h26_layered_k26
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h26_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h26_pruned_k19
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h28_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h28_layered_k26
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h28_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h28_pruned_k19
+
+/-- info: 'FORS.Configurations.keccak256_l159_compact_h28_pruned_k22' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_compact_h28_pruned_k22
+
+/-- info: 'FORS.Configurations.keccak256_l159_h20_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h20_pruned_k32
+
+/-- info: 'FORS.Configurations.keccak256_l159_h22_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h22_pruned_k32
+
+/-- info: 'FORS.Configurations.keccak256_l159_h24_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h24_layered_k26
+
+/-- info: 'FORS.Configurations.keccak256_l159_h24_layered_k30' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h24_layered_k30
+
+/-- info: 'FORS.Configurations.keccak256_l159_h24_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h24_pruned_k32
+
+/-- info: 'FORS.Configurations.keccak256_l159_h26_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h26_pruned_k32
+
+/-- info: 'FORS.Configurations.keccak256_l159_h28_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h28_layered_k21
+
+/-- info: 'FORS.Configurations.keccak256_l159_h28_layered_k22' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h28_layered_k22
+
+/-- info: 'FORS.Configurations.keccak256_l159_h28_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h28_layered_k32
+
+/-- info: 'FORS.Configurations.keccak256_l159_h28_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l159_h28_pruned_k32
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h22_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h22_pruned_k23
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h24_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h24_pruned_k23
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h26_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h26_layered_k21
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h26_layered_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h26_layered_k23
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h26_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h26_layered_k26
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h26_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h26_pruned_k23
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h28_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h28_layered_k26
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h28_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h28_layered_k32
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h28_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h28_pruned_k23
+
+/-- info: 'FORS.Configurations.keccak256_l191_compact_h28_pruned_k27' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_compact_h28_pruned_k27
+
+/-- info: 'FORS.Configurations.keccak256_l191_h20_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h20_pruned_k39
+
+/-- info: 'FORS.Configurations.keccak256_l191_h22_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h22_pruned_k39
+
+/-- info: 'FORS.Configurations.keccak256_l191_h24_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h24_layered_k32
+
+/-- info: 'FORS.Configurations.keccak256_l191_h24_layered_k37' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h24_layered_k37
+
+/-- info: 'FORS.Configurations.keccak256_l191_h24_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h24_pruned_k39
+
+/-- info: 'FORS.Configurations.keccak256_l191_h26_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h26_pruned_k39
+
+/-- info: 'FORS.Configurations.keccak256_l191_h28_layered_k27' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h28_layered_k27
+
+/-- info: 'FORS.Configurations.keccak256_l191_h28_layered_k31' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h28_layered_k31
+
+/-- info: 'FORS.Configurations.keccak256_l191_h28_layered_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h28_layered_k39
+
+/-- info: 'FORS.Configurations.keccak256_l191_h28_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.keccak256_l191_h28_pruned_k39
+
+/-- info: 'FORS.Configurations.size_l159_compact_h22_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h22_pruned_k19
+
+/-- info: 'FORS.Configurations.size_l159_compact_h24_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h24_pruned_k19
+
+/-- info: 'FORS.Configurations.size_l159_compact_h26_layered_k17' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h26_layered_k17
+
+/-- info: 'FORS.Configurations.size_l159_compact_h26_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h26_layered_k19
+
+/-- info: 'FORS.Configurations.size_l159_compact_h26_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h26_layered_k21
+
+/-- info: 'FORS.Configurations.size_l159_compact_h26_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h26_layered_k26
+
+/-- info: 'FORS.Configurations.size_l159_compact_h26_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h26_pruned_k19
+
+/-- info: 'FORS.Configurations.size_l159_compact_h28_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h28_layered_k26
+
+/-- info: 'FORS.Configurations.size_l159_compact_h28_pruned_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h28_pruned_k19
+
+/-- info: 'FORS.Configurations.size_l159_compact_h28_pruned_k22' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_compact_h28_pruned_k22
+
+/-- info: 'FORS.Configurations.size_l159_h20_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h20_pruned_k32
+
+/-- info: 'FORS.Configurations.size_l159_h22_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h22_pruned_k32
+
+/-- info: 'FORS.Configurations.size_l159_h24_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h24_layered_k26
+
+/-- info: 'FORS.Configurations.size_l159_h24_layered_k30' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h24_layered_k30
+
+/-- info: 'FORS.Configurations.size_l159_h24_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h24_pruned_k32
+
+/-- info: 'FORS.Configurations.size_l159_h26_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h26_pruned_k32
+
+/-- info: 'FORS.Configurations.size_l159_h28_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h28_layered_k21
+
+/-- info: 'FORS.Configurations.size_l159_h28_layered_k22' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h28_layered_k22
+
+/-- info: 'FORS.Configurations.size_l159_h28_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h28_layered_k32
+
+/-- info: 'FORS.Configurations.size_l159_h28_pruned_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l159_h28_pruned_k32
+
+/-- info: 'FORS.Configurations.size_l191_compact_h22_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h22_pruned_k23
+
+/-- info: 'FORS.Configurations.size_l191_compact_h24_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h24_pruned_k23
+
+/-- info: 'FORS.Configurations.size_l191_compact_h26_layered_k21' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h26_layered_k21
+
+/-- info: 'FORS.Configurations.size_l191_compact_h26_layered_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h26_layered_k23
+
+/-- info: 'FORS.Configurations.size_l191_compact_h26_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h26_layered_k26
+
+/-- info: 'FORS.Configurations.size_l191_compact_h26_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h26_pruned_k23
+
+/-- info: 'FORS.Configurations.size_l191_compact_h28_layered_k26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h28_layered_k26
+
+/-- info: 'FORS.Configurations.size_l191_compact_h28_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h28_layered_k32
+
+/-- info: 'FORS.Configurations.size_l191_compact_h28_pruned_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h28_pruned_k23
+
+/-- info: 'FORS.Configurations.size_l191_compact_h28_pruned_k27' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_compact_h28_pruned_k27
+
+/-- info: 'FORS.Configurations.size_l191_h20_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h20_pruned_k39
+
+/-- info: 'FORS.Configurations.size_l191_h22_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h22_pruned_k39
+
+/-- info: 'FORS.Configurations.size_l191_h24_layered_k32' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h24_layered_k32
+
+/-- info: 'FORS.Configurations.size_l191_h24_layered_k37' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h24_layered_k37
+
+/-- info: 'FORS.Configurations.size_l191_h24_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h24_pruned_k39
+
+/-- info: 'FORS.Configurations.size_l191_h26_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h26_pruned_k39
+
+/-- info: 'FORS.Configurations.size_l191_h28_layered_k27' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h28_layered_k27
+
+/-- info: 'FORS.Configurations.size_l191_h28_layered_k31' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h28_layered_k31
+
+/-- info: 'FORS.Configurations.size_l191_h28_layered_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h28_layered_k39
+
+/-- info: 'FORS.Configurations.size_l191_h28_pruned_k39' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Configurations.size_l191_h28_pruned_k39
+
 /-- info: 'FORS.Security.ForsPotential.det_bitsFH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Security.ForsPotential.det_bitsFH
+
+/-- info: 'FORS.Security.ForsPotential.det_bitsFHD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Security.ForsPotential.det_bitsFHD
+
+/-- info: 'FORS.Security.ForsPotential.det_bitsSD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.Security.ForsPotential.det_bitsSD
 
 /-- info: 'FORS.Security.Det.forgeAdvantage_le_seedFree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

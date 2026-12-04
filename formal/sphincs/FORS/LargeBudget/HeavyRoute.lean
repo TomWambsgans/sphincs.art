@@ -5,7 +5,9 @@ import FORS.LargeBudget.Route
 potential is the one of `LargeBudget/HeavyPotential`: the coin only pays the rate of a message with at most half of
 the budget in cached digests, so the fair-rate hypothesis is needed at `(q - keygenCost) / 2` cached
 digests, and the start value of the potential is the excess forecast with one spare slot
-(`startExcessH`). -/
+(`startExcessH`).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -307,61 +309,33 @@ set_option maxRecDepth 100000 in
 /-- **Large budgets, deterministic signer, weighted baseline, one heavy message.** For a coin `wbar`
 that pays the rate at `(q - keygenCost) / 2` cached digests and `Lmax` landed pairs, with a
 negligible cap term: if the large-budget inequality `hH0` with the weighted baseline and the excess
-forecast with one spare slot holds at the adversary's budget after key generation, the deterministic
-signer's advantage is at most `q / 2^127`. -/
-theorem det_largeH (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ)
-    (hbound : HasHashQueryBound adversary q) (hq : q < 2 ^ 127) (hK : keygenCost ≤ q)
+forecast with one spare slot holds at the adversary's budget after key generation, with a slack term
+`(q + N) 2^-G`, `G ≤ 254` (`slackOf D` in the certificates), the deterministic signer's advantage is at most
+`q / 2^(D-1)`. -/
+theorem det_largeH (hb : 0 < keptHeight topLayer) (G : ℕ) (hG : G ≤ 254) (adversary : Adversary) (q : ℕ)
+    (hbound : HasHashQueryBound adversary q) (hq : q < 2 ^ (digestBits - 1)) (hK : keygenCost ≤ q)
     (wbar : ℝ≥0∞) (Lmax : ℕ) (hfair : FairS wbar ((q - keygenCost) / 2) Lmax)
-    (hlam : lam Lmax 0 (q - keygenCost) ≤ (2 : ℝ≥0∞)⁻¹ ^ 201)
+    (hlam : lam Lmax 0 (q - keygenCost) ≤ (2 : ℝ≥0∞)⁻¹ ^ (G + 1))
     (hH0 : (1 - budget 0 (q - keygenCost)) + ((q - keygenCost : ℕ) : ℝ≥0∞) *
         startExcessH wbar (baselineW (q - keygenCost)) (q - keygenCost) +
-        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 ≤
-      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127) :
-    forgeAdvantage adversary ≤ q / 2 ^ 127 := by
+        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ G ≤
+      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ (digestBits - 1)) :
+    forgeAdvantage adversary ≤ q / 2 ^ (digestBits - 1) := by
   set q' := q - keygenCost with hq'
+  have hK1 := one_le_keygenCost
   have hsum : q' + keygenCost = q := by omega
-  have hq'le : 2 * q' ≤ 2 ^ 128 := by omega
+  have h2D := two_pow_digestBits
   have htotal : 2 * ((q' : ℕ) : ℝ) + 2 ≤ spaceReal := by
     unfold spaceReal
-    have : (2 * q' + 2 : ℕ) ≤ 2 ^ 128 := by omega
+    have : (2 * q' + 2 : ℕ) ≤ 2 ^ digestBits := by omega
     exact_mod_cast this
   have hmain := fun steps => large_seedFree_boundH hb (Memo.memoAdv adversary) (Memo.memoAdv_noRepeat adversary) q
-    steps (by omega) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
+    steps (lt_two_pow_256 hq) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
     (fun _ _ _ _ _ hprep => prepared_clean _ _ _ _ _ hprep) wbar Lmax hfair htotal
   refine le_trans (Det.forgeAdvantage_le_seedFree adversary q hbound _ hmain) ?_
-  have hE := expectedFail_le
   -- the negligible terms fit in the slack
-  have hslack : ((q' : ℝ≥0∞) + signatureLimit) * expectedFail + 2 * ((q : ℝ≥0∞) / 2 ^ 256) +
-      lam Lmax 0 q' ≤ ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := by
-    have h256 : 2 * ((q : ℝ≥0∞) / 2 ^ 256) ≤ (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-      rw [div_two_pow, hsum, mul_left_comm]
-      refine mul_le_mul' le_rfl ?_
-      rw [show (256 : ℕ) = 55 + 201 by norm_num, pow_add, ← mul_assoc]
-      calc 2 * (2 : ℝ≥0∞)⁻¹ ^ 55 * (2 : ℝ≥0∞)⁻¹ ^ 201 ≤ 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-            refine mul_le_mul' ?_ le_rfl
-            rw [show (55 : ℕ) = 1 + 54 by norm_num, pow_add, pow_one, ← mul_assoc,
-              ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_mul]
-            exact pow_le_one₀ (by norm_num) (by norm_num)
-        _ = _ := one_mul _
-    have hnat : ((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1 ≤
-        2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) := by
-      have hK1 : 1 ≤ keygenCost := by
-        have := Nat.two_pow_pos (keptHeight topLayer)
-        unfold keygenCost Prefix.keygenHashCost
-        omega
-      have h : (q' + signatureLimit) + (q' + keygenCost) + 1 ≤ 2 * (q' + keygenCost + signatureLimit) := by omega
-      have h' : (((q' + signatureLimit) + (q' + keygenCost) + 1 : ℕ) : ℝ≥0∞) ≤
-          ((2 * (q' + keygenCost + signatureLimit) : ℕ) : ℝ≥0∞) := by exact_mod_cast h
-      push_cast at h' ⊢
-      exact h'
-    calc _ ≤ ((q' : ℝ≥0∞) + signatureLimit) * (2 : ℝ≥0∞)⁻¹ ^ 201 +
-          (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 + 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
-          add_le_add (add_le_add (mul_le_mul' le_rfl hE) h256) (by rw [one_mul]; exact hlam)
-      _ = (((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-          ring
-      _ ≤ (2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
-          mul_le_mul' hnat le_rfl
-      _ = _ := by rw [mul_comm (2 : ℝ≥0∞), mul_assoc, two_mul_inv_pow_succ]
+  have hslack := large_slack_le q' q G hG (by omega) (lam Lmax 0 q') hlam
+  rw [hsum] at hH0
   calc _ ≤ (((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessH wbar (baselineW q') q' +
             lam Lmax 0 q') +
           ((q' : ℕ) + signatureLimit) * expectedFail) + 2 * ((q : ℝ≥0∞) / 2 ^ 256) := le_rfl
@@ -370,9 +344,8 @@ theorem det_largeH (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : �
             lam Lmax 0 q') := by
         ring
     _ ≤ ((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessH wbar (baselineW q') q') +
-          ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := add_le_add le_rfl hslack
-    _ ≤ ((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127 := hH0
-    _ = (q : ℝ≥0∞) / 2 ^ 127 := by rw [hsum]
+          ((q + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ G := add_le_add le_rfl hslack
+    _ ≤ (q : ℝ≥0∞) / 2 ^ (digestBits - 1) := hH0
 
 end ChainH
 

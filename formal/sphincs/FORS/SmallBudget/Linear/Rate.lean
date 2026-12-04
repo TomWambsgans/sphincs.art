@@ -32,7 +32,7 @@ variable (K : Ctx)
 
 /-! ### Lower bounds on the rate -/
 
-theorem rate_ge (s : St) : K.vrate s + 64 * K.contactCount s ≤ K.rate s := by
+theorem rate_ge (s : St) : K.vrate s + numChains * K.contactCount s ≤ K.rate s := by
   unfold rate
   exact le_self_add
 
@@ -106,11 +106,11 @@ theorem arithA (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) {g :
       have hcc := (K.encard_le_leafCount s hnb i).trans (K.leafCount_le_contactCount s hl)
       calc g + 2⁻¹ + ((K.ContactB s l i).encard : ℝ≥0∞) ≤ 1 + 1 + K.contactCount s :=
             add_le_add (add_le_add hg (by norm_num)) hcc
-        _ ≤ 2 + 64 * K.contactCount s := by
+        _ ≤ 2 + numChains * K.contactCount s := by
             rw [one_add_one_eq_two]
             gcongr
-            exact le_mul_of_one_le_left bot_le (by norm_num)
-        _ = K.vrate s + 64 * K.contactCount s := by rw [K.vrate_armed ha]
+            exact le_mul_of_one_le_left bot_le (Nat.one_le_cast.2 numChains_pos)
+        _ = K.vrate s + numChains * K.contactCount s := by rw [K.vrate_armed ha]
         _ ≤ _ := K.rate_ge s
     · have h0 : K.ContactB s l i = ∅ := Set.not_nonempty_iff_eq_empty.1 hne
       rw [h0, Set.encard_empty, ENat.toENNReal_zero, add_zero]
@@ -121,7 +121,7 @@ theorem arithB (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) (v :
     (hg : g ≤ 1) :
     g + (if K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
         then (if K.Bad s then 0 else 1)
-        else Y * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + 64)) ≤
+        else Y * ((if K.Armed s then 0 else ENNReal.ofReal (2 - K.ρ)) + numChains)) ≤
       K.rate s + (if v ∈ K.AAns s l i then 2⁻¹ else 0) := by
   by_cases hBL : K.BadLeaf s l ∨ v ∈ K.AAns s l i ∨ K.Marker s l i ∨ ∃ i', i' ≠ i ∧ (K.ContactB s l i').Nonempty
   · rw [if_pos hBL]
@@ -151,31 +151,32 @@ theorem arithB (s : St) {l : OtsKey} (hl : Retained K.p l) (i : ChainIndex) (v :
     rw [if_neg hobs, add_zero]
     by_cases ha : K.Armed s
     · rw [if_pos ha, zero_add]
-      calc g + Y * 64 ≤ 1 + 1 := add_le_add hg (by rw [mul_comm]; exact arith_small hN hxr hY)
+      calc g + Y * numChains ≤ 1 + 1 := add_le_add hg (by rw [mul_comm]; exact arith_small hN hxr hY)
         _ = K.vrate s := by rw [K.vrate_armed ha, one_add_one_eq_two]
         _ ≤ _ := K.vrate_le_rate s
     · rw [if_neg ha]
-      calc g + Y * (ENNReal.ofReal (2 - K.ρ) + 64) ≤ 1 + Y * (ENNReal.ofReal (2 - K.ρ) + 64) :=
+      calc g + Y * (ENNReal.ofReal (2 - K.ρ) + numChains) ≤ 1 + Y * (ENNReal.ofReal (2 - K.ρ) + numChains) :=
             add_le_add hg le_rfl
         _ ≤ ENNReal.ofReal K.ρ := arith_contact hN hxr hY
         _ ≤ _ := K.rate_ge_rho hN s
 
 include hxr hY in
 theorem arithEnc (s : St) {l : OtsKey} (hl : Retained K.p l) {g : ℝ≥0∞} (hg : g ≤ 1) :
-    g + (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-      Y * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)) ≤ K.rate s := by
+    g + (if K.Bad s then 0 else unitNeighborBound * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+      Y * (if K.Armed s then 0 else neighborBound * ENNReal.ofReal (2 - K.ρ)) ≤ K.rate s := by
   by_cases hb : ¬K.Bad s ∧ ∃ i, (K.ContactB s l i).Nonempty
   · obtain ⟨hb, i, hne⟩ := hb
     have hnb := K.not_badLeaf hb hl
     have ha := K.armed_of_contact hl hnb hne
     rw [if_neg hb, if_pos ha, mul_zero, add_zero]
     have hcc := (K.nonempty_le_leafCount s hnb).trans (K.leafCount_le_contactCount s hl)
-    calc g + 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)
-        ≤ 1 + 64 * K.contactCount s := add_le_add hg (mul_le_mul' (by norm_num) hcc)
-      _ ≤ 2 + 64 * K.contactCount s := add_le_add (by norm_num) le_rfl
-      _ = K.vrate s + 64 * K.contactCount s := by rw [K.vrate_armed ha]
+    calc g + unitNeighborBound * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)
+        ≤ 1 + numChains * K.contactCount s := add_le_add hg (mul_le_mul'
+          (Nat.cast_le.2 (Nat.sub_le numChains 1 : unitNeighborBound ≤ numChains)) hcc)
+      _ ≤ 2 + numChains * K.contactCount s := add_le_add (by norm_num) le_rfl
+      _ = K.vrate s + numChains * K.contactCount s := by rw [K.vrate_armed ha]
       _ ≤ _ := K.rate_ge s
-  · have hzero : (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0))
+  · have hzero : (if K.Bad s then 0 else unitNeighborBound * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0))
         = 0 := by
       split_ifs with hb'
       · rfl
@@ -186,7 +187,7 @@ theorem arithEnc (s : St) {l : OtsKey} (hl : Retained K.p l) {g : ℝ≥0∞} (h
     · rw [if_pos ha, mul_zero, add_zero]
       exact hg.trans (K.one_le_rate hN s)
     · rw [if_neg ha]
-      calc g + Y * (4032 * ENNReal.ofReal (2 - K.ρ)) ≤ 1 + Y * (4032 * ENNReal.ofReal (2 - K.ρ)) :=
+      calc g + Y * (neighborBound * ENNReal.ofReal (2 - K.ρ)) ≤ 1 + Y * (neighborBound * ENNReal.ofReal (2 - K.ρ)) :=
             add_le_add hg le_rfl
         _ ≤ ENNReal.ofReal K.ρ := PotentialA.arith_enc hN hxr hY
         _ ≤ _ := K.rate_ge_rho hN s
@@ -235,7 +236,7 @@ variable {xr : ℝ} (hN : Numeric K.ρ xr) (hxr : 0 ≤ xr) {y' : ℕ} (hY : (y'
 include hN in
 theorem fresh_other {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none)
     (hAB : ∀ l, Retained K.p l → (∀ i, ¬K.IsA l i x) ∧ ∀ i v, ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l (msg : HashInput) ctr, Retained K.p l → msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hF : ∀ f : FIn, x ≠ f.input K.p)
     {w : ℝ≥0∞} (hw : w + K.kindUnit x ≤ ENNReal.ofReal K.ρ) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y' r.2 + ν * w ≤ K.pot (y' + 1) s := by
@@ -292,7 +293,7 @@ theorem fresh_B {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none
 
 include hN hxr hY in
 theorem fresh_enc {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = none) {l : OtsKey}
-    {msg : HashInput} {ctr : Counter} (hl : Retained K.p l) (hm : msg.length = 16)
+    {msg : HashInput} {ctr : Counter} (hl : Retained K.p l) (hm : msg.length = hashBytes)
     (hxE : x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) {g : ℝ≥0∞} (hg : g + K.kindUnit x ≤ 1) :
     ∑' r, Pr[= r | readOutside x s] * K.pot y' r.2 + ν * g ≤ K.pot (y' + 1) s := by
   have hi := initial_none_of_fresh K.initial s hinv.prepared x hx
@@ -301,8 +302,8 @@ theorem fresh_enc {s : St} (hinv : K.Inv s) {x : HashInput} (hx : s.cache x = no
   rw [K.pot_succ]
   calc _ ≤ _ + ν * g := add_le_add h le_rfl
     _ = K.pot y' s + ν * (g + K.kindUnit x +
-        (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
-        (y' : ℝ≥0∞) * ν * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ))) := by ring
+        (if K.Bad s then 0 else unitNeighborBound * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
+        (y' : ℝ≥0∞) * ν * (if K.Armed s then 0 else neighborBound * ENNReal.ofReal (2 - K.ρ))) := by ring
     _ ≤ _ := add_le_add le_rfl (mul_le_mul_of_nonneg_left ha bot_le)
 
 include hN hxr hY in

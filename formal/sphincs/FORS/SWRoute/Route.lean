@@ -9,13 +9,14 @@ the event decomposition, and the P-part combine into the bound of the stopped ex
   `Pr[win] ≤ (1 - budgetE ρ 0 q') + Rp`
 
 whenever the P-part bounds the weighted cover value, the arming costs and the kills by `Rp`, the
-contact payments `cU · WC` and the digest payments `(b0c + δ b0n) · WF` with `b0c + δ b0n ≤ β/2^128`. -/
+contact payments `cU · WC` and the digest payments `(b0c + δ b0n) · WF` with `b0c + δ b0n ≤ β/2^D`. -/
 
 open OracleComp OracleSpec ENNReal
 
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential HiddenReveal
 
@@ -183,11 +184,11 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
   (ρ β δ cU : ℝ)
 
 /-- **The S-part from a start state** (weight one, exponent `ρ`, no pending credit). -/
-theorem sPart_start {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem sPart_start {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     {α : Type} (comp : OracleComp CostSpec α) (s0 : St) (hinv : InvS K s0 0) (hw : weightA K root s0 = 1)
     (hP : pendA K s0 = 0) (he : expo K ρ false s0 = ρ) :
-    budgetE ρ 0 total + (ENNReal.ofReal (β / 2 ^ 128) * WF model K root comp total s0 +
-        ENNReal.ofReal (cU / 2 ^ 128) * WC model K root comp total s0) ≤
+    budgetE ρ 0 total + (ENNReal.ofReal (β / 2 ^ digestBits) * WF model K root comp total s0 +
+        ENNReal.ofReal (cU / 2 ^ digestBits) * WC model K root comp total s0) ≤
       endW model K root comp total s0 +
         (ENNReal.ofReal δ * WA model K root comp total s0 false + WK model K root comp total s0) := by
   have h := sPart_run K root model ρ β δ cU hN hH comp total s0 0 false hinv (by omega)
@@ -233,7 +234,7 @@ attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSamp
 
 set_option maxRecDepth 100000 in
 /-- **One sample of the SW route.** With the P-part of the sample's run as a hypothesis (in the form
-of `ppart_full`'s conclusion, with the coefficient `cU / 2^128`): the stopped experiment is at most the
+of `ppart_full`'s conclusion, with the coefficient `cU / 2^D`): the stopped experiment is at most the
 missing saturation `1 - budgetE ρ 0 q'` plus the P-part's bound `Rp`. -/
 theorem sample_boundSW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -243,8 +244,8 @@ theorem sample_boundSW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q
     (known : Knowledge Coordinate)
     (hk : known ∈ support (exposeR (aboveList (truncateHash parameterOutput) prepared.1)
       (knownOf (truncateHash parameterOutput) fixed)))
-    (ρ β δ cU : ℝ) (hN : SWNumeric ρ β δ (((q - keygenCost : ℕ) : ℝ) / 2 ^ 128) cU)
-    (b0c b0n : ℝ≥0∞) (hb0 : b0c + ENNReal.ofReal δ * b0n ≤ ENNReal.ofReal (β / 2 ^ 128)) (Rp : ℝ≥0∞)
+    (ρ β δ cU : ℝ) (hN : SWNumeric ρ β δ (((q - keygenCost : ℕ) : ℝ) / 2 ^ digestBits) cU)
+    (b0c b0n : ℝ≥0∞) (hb0 : b0c + ENNReal.ofReal δ * b0n ≤ ENNReal.ofReal (β / 2 ^ digestBits)) (Rp : ℝ≥0∞)
     (hP : keygenCost ≤ q →
       ∑' out, Pr[= out | interp (targetingA parameterOutput fixed highs remaining prepared.1) prepared.2
           (sampleModel parameterOutput highs)
@@ -265,7 +266,7 @@ theorem sample_boundSW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q
           (advProg (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining steps)
             ((internalize adversary).main ⟨(sampleData parameterOutput fixed highs remaining steps).root,
               truncateHash parameterOutput⟩) []) (q - keygenCost) (DebtState.start prepared.2 known) ≤
-      Rp + ENNReal.ofReal (cU / 2 ^ 128) * WC (sampleModel parameterOutput highs)
+      Rp + ENNReal.ofReal (cU / 2 ^ digestBits) * WC (sampleModel parameterOutput highs)
           (ctxA parameterOutput fixed highs remaining prepared known ρ)
           (sampleData parameterOutput fixed highs remaining steps).root
           (advProg (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining steps)
@@ -354,9 +355,9 @@ theorem sample_boundSW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q
     (pendA_start known K) (expo_start known K ρ)
   -- the P-part
   have hP' := hP hK
-  set X := ENNReal.ofReal (β / 2 ^ 128) * WF model K data.root
+  set X := ENNReal.ofReal (β / 2 ^ digestBits) * WF model K data.root
       (advProg param data ((internalize adversary).main ⟨data.root, param⟩) []) q' start +
-    ENNReal.ofReal (cU / 2 ^ 128) * WC model K data.root
+    ENNReal.ofReal (cU / 2 ^ digestBits) * WC model K data.root
       (advProg param data ((internalize adversary).main ⟨data.root, param⟩) []) q' start with hX
   have hXtop : X ≠ ⊤ := by
     refine ENNReal.add_ne_top.2 ⟨ENNReal.mul_ne_top ENNReal.ofReal_ne_top ?_, ENNReal.mul_ne_top ENNReal.ofReal_ne_top ?_⟩
@@ -368,7 +369,7 @@ theorem sample_boundSW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q
       Rp + X := by
     rw [← add_assoc]
     refine hP'.trans ?_
-    rw [hX, add_comm (ENNReal.ofReal (β / 2 ^ 128) * _), ← add_assoc]
+    rw [hX, add_comm (ENNReal.ofReal (β / 2 ^ digestBits) * _), ← add_assoc]
     gcongr
   have hB1 : budgetE ρ 0 q' ≤ 1 := budgetE_le_one (by linarith [hN.low]) 0 q'
     (by have := hN.total_lt_space; push_cast; linarith)

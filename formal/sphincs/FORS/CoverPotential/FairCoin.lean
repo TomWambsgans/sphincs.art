@@ -3,7 +3,10 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-! The fair share `wbarOf q` of the grinding signer at budget `q`, its fair-share hypotheses, real
 forms of the landing probability, and the final real inequality behind
-`(1 - budget 0 q) + q H(q) + (q + K + N) 2^-200 ≤ (q + K) / 2^127`. -/
+`(1 - budget 0 q) + q H(q) + (q + K + N) 2^-G ≤ (q + K) / 2^(D-1)`, for any slack exponent `G`
+(`slackOf D` of `Checkers/Levels.lean` in the certificates).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open ENNReal
 
@@ -22,8 +25,8 @@ def scanM : ℕ := 2 ^ (totalHeight - subtreeHeight)
 /-- The cap on the cached landed pairs of unsigned messages at budget `q`: `65 ⌈q / (64 M)⌉ + 2^15`. -/
 def LmaxOf (q : ℕ) : ℕ := 65 * ((q + 64 * scanM - 1) / (64 * scanM)) + 2 ^ 15
 
-/-- The mass that the group of a message keeps on the identity, times `2^128`, at budget `q`. -/
-def denOf (q : ℕ) : ℕ := 2 ^ 128 - (q + 2 ^ 32 + (scanM - 1) * LmaxOf q)
+/-- The mass that the group of a message keeps on the identity, times `2^D`, at budget `q`. -/
+def denOf (q : ℕ) : ℕ := 2 ^ digestBits - (q + 2 ^ 32 + (scanM - 1) * LmaxOf q)
 
 /-- Coin probability of the scan signer at budget `q` (with `Cmax = q + 2^32`, `Lmax = LmaxOf q`):
 `(2 M − 1) / denOf q`, so that `landing · wbarOf q = (2 − landing) / denOf q`. -/
@@ -50,15 +53,15 @@ theorem landing_eq_M : landing = ENNReal.ofReal (1 / (scanM : ℝ)) := by
 /-! ### The fair-rate hypotheses -/
 
 /-- **The coin of the scan signer is fair** at every budget whose identity mass pays it. -/
-theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ digestBits) :
     FairS (wbarOf q) (q + 2 ^ 32) (LmaxOf q) := by
   have hM : (1 : ℝ) ≤ (scanM : ℝ) := by exact_mod_cast scanM_pos
-  have hD : denOf q + (q + 2 ^ 32 + (scanM - 1) * LmaxOf q) = 2 ^ 128 := by unfold denOf; omega
+  have hD : denOf q + (q + 2 ^ 32 + (scanM - 1) * LmaxOf q) = 2 ^ digestBits := by unfold denOf; omega
   have hDge : 2 * scanM - 1 ≤ denOf q := by unfold denOf; omega
   have hDpos : (0 : ℝ) < (denOf q : ℝ) := by
     have : 0 < denOf q := by have := scanM_pos; omega
     exact_mod_cast this
-  have hDr : (denOf q : ℝ) = 2 ^ 128 - ((q : ℝ) + 2 ^ 32 + ((scanM : ℝ) - 1) * (LmaxOf q : ℝ)) := by
+  have hDr : (denOf q : ℝ) = 2 ^ digestBits - ((q : ℝ) + 2 ^ 32 + ((scanM : ℝ) - 1) * (LmaxOf q : ℝ)) := by
     have h := congrArg (Nat.cast : ℕ → ℝ) hD
     push_cast [Nat.cast_sub scanM_pos] at h
     linarith
@@ -71,7 +74,7 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
   · unfold wbarOf
     rw [← ENNReal.ofReal_one]
     exact ENNReal.ofReal_le_ofReal ((div_le_one hDpos).2 hDger)
-  · have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ 128) := by
+  · have hc : (Fintype.card Randomness : ℝ≥0∞)⁻¹ = ENNReal.ofReal (1 / 2 ^ digestBits) := by
       rw [GraphView.card_randomness, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
       congr 1
       rw [← ENNReal.ofReal_natCast]
@@ -84,8 +87,8 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
       rw [sub_nonneg, div_le_one (by linarith)]; exact hM
     rw [hc, hl1, landing_eq_M, hnat (q + 2 ^ 32), hnat (LmaxOf q)]
     unfold wbarOf
-    have hsub : (0 : ℝ) ≤ 1 / (scanM : ℝ) * (((q + 2 ^ 32 : ℕ) : ℝ) * (1 / 2 ^ 128)) +
-        (LmaxOf q : ℝ) * (1 - 1 / (scanM : ℝ)) * (1 / 2 ^ 128) := by positivity
+    have hsub : (0 : ℝ) ≤ 1 / (scanM : ℝ) * (((q + 2 ^ 32 : ℕ) : ℝ) * (1 / 2 ^ digestBits)) +
+        (LmaxOf q : ℝ) * (1 - 1 / (scanM : ℝ)) * (1 / 2 ^ digestBits) := by positivity
     rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_add h1M (by norm_num), ← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity),
@@ -98,11 +101,11 @@ theorem fair_of (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM
     field_simp
     ring
 
-theorem wbar_le_one (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem wbar_le_one (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ digestBits) :
     wbarOf q ≤ 1 := (fair_of q hq).le_one
 
 /-- The creation rate of the scan signer: `landing · wbarOf q = (2 − landing) / denOf q`. -/
-theorem landing_mul_wbar (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128) :
+theorem landing_mul_wbar (q : ℕ) (hq : q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ digestBits) :
     (landing * wbarOf q).toReal = (2 - 1 / (scanM : ℝ)) / (denOf q : ℝ) := by
   have hM : (1 : ℝ) ≤ (scanM : ℝ) := by exact_mod_cast scanM_pos
   have hDpos : (0 : ℝ) < (denOf q : ℝ) := by
@@ -124,8 +127,8 @@ theorem LmaxOf_mono {q q' : ℕ} (h : q ≤ q') : LmaxOf q ≤ LmaxOf q' := by
 
 /-- The fair-rate condition of a budget holds at every smaller budget. -/
 theorem fair_cond_mono {q q' : ℕ} (h : q ≤ q')
-    (hq' : q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ 128) :
-    q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ 128 := by
+    (hq' : q' + 2 ^ 32 + (scanM - 1) * LmaxOf q' + (2 * scanM - 1) ≤ 2 ^ digestBits) :
+    q + 2 ^ 32 + (scanM - 1) * LmaxOf q + (2 * scanM - 1) ≤ 2 ^ digestBits := by
   have := Nat.mul_le_mul_left (scanM - 1) (LmaxOf_mono h)
   omega
 
@@ -191,25 +194,37 @@ theorem lam_start (q : ℕ) : lam (LmaxOf q) 0 q ≤ ENNReal.ofReal ((64 / 65 : 
     ← ENNReal.ofReal_mul (by positivity)]
   exact ENNReal.ofReal_le_ofReal hreal
 
-/-- The final real inequality. -/
-theorem final_real (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ qb) (hqa0 : 0 ≤ qa)
+/-- The cap term at the start is below `2^-n` for every `n ≤ 512`: far below every slack term. -/
+theorem lam_start_le_pow (q n : ℕ) (hn : n ≤ 512) : lam (LmaxOf q) 0 q ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
+  refine le_trans (lam_start q) ?_
+  have h2 : (2 : ℝ≥0∞)⁻¹ ^ n = ENNReal.ofReal ((1 / 2 : ℝ) ^ n) := by
+    rw [ENNReal.ofReal_pow (by norm_num), one_div, ENNReal.ofReal_inv_of_pos (by norm_num), ENNReal.ofReal_ofNat]
+  rw [h2]
+  refine ENNReal.ofReal_le_ofReal ?_
+  calc (64 / 65 : ℝ) ^ (2 ^ 15 : ℕ) = ((64 / 65 : ℝ) ^ 64) ^ 512 := by rw [← pow_mul]; norm_num
+    _ ≤ (1 / 2 : ℝ) ^ 512 := pow_le_pow_left₀ (by norm_num) (by norm_num) 512
+    _ ≤ (1 / 2 : ℝ) ^ n := pow_le_pow_of_le_one (by norm_num) (by norm_num) hn
+
+/-- The final real inequality, with the slack term over `2^G`. -/
+theorem final_real (G : ℕ) (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ qb) (hqa0 : 0 ≤ qa)
     (hAr : 0 ≤ Ar) (hLe0 : 0 ≤ Le) (hLe1 : Le < 1) (hY : Y ≤ Le / (1 - Le))
-    (hcheck : qb * Ar * (Le / (1 - Le)) + (qb + Kc + Nn) / 2 ^ 200 ≤ (qa / 2 ^ 128) ^ 2 + Kc / 2 ^ 127) :
-    (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) + q * (Ar * Y) + (q + Kc + Nn) / 2 ^ 200 ≤
-      (q + Kc) / 2 ^ 127 := by
+    (hcheck : qb * Ar * (Le / (1 - Le)) + (qb + Kc + Nn) / 2 ^ G ≤ (qa / 2 ^ digestBits) ^ 2 + Kc / 2 ^ (digestBits - 1)) :
+    (1 - ((2 ^ digestBits - 0 - q) / (2 ^ digestBits - 0)) ^ 2) + q * (Ar * Y) + (q + Kc + Nn) / 2 ^ G ≤
+      (q + Kc) / 2 ^ (digestBits - 1) := by
   have hq0 : 0 ≤ q := le_trans hqa0 hqa
   have hF : 0 ≤ Le / (1 - Le) := div_nonneg hLe0 (by linarith)
   have h1 : q * (Ar * Y) ≤ qb * Ar * (Le / (1 - Le)) := by
     calc q * (Ar * Y) ≤ q * (Ar * (Le / (1 - Le))) := by gcongr
       _ ≤ qb * (Ar * (Le / (1 - Le))) := by gcongr
       _ = qb * Ar * (Le / (1 - Le)) := by ring
-  have h2 : (qa / 2 ^ 128) ^ 2 ≤ (q / 2 ^ 128) ^ 2 := by gcongr
-  have h3 : (q + Kc + Nn) / 2 ^ 200 ≤ (qb + Kc + Nn) / 2 ^ 200 := by gcongr
-  have h4 : (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) = 2 * q / 2 ^ 128 - (q / 2 ^ 128) ^ 2 := by
+  have h2 : (qa / 2 ^ digestBits) ^ 2 ≤ (q / 2 ^ digestBits) ^ 2 := by gcongr
+  have h3 : (q + Kc + Nn) / 2 ^ G ≤ (qb + Kc + Nn) / 2 ^ G := by gcongr
+  have h4 : (1 - ((2 ^ digestBits - 0 - q) / (2 ^ digestBits - 0)) ^ 2) = 2 * q / 2 ^ digestBits - (q / 2 ^ digestBits) ^ 2 := by
     simp only [sub_zero]
     field_simp
     ring
-  have h5 : (q + Kc) / 2 ^ 127 = 2 * q / 2 ^ 128 + Kc / 2 ^ 127 := by
+  have h5 : (q + Kc) / 2 ^ (digestBits - 1) = 2 * q / 2 ^ digestBits + Kc / 2 ^ (digestBits - 1) := by
+    rw [two_pow_digestBits_real]
     field_simp
   rw [h4, h5]
   linarith

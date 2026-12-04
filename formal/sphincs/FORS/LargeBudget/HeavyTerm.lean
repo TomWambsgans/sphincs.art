@@ -828,7 +828,7 @@ theorem grpAll_probeG (hw : w ≤ 1) (s : State) (p : Pair) (hp0 : s.cache (pblk
       from funext hleft, pairE_landed parameter Fh Cm]
   have hstep := probe_step (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hXmono hXfin d
-    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num))) w hw
+    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj digestAttemptLimit_lt)) w hw
     (fun v => if excl p then 0 else {v}) (fun v => by split_ifs <;> simp) hrate
   refine le_trans hstep (le_of_eq ?_)
   have hXv : ∀ (v : View) (e : Multiset View), grpAll parameter data s excl Ms' (G (v :: I)) e =
@@ -898,7 +898,7 @@ theorem sgnM_probe (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p 
       from funext hleft, pairE_landed parameter Fh Cm]
   exact sgn_probe (σ := (nextRand (data.steps p.1))) (p := landing) (A := digestAttemptLimit) (U := (Finset.univ : Finset View))
     landing_le_one Finset.univ_nonempty (stOf parameter data p.1 s) (extOf parameter data s excl p.1) hX hXfin d
-    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num)))
+    p.2 hst (fun j h0 hj => nextRand_pow_ne (data.steps p.1) p.2 j h0 (lt_trans hj digestAttemptLimit_lt))
     (fun v => if excl p then 0 else {v}) (fun v => by split_ifs <;> simp)
 
 /-- **The new candidate, heavy message.** A new landed pair that is excluded stops the walks of its

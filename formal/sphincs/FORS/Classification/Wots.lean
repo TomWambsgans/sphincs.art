@@ -17,13 +17,13 @@ attribute [local irreducible] chainWalk
 
 theorem leafPayload_injective {endpoints endpoints' : ChainIndex → Digest}
     (h : leafPayload endpoints = leafPayload endpoints') : endpoints = endpoints' :=
-  flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16)
+  flatMap_ofFn_injective (bytesLE hashBytes) hashBytes (bytesLE_length hashBytes)
     (fun _ _ => bytesLE_injective) h
 
 variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
 
-/-- The encoding's input: the 16-byte message (the FORS key or a root), then the counter. -/
+/-- The encoding's input: the message of `hashBytes` bytes (the FORS key or a root), then the counter. -/
 def encodingInput (message : HashInput) (counter : Counter) : HashInput :=
   tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)
 
@@ -78,13 +78,13 @@ theorem otsLeaf_leaf_query_mem (message : HashInput) (counter : Counter)
 
 /-- A queried encoding output is a unit neighbor of the reference at this lowered chain. -/
 def EncodingMarker (reference : Encoding) (lowered : ChainIndex) (trace : List HashInput) : Prop :=
-  ∃ message counter candidate, message.length = 16 ∧
+  ∃ (message : HashInput) (counter : _) (candidate : _), message.length = hashBytes ∧
     encodingInput parameter lay tree leaf message counter ∈ trace ∧
     TargetSum.decodeDigest
       (truncateHash (f (encodingInput parameter lay tree leaf message counter))) = some candidate ∧
     EncodingCode.UnitNeighborAt reference candidate lowered
 
-theorem otsLeaf_marker (reference : Encoding) (message : HashInput) (hmsg : message.length = 16)
+theorem otsLeaf_marker (reference : Encoding) (message : HashInput) (hmsg : message.length = hashBytes)
     (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter
@@ -114,7 +114,7 @@ def ChainException (trace : List HashInput) : Prop :=
     Contact f parameter lay tree leaf index (reference index)
       (frontier f parameter lay tree leaf reference secret index) trace)
 
-theorem otsLeaf_chain_classification (message : HashInput) (hmsg : message.length = 16)
+theorem otsLeaf_chain_classification (message : HashInput) (hmsg : message.length = hashBytes)
     (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hvalid : TargetSum.Valid reference)
@@ -181,7 +181,7 @@ def LeafOutputMatch (trace : List HashInput) : Prop :=
 
 /-- The complete WOTS verifier either recovers the reference word and frontier, or exposes
 one of the explicit leaf, chain, prefix-contact, or encoding-neighbor witnesses. -/
-theorem otsLeaf_classification (message : HashInput) (hmsg : message.length = 16)
+theorem otsLeaf_classification (message : HashInput) (hmsg : message.length = hashBytes)
     (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hvalid : TargetSum.Valid reference)

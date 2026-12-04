@@ -5,8 +5,10 @@ import FORS.SmallBudget.Linear.Payments
 /-! The linear potential on the interpreted comparison: every step of the cost-level lazy
 comparison keeps the potential in expectation while paying the digest baseline, the invariant
 is preserved, and the final payoff is bounded by the decided events, the pending debts and the
-FORS part (completing the unexposed coordinates decides each latent query with chance `2^-128`,
-independently at different coordinates). -/
+FORS part (completing the unexposed coordinates decides each latent query with chance `2^-D`,
+independently at different coordinates).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -115,13 +117,13 @@ theorem digestCount_bytes (tg' : Targeting HashInput HashOutput Coordinate) (byt
 include hMp hMi hMo in
 /-- **One step.** -/
 theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.digest = ForsSigner.IsMsgInput)
-    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ 128))
+    {total : ℕ} (hN : Numeric K.ρ ((total : ℝ) / 2 ^ digestBits))
     (hsec : ∀ x, SecondOrderInput K.p K.R x → K.tg.kind x = .none)
     (hmsg : ∀ x, ForsSigner.IsMsgInput x → K.tg.kind x = .none)
     (input : (SourceCostSpec HashInput HashOutput Coordinate).Domain) (budget : ℕ) (s : St) (hinv : K.Inv s)
     (hcost : sourceCost input ≤ budget) :
     ∑' r, Pr[= r | costStep M input s] * K.potCap total (budget - sourceCost input) r.2 +
-      ENNReal.ofReal (K.ρ / 2 ^ 128) * digestCount tg' (recorded input) ≤ K.potCap total budget s := by
+      ENNReal.ofReal (K.ρ / 2 ^ digestBits) * digestCount tg' (recorded input) ≤ K.potCap total budget s := by
   unfold potCap
   by_cases hb : budget ≤ total
   swap
@@ -132,7 +134,7 @@ theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.diges
       (if budget - sourceCost input ≤ total then K.pot (budget - sourceCost input) r.2 else ⊤) =
         K.pot (budget - sourceCost input) r.2 := fun r => if_pos ((Nat.sub_le _ _).trans hb)
   simp only [hpot]
-  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ 128 := by positivity
+  have hxr : (0 : ℝ) ≤ (total : ℝ) / 2 ^ digestBits := by positivity
   rcases input with (draw | (bytes | c)) | amount
   · have hrec : digestCount tg' (recorded (D := HashInput) (R := HashOutput) (ι := Coordinate)
         (.inl (.inl draw))) = 0 := rfl
@@ -145,7 +147,7 @@ theorem step (tg' : Targeting HashInput HashOutput Coordinate) (hdig : tg'.diges
     rw [hcost1] at hcost ⊢
     obtain ⟨y', rfl⟩ : ∃ y', budget = y' + 1 := ⟨budget - 1, by omega⟩
     rw [Nat.add_sub_cancel]
-    have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ 128) := budget_le_x (by omega)
+    have hY : (y' : ℝ≥0∞) * ν ≤ ENNReal.ofReal ((total : ℝ) / 2 ^ digestBits) := budget_le_x (by omega)
     rw [digestCount_bytes, hdig, payment_eq, costStep_inl]
     cases hp : M.parse bytes with
     | none =>

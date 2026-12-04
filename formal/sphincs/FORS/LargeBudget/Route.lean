@@ -4,14 +4,16 @@ import FORS.CoverPotential.StartValue
 import FORS.Reduction.SeedElimination
 import FORS.CoverPotential.FairCoin
 import FORS.Classification.Targeting
-import FORS.Checkers.Covers
+import FORS.Checkers.Levels
 import FORS.LazyRun.PreparedRun
 
 /-! The large-budget route with the weighted baseline. The saturation pays each digest query the
 baseline times the current survival weight, and the one-coin FORS potential is weighted by the
 same survival weight, so the baseline is the plain budget decrement `(2 (N - q) + 1) / N^2`
 instead of `(2 (N - q) + 1) (N - 2q) / (N (N - q)^2)`. A hit or a FORS cover then has probability
-at most `E[(1 - w_end) + w_end 1[cover]]`, which both sides pay. -/
+at most `E[(1 - w_end) + w_end 1[cover]]`, which both sides pay.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -30,24 +32,25 @@ attribute [local instance] Classical.propDecidable
 
 /-! ### The weighted baseline as a rational threshold -/
 
-/-! The definitions of this module that the certificates evaluate (`betaWQ`) are in `Checkers/Covers.lean`,
-which imports no proof. -/
+/-! The definitions of this module that the certificates evaluate (`betaWQ`, and `betaWQD` at a digest of
+`D` bits) are in `Checkers/Covers.lean` and `Checkers/Levels.lean`, which import no proof. -/
 
-theorem baselineW_eq_betaWQ (q : ℕ) : HiddenDebt.baselineW q = ENNReal.ofReal (betaWQ q : ℝ) := by
-  unfold HiddenDebt.baselineW HiddenDebt.spaceReal betaWQ
+theorem baselineW_eq_betaWQD (q : ℕ) :
+    HiddenDebt.baselineW q = ENNReal.ofReal (betaWQD digestBits q : ℝ) := by
+  unfold HiddenDebt.baselineW HiddenDebt.spaceReal betaWQD
   congr 1
   push_cast
   ring
 
 /-- The weighted baseline at budget `q` is at least the rational threshold at any `qb ≥ q`. -/
-theorem baselineW_ge (q qb : ℕ) (hq : q ≤ qb) :
-    ENNReal.ofReal (betaWQ qb : ℝ) ≤ HiddenDebt.baselineW q := by
-  rw [baselineW_eq_betaWQ]
+theorem baselineW_geD (q qb : ℕ) (hq : q ≤ qb) :
+    ENNReal.ofReal (betaWQD digestBits qb : ℝ) ≤ HiddenDebt.baselineW q := by
+  rw [baselineW_eq_betaWQD]
   apply ENNReal.ofReal_le_ofReal
-  unfold betaWQ
+  unfold betaWQD
   push_cast
   have h : (q : ℝ) ≤ qb := by exact_mod_cast hq
-  have h2 : (0 : ℝ) < 2 ^ 256 := by positivity
+  have h2 : (0 : ℝ) < 2 ^ (2 * digestBits) := by positivity
   rw [div_le_div_iff_of_pos_right h2]
   linarith
 
@@ -332,72 +335,76 @@ theorem large_seedFree_boundW (hb : 0 < keptHeight topLayer) (adversary : Advers
   exact tsum_bound_le _ _ A C _ fun prepared hprepared =>
     hsample parameterOutput fixed highs remaining prepared hprepared
 
+/-! ### The slack -/
+
+/-- The guesses of the seed and of `SK.prf`, `2 q / 2^256`, are at most `q 2^-(G + 1)` for `G ≤ 254`. -/
+theorem seedTerm_le (q G : ℕ) (hG : G ≤ 254) :
+    2 * ((q : ℝ≥0∞) / 2 ^ 256) ≤ (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) := by
+  rw [div_two_pow, mul_left_comm]
+  refine mul_le_mul' le_rfl ?_
+  rw [show (256 : ℕ) = 255 + 1 by norm_num, two_mul_inv_pow_succ]
+  exact pow_le_pow_of_le_one bot_le (by norm_num) (by omega)
+
+/-- **The negligible terms of a large route fit in the slack** `(q + N) 2^-G`, for `G ≤ 254`: the failing
+searches (`q' + N` times the expected share of failing indices), the guesses of the seed and of `SK.prf`
+(`2 q / 2^256`) and a cap term `L ≤ 2^-(G + 1)`, at a budget `q' < q` after key generation. -/
+theorem large_slack_le (q' q G : ℕ) (hG : G ≤ 254) (hq : q' + 1 ≤ q) (L : ℝ≥0∞)
+    (hL : L ≤ (2 : ℝ≥0∞)⁻¹ ^ (G + 1)) :
+    ((q' : ℝ≥0∞) + signatureLimit) * expectedFail + 2 * ((q : ℝ≥0∞) / 2 ^ 256) + L ≤
+      ((q + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ G := by
+  have hE := expectedFail_le_pow (G + 1) (by omega)
+  have hnat : ((q' : ℝ≥0∞) + signatureLimit) + (q : ℝ≥0∞) + 1 ≤ 2 * ((q + signatureLimit : ℕ) : ℝ≥0∞) := by
+    have h : (q' + signatureLimit) + q + 1 ≤ 2 * (q + signatureLimit) := by omega
+    have h' : (((q' + signatureLimit) + q + 1 : ℕ) : ℝ≥0∞) ≤ ((2 * (q + signatureLimit) : ℕ) : ℝ≥0∞) := by
+      exact_mod_cast h
+    push_cast at h' ⊢
+    exact h'
+  calc _ ≤ ((q' : ℝ≥0∞) + signatureLimit) * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) +
+        (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) + 1 * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) :=
+        add_le_add (add_le_add (mul_le_mul' le_rfl hE) (seedTerm_le q G hG)) (by rw [one_mul]; exact hL)
+    _ = (((q' : ℝ≥0∞) + signatureLimit) + (q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) := by ring
+    _ ≤ (2 * ((q + signatureLimit : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ (G + 1) := mul_le_mul' hnat le_rfl
+    _ = _ := by rw [mul_comm (2 : ℝ≥0∞), mul_assoc, two_mul_inv_pow_succ]
+
+/-- A key generation costs at least one hash call. -/
+theorem one_le_keygenCost : 1 ≤ keygenCost := by
+  have := Nat.two_pow_pos (keptHeight topLayer)
+  unfold keygenCost Prefix.keygenHashCost
+  omega
+
+/-- A budget below the target is below the number of hash outputs. -/
+theorem lt_two_pow_256 {q : ℕ} (hq : q < 2 ^ (digestBits - 1)) : q < 2 ^ 256 :=
+  lt_of_lt_of_le hq (Nat.pow_le_pow_right (by norm_num) (by have := digestBits_le; omega))
+
 set_option maxRecDepth 100000 in
 /-- **Large budgets, deterministic signer, weighted baseline.** If the large-budget inequality `hH0`
-with the weighted baseline holds at the adversary's budget after key generation, the deterministic
-signer's advantage is at most `q / 2^127`. -/
-theorem det_largeW (hb : 0 < keptHeight topLayer) (hN : signatureLimit ≤ 2 ^ 70) (adversary : Adversary) (q : ℕ)
-    (hbound : HasHashQueryBound adversary q) (hq : q < 2 ^ 127) (hK : keygenCost ≤ q)
-    (hfairq : q - keygenCost + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤ 2 ^ 128)
+with the weighted baseline holds at the adversary's budget after key generation, with a slack term
+`(q + N) 2^-G`, `G ≤ 254` (`slackOf D` in the certificates), the deterministic signer's advantage is at most
+`q / 2^(D-1)`. -/
+theorem det_largeW (hb : 0 < keptHeight topLayer) (G : ℕ) (hG : G ≤ 254) (adversary : Adversary) (q : ℕ)
+    (hbound : HasHashQueryBound adversary q) (hq : q < 2 ^ (digestBits - 1)) (hK : keygenCost ≤ q)
+    (hfairq : q - keygenCost + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤ 2 ^ digestBits)
     (hH0 : (1 - budget 0 (q - keygenCost)) + ((q - keygenCost : ℕ) : ℝ≥0∞) *
         startExcessO (H0.wbarOf (q - keygenCost)) (baselineW (q - keygenCost)) (q - keygenCost) +
-        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 ≤
-      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127) :
-    forgeAdvantage adversary ≤ q / 2 ^ 127 := by
+        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ G ≤
+      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ (digestBits - 1)) :
+    forgeAdvantage adversary ≤ q / 2 ^ (digestBits - 1) := by
   set q' := q - keygenCost with hq'
+  have hK1 := one_le_keygenCost
   have hsum : q' + keygenCost = q := by omega
-  have hq'le : 2 * q' ≤ 2 ^ 128 := by omega
+  have h2D := two_pow_digestBits
   have htotal : 2 * ((q' : ℕ) : ℝ) + 2 ≤ spaceReal := by
     unfold spaceReal
-    have : (2 * q' + 2 : ℕ) ≤ 2 ^ 128 := by omega
+    have : (2 * q' + 2 : ℕ) ≤ 2 ^ digestBits := by omega
     exact_mod_cast this
   have hmain := fun steps => large_seedFree_boundW hb (Memo.memoAdv adversary) (Memo.memoAdv_noRepeat adversary) q
-    steps (by omega) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
+    steps (lt_two_pow_256 hq) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
     (fun _ _ _ _ _ hprep => prepared_clean _ _ _ _ _ hprep) (H0.wbarOf q') (H0.LmaxOf q') (H0.fair_of q' hfairq) htotal
   refine le_trans (Det.forgeAdvantage_le_seedFree adversary q hbound _ hmain) ?_
-  have hE := expectedFail_le
   -- the negligible terms fit in the slack
-  have hK1 : 1 ≤ keygenCost := by
-    have := Nat.two_pow_pos (keptHeight topLayer)
-    unfold keygenCost Prefix.keygenHashCost
-    omega
-  have hlam : lam (H0.LmaxOf q') 0 q' ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-    refine le_trans (H0.lam_start q') ?_
-    have h2 : (2 : ℝ≥0∞)⁻¹ ^ 201 = ENNReal.ofReal ((1 / 2 : ℝ) ^ 201) := by
-      rw [ENNReal.ofReal_pow (by norm_num), one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
-      norm_num
-    rw [h2]
-    refine ENNReal.ofReal_le_ofReal ?_
-    calc (64 / 65 : ℝ) ^ (2 ^ 15 : ℕ) = ((64 / 65 : ℝ) ^ 64) ^ 512 := by rw [← pow_mul]; norm_num
-      _ ≤ (1 / 2 : ℝ) ^ 512 := pow_le_pow_left₀ (by norm_num) (by norm_num) 512
-      _ ≤ (1 / 2 : ℝ) ^ 201 := pow_le_pow_of_le_one (by norm_num) (by norm_num) (by norm_num)
-  have hslack : ((q' : ℝ≥0∞) + signatureLimit) * expectedFail + 2 * ((q : ℝ≥0∞) / 2 ^ 256) +
-      lam (H0.LmaxOf q') 0 q' ≤ ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := by
-    have h256 : 2 * ((q : ℝ≥0∞) / 2 ^ 256) ≤ (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-      rw [div_two_pow, hsum, mul_left_comm]
-      refine mul_le_mul' le_rfl ?_
-      rw [show (256 : ℕ) = 55 + 201 by norm_num, pow_add, ← mul_assoc]
-      calc 2 * (2 : ℝ≥0∞)⁻¹ ^ 55 * (2 : ℝ≥0∞)⁻¹ ^ 201 ≤ 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-            refine mul_le_mul' ?_ le_rfl
-            rw [show (55 : ℕ) = 1 + 54 by norm_num, pow_add, pow_one, ← mul_assoc,
-              ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_mul]
-            exact pow_le_one₀ (by norm_num) (by norm_num)
-        _ = _ := one_mul _
-    have hnat : ((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1 ≤
-        2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) := by
-      have h : (q' + signatureLimit) + (q' + keygenCost) + 1 ≤ 2 * (q' + keygenCost + signatureLimit) := by omega
-      have h' : (((q' + signatureLimit) + (q' + keygenCost) + 1 : ℕ) : ℝ≥0∞) ≤
-          ((2 * (q' + keygenCost + signatureLimit) : ℕ) : ℝ≥0∞) := by exact_mod_cast h
-      push_cast at h' ⊢
-      exact h'
-    calc _ ≤ ((q' : ℝ≥0∞) + signatureLimit) * (2 : ℝ≥0∞)⁻¹ ^ 201 +
-          (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 + 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
-          add_le_add (add_le_add (mul_le_mul' le_rfl hE) h256) (by rw [one_mul]; exact hlam)
-      _ = (((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-          ring
-      _ ≤ (2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
-          mul_le_mul' hnat le_rfl
-      _ = _ := by rw [mul_comm (2 : ℝ≥0∞), mul_assoc, two_mul_inv_pow_succ]
+  have hslack := large_slack_le q' q G hG (by omega) (lam (H0.LmaxOf q') 0 q')
+    (H0.lam_start_le_pow q' (G + 1) (by omega))
+  rw [hsum] at hH0
   calc _ ≤ (((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessO (H0.wbarOf q') (baselineW q') q' +
             lam (H0.LmaxOf q') 0 q') +
           ((q' : ℕ) + signatureLimit) * expectedFail) + 2 * ((q : ℝ≥0∞) / 2 ^ 256) := le_rfl
@@ -406,9 +413,8 @@ theorem det_largeW (hb : 0 < keptHeight topLayer) (hN : signatureLimit ≤ 2 ^ 7
             lam (H0.LmaxOf q') 0 q') := by
         ring
     _ ≤ ((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessO (H0.wbarOf q') (baselineW q') q') +
-          ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := add_le_add le_rfl hslack
-    _ ≤ ((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127 := hH0
-    _ = (q : ℝ≥0∞) / 2 ^ 127 := by rw [hsum]
+          ((q + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ G := add_le_add le_rfl hslack
+    _ ≤ (q : ℝ≥0∞) / 2 ^ (digestBits - 1) := hH0
 
 end ChainW
 

@@ -11,32 +11,32 @@ variable [Params]
 
 /-- One tree's opening: the secret, then the path. -/
 def serializeTree (opening : TreeOpening) : List UInt8 :=
-  bytesLE 16 opening.secret ++ (List.ofFn opening.path).flatMap (bytesLE 16)
+  bytesLE hashBytes opening.secret ++ (List.ofFn opening.path).flatMap (bytesLE hashBytes)
 
 /-- One layer: the counter (big-endian), the `v` chain values, the path. -/
 def serializeLayer {lay : Layer} (part : LayerSignature lay) : List UInt8 :=
-  bytesBE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE 16) ++
-    (List.ofFn part.path).flatMap (bytesLE 16)
+  bytesBE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE hashBytes) ++
+    (List.ofFn part.path).flatMap (bytesLE hashBytes)
 
 def serializeSignature (signature : Signature) : List UInt8 :=
-  bytesLE 16 signature.randomness ++
+  bytesLE hashBytes signature.randomness ++
   (List.ofFn fun κ : FTree => serializeTree (signature.fors κ)).flatten ++
   (List.ofFn fun k : Fin numLayers => serializeLayer (signature.layers (layerUp k.val))).flatten
 
 theorem digest_vector_length {n : Nat} (values : Fin n → Digest) :
-    ((List.ofFn values).flatMap (bytesLE 16)).length = n * 16 := by
+    ((List.ofFn values).flatMap (bytesLE hashBytes)).length = n * hashBytes := by
   simp [List.length_flatMap, bytesLE_length]
-  exact List.length_ofFn
+  exact Or.inl List.length_ofFn
 
 theorem serializeTree_length (opening : TreeOpening) :
-    (serializeTree opening).length = 16 * (forsHeight + 1) := by
+    (serializeTree opening).length = hashBytes * (forsHeight + 1) := by
   simp only [serializeTree, List.length_append, bytesLE_length, digest_vector_length]
   ring
 
 theorem serializeLayer_length {lay : Layer} (part : LayerSignature lay) :
-    (serializeLayer part).length = 4 + 16 * numChains + 16 * layerHeight lay := by
+    (serializeLayer part).length = 4 + hashBytes * numChains + hashBytes * layerHeight lay := by
   simp only [serializeLayer, List.length_append, bytesBE_length, digest_vector_length]
-  omega
+  ring
 
 /-- The layer heights add up to the height. -/
 theorem sum_layerHeight : ∑ lay : Layer, layerHeight lay = totalHeight := by
@@ -75,11 +75,12 @@ theorem layerUp_bijective : Function.Bijective fun k : Fin numLayers => layerUp 
   exact Fin.ext (by omega)
 
 /-- **Serialized size.** Every signature, malformed or not, serializes to
-`16 + 16 k (a + 1) + (4 + 16 v) d + 16 h` bytes: `1028 d` for the layers of 64 chains, `516 d` for
-the compact code. -/
+`n + n k (a + 1) + (4 + n v) d + n h` bytes, `n = hashBytes`: at 16 bytes, `1028 d` for the layers
+of 64 chains, `516 d` for the compact code. -/
 theorem signature_size (signature : Signature) :
     (serializeSignature signature).length =
-      16 + 16 * forsTrees * (forsHeight + 1) + (4 + 16 * numChains) * numLayers + 16 * totalHeight := by
+      hashBytes + hashBytes * forsTrees * (forsHeight + 1) + (4 + hashBytes * numChains) * numLayers +
+        hashBytes * totalHeight := by
   simp only [serializeSignature, List.length_append, bytesLE_length, List.length_flatten,
     List.map_ofFn, Function.comp_def, serializeTree_length, serializeLayer_length, List.sum_ofFn,
     Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]

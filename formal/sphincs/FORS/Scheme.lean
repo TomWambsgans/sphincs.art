@@ -5,18 +5,21 @@ import Mathlib.Data.BitVec
 /-!
 # leanSPHINCS: FORS under a hypertree of WOTS+C keys
 
-The scheme has a height `h = totalHeight` (20, 22, 24, 26 or 28) and a shape (`Params`): one tree of
+The scheme has a hash size `n = hashBytes` (16, 20 or 24 bytes: a hash value is the first `n` bytes of
+a 32-byte hash output, and every node, secret and randomizer and the public parameter `P` is one), a
+height `h = totalHeight` (20, 22, 24, 26 or 28) and a shape (`Params`): one tree of
 height `h` of which the key keeps a subtree of `2^b` leaves (`numLayers = 1`, `b = subtreeHeight`,
 `b = h` being the full key), or a hypertree of `numLayers = d` layers whose layers below the top have
 one height (`lowerHeight`, at least 6) and whose key builds the top layer only (`b = h`). The few-time
 signature under every bottom leaf is **FORS** with `k = forsTrees` trees of height `a = forsHeight`:
 
-* a FORS leaf is the hash of a secret, and the secrets are derived two per hash: the derivation of
-  the pair of sibling leaves `(2u, 2u + 1)` of tree `κ` (FIPS 205's `PRF` at `FORS_PRF` with
-  `word3 = κ 2^a + 2u`, untruncated) gives leaf `2u` its first 16 bytes and leaf `2u + 1` its last
-  16 bytes;
+* a FORS leaf is the hash of a secret. At 16 bytes the secrets are derived two per hash: the
+  derivation of the pair of sibling leaves `(2u, 2u + 1)` of tree `κ` (FIPS 205's `PRF` at `FORS_PRF`
+  with `word3 = κ 2^a + 2u`, untruncated) gives leaf `2u` its first 16 bytes and leaf `2u + 1` its
+  last 16 bytes. At 20 and 24 bytes a hash output holds one secret, and every leaf has its own
+  derivation (`word3 = κ 2^a + j`, of which the first `n` bytes are kept): `secretsPerHash`;
 * a tree is hashed up to its root (levels `1 .. a`), and the FORS key of an instance is
-  `T_k(root_0 || ... || root_{k-1})`, one 16-byte hash of the `k` roots (FIPS 205's `fors_pkFromSig`);
+  `T_k(root_0 || ... || root_{k-1})`, one `n`-byte hash of the `k` roots (FIPS 205's `fors_pkFromSig`);
 * the digest is FIPS 205's `H_msg` in counter mode with the randomizer last: the calls
   `H(P || root || m || BE32(i) || R)`, concatenated and cut to `DIGEST_BYTES = TB + LB + MD` bytes,
   whose fields are FIPS 205 Algorithm 19's with the index first: the tree and the leaf of the bottom
@@ -26,16 +29,20 @@ signature under every bottom leaf is **FORS** with `k = forsTrees` trees of heig
 * an opening reveals, per tree, the secret of the selected leaf and its `a` auth nodes, the siblings
   at heights `0 .. a - 1`: the verifier folds all `a` levels to the root.
 
-At every layer a WOTS+C key signs a 16-byte message: the FORS key at the bottom layer, the root of the
-tree below at a layer above. Its code is one of two (`Params.code`): `v = 64` chains of length 4 and
-target sum 128 (`Params.pruned`, `Params.layered`), or `v = 32` chains of length 16 and target sum 301
-(the compact code, `Params.compactPruned`, `Params.compactLayered`). Its chain starts are derived two
-per hash: the derivation at `WOTS_PRF` with `word2 = 2t` gives chain `2t` (its first 16 bytes) and
-chain `2t + 1` (its last 16 bytes). Layers are numbered from the
-top (`topLayer = 0`). Every tweakable hash input is FIPS 205's `PK.seed || ADRS || M`: the 16-byte
+At every layer a WOTS+C key signs an `n`-byte message: the FORS key at the bottom layer, the root of
+the tree below at a layer above. Its code is one of six (`Params.code`), two per hash size. With chains
+of length 4: `v = 64` chains and target sum 128 at 16 bytes (`Params.pruned`, `Params.layered`), 80 and
+156 at 20 bytes (`Params.pruned20`, `Params.layered20`), 96 and 183 at 24 bytes (`Params.pruned24`,
+`Params.layered24`). With chains of length 16, the compact codes: 32 chains and target sum 301
+(`Params.compactPruned`, `Params.compactLayered`), 40 and 367, 48 and 432 (the same names with `20`,
+`24`). At 16 bytes its chain starts are derived two per hash: the derivation at `WOTS_PRF` with
+`word2 = 2t` gives chain `2t` (its first 16 bytes) and chain `2t + 1` (its last 16 bytes); at 20 and
+24 bytes every chain has its own derivation (`word2 = t`). Layers are numbered from the
+top (`topLayer = 0`). Every tweakable hash input is FIPS 205's `PK.seed || ADRS || M`: the `n`-byte
 public parameter `P`, then the 32-byte address of the call (`fieldBytes`: the layer counted from the
 bottom, the tree on 12 bytes, the type, then the words `keypair`, `word2`, `word3`, every field
-big-endian), so the payload starts at byte 48 and the type is bytes 32 to 35. The types are FIPS
+big-endian), so the payload starts at byte `n + 32` and the type is bytes `n + 16` to `n + 19`. The
+types are FIPS
 205's (`WOTS_HASH = 0` to `FORS_PRF = 6`), then `WOTS_ENC = 7` and ours (`hashDomainFields`,
 `keygenDomainFields`). FORS hashes carry layer 0 and the instance as FIPS 205 splits the index at the
 bottom layer: the tree `idx >> h_bottom` and the key pair `idx mod 2^h_bottom`, the bottom WOTS+C key
@@ -43,18 +50,19 @@ that signs the instance's key.
 
 Three inputs have no address, as in leanVM's leanSPHINCS: the key derivations `tag || S || 0` and
 `tag || S || 1` (44 bytes, `tag = "leanSPHINCS"`), which give `P` and the 32-byte secret `SK.prf`; the
-randomizer `SK.prf || P || M'` (93 bytes, FIPS 205's `PRF_msg` with `M'` pure SLH-DSA's framing of `m`
-under the tag); and the digest calls `P || root || m || BE32(i) || R` (84 bytes). Their lengths are
-not those of a tweakable input (`48 + payload`: 64, 68, 80, `48 + 16 k` and `48 + 16 v`, 1072 or
-560) nor of each other,
-which separates them. The layout is leanVM's leanSPHINCS except for two changes: the secrets are
-derived two per hash (the WOTS+C chain starts and the FORS secrets), and the digest's order (its calls
-put the randomizer last, its bytes the index first).
+randomizer `SK.prf || P || M'` (`n + 77` bytes, 93 at 16 bytes; FIPS 205's `PRF_msg` with `M'` pure
+SLH-DSA's framing of `m` under the tag); and the digest calls `P || root || m || BE32(i) || R`
+(`3 n + 36` bytes, 84 at 16 bytes). Their lengths are not those of a tweakable input of the scheme
+(`n + 32 + payload`, the payloads having `n`, `n + 4`, `2 n`, 32, `n k` and `n v` bytes: at 16 bytes
+64, 68, 80, `48 + 16 k` and `48 + 16 v`, 1072 or 560) nor of each other,
+which separates them. The layout is leanVM's leanSPHINCS except for two changes: at 16 bytes the
+secrets are derived two per hash (the WOTS+C chain starts and the FORS secrets), and the digest's
+order (its calls put the randomizer last, its bytes the index first).
 
 The seed `S` is where the model starts (`Seeded.keygenFromSeed`). The Rust crate's `key_gen` makes one
 hash before it, which is not in this model: `S = H("leanSPHINCS seed" || configuration || seed)`, the
 configured seed, an input of 52 or 54 bytes (none of the lengths above); its `key_gen_from_sk_seed` is
-`Seeded.keygenFromSeed`.
+`Seeded.keygenFromSeed`. The crate implements the signer-friendly parameters at 16 bytes only.
 
 The hash is Keccak-256, which hashes these inputs as they are (FIPS 205's SHAKE instance, Keccak-256
 standing in for SHAKE256). The model is one random oracle on them; the verification costs (`Cost`)
@@ -67,10 +75,8 @@ namespace FORS
 
 /-! ## The instance: parameters, types, and hash-input layout -/
 
-def digestBits : Nat := 128
 def hashOutputBits : Nat := 256
 def messageBits : Nat := 256
-def publicParameterBits : Nat := 128
 def counterBits : Nat := 32
 /-- Randomizers tried per signature (`ctr` is a `u32`), `A_max`. -/
 def digestAttemptLimit : Nat := 2 ^ 32
@@ -81,8 +87,9 @@ def encodingAttemptLimit : Nat := 2 ^ 32
 `numLayers = d` layers, every layer below the top one of height `lowerHeight ≥ 6` (`d = 1` is one
 tree of height `h`). Its top layer keeps a subtree: the kept instances are the `2^subtreeHeight`
 indices that land in it (`subtreeHeight = h` keeps them all: a full or a layered key). The key signs
-at most `signatureLimit` messages. Its WOTS+C code has `numChains = v` chains of `2^winternitzBits`
-positions and the target sum `targetSum`, one of the two codes of `code`. -/
+at most `signatureLimit` messages. Its hash values have `hashBytes = n` bytes (16, 20 or 24) and its
+WOTS+C code has `numChains = v` chains of `2^winternitzBits` positions and the target sum `targetSum`,
+one of the six combinations of `code`. -/
 class Params where
   totalHeight : Nat
   numLayers : Nat
@@ -94,16 +101,25 @@ class Params where
   lowerHeight : Nat
   subtreeHeight : Nat
   signatureLimit : Nat
+  /-- `n`, the bytes of a hash value (a node, a secret, a randomizer, the public parameter): 16, 20
+  or 24. A hash output has 32 bytes, of which the first `n` are kept (`truncateHash`). -/
+  hashBytes : Nat
   /-- `w`, the bits of a WOTS+C digit: a chain has `2^w` positions. -/
   winternitzBits : Nat
-  /-- `v`, the chains of a WOTS+C key: `v w = 128`, the bits of the signed digest. -/
+  /-- `v`, the chains of a WOTS+C key: `v w = 8 n`, the bits of the signed digest. -/
   numChains : Nat
   /-- `T`, the digit sum of a WOTS+C codeword. -/
   targetSum : Nat
-  /-- The WOTS+C code: 64 chains of length 4 with target sum 128, or 32 chains of length 16 with
-  target sum 301 (the compact code). -/
-  code : (winternitzBits = 2 ∧ numChains = 64 ∧ targetSum = 128) ∨
-    (winternitzBits = 4 ∧ numChains = 32 ∧ targetSum = 301)
+  /-- The hash size and the WOTS+C code, one of six: per size, chains of length 4 (64 with target sum
+  128 at 16 bytes, 80 with 156 at 20 bytes, 96 with 183 at 24 bytes) or the compact code, chains of
+  length 16 (32 with 301, 40 with 367, 48 with 432). -/
+  code :
+    (hashBytes = 16 ∧ winternitzBits = 2 ∧ numChains = 64 ∧ targetSum = 128) ∨
+    (hashBytes = 16 ∧ winternitzBits = 4 ∧ numChains = 32 ∧ targetSum = 301) ∨
+    (hashBytes = 20 ∧ winternitzBits = 2 ∧ numChains = 80 ∧ targetSum = 156) ∨
+    (hashBytes = 20 ∧ winternitzBits = 4 ∧ numChains = 40 ∧ targetSum = 367) ∨
+    (hashBytes = 24 ∧ winternitzBits = 2 ∧ numChains = 96 ∧ targetSum = 183) ∨
+    (hashBytes = 24 ∧ winternitzBits = 4 ∧ numChains = 48 ∧ targetSum = 432)
   numLayers_pos : 0 < numLayers
   lowerHeight_ge : 6 ≤ lowerHeight
   /-- The top layer is at least as tall as the others. -/
@@ -114,21 +130,21 @@ class Params where
   below_le : lowerHeight * (numLayers - 1) ≤ subtreeHeight
   subtreeHeight_le : subtreeHeight ≤ totalHeight
   forsTrees_pos : 0 < forsTrees
-  /-- `T_k` hashes at most `16 v` bytes, no more than a WOTS+C leaf (`Reduction/ShortInputs`). -/
+  /-- `T_k` hashes at most `n v` bytes, no more than a WOTS+C leaf (`Reduction/ShortInputs`). -/
   forsTrees_le : forsTrees ≤ numChains
   /-- A tree has a level below its root. -/
   forsHeight_ge : 2 ≤ forsHeight
-  /-- The FORS tree index `κ 2^a + j` fits `word3` with room to spare, and the digest takes at most four
+  /-- The FORS tree index `κ 2^a + j` fits `word3` with room to spare, and the digest takes at most six
   calls. -/
   forsHeight_le : forsHeight ≤ 13
 
 export Params (totalHeight numLayers forsTrees forsHeight lowerHeight subtreeHeight signatureLimit
-  winternitzBits numChains targetSum)
+  hashBytes winternitzBits numChains targetSum)
 
-/-- A **pruned key** (`numLayers = 1`): one tree of height `h` whose key generation builds the
+/-- A **pruned key** (`numLayers = 1`) with 16-byte hash values: one tree of height `h` whose key generation builds the
 subtree of height `b` that the public parameter places (`b = h`: the **full key**), with FORS of `k`
-trees of height `a`, for at most `N` signatures, under WOTS+C keys of 64 chains of length 4 (target
-sum 128). With one layer `lowerHeight` is not used; it is set to 6. -/
+trees of height `a`, for at most `N` signatures, under WOTS+C keys of 64 chains of length 4 (target sum 128).
+With one layer `lowerHeight` is not used; it is set to 6. -/
 abbrev Params.pruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
     (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 64 := by decide)
     (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
@@ -139,10 +155,11 @@ abbrev Params.pruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ 
   lowerHeight := 6
   subtreeHeight := b
   signatureLimit := N
+  hashBytes := 16
   winternitzBits := 2
   numChains := 64
   targetSum := 128
-  code := Or.inl ⟨rfl, rfl, rfl⟩
+  code := Or.inl ⟨rfl, rfl, rfl, rfl⟩
   numLayers_pos := Nat.one_pos
   lowerHeight_ge := Nat.le_refl 6
   lower_le := h6
@@ -154,10 +171,10 @@ abbrev Params.pruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ 
   forsHeight_ge := ha
   forsHeight_le := Nat.le_succ_of_le ha'
 
-/-- A **layered key**: a hypertree of `d` layers and height `h` whose layers below the top have
+/-- A **layered key** with 16-byte hash values: a hypertree of `d` layers and height `h` whose layers below the top have
 height `ℓ` (the top layer has the rest, `h - ℓ (d - 1)`); key generation builds the whole top layer
-(`subtreeHeight = h`), with FORS of `k` trees of height `a`, under WOTS+C keys of 64 chains of length
-4 (target sum 128). At most `N` signatures. -/
+(`subtreeHeight = h`), with FORS of `k` trees of height `a`, under WOTS+C keys of 64 chains of length 4 (target sum 128).
+At most `N` signatures. -/
 abbrev Params.layered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
     (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
     (hk' : k ≤ 64 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
@@ -168,10 +185,11 @@ abbrev Params.layered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 
   lowerHeight := ℓ
   subtreeHeight := h
   signatureLimit := N
+  hashBytes := 16
   winternitzBits := 2
   numChains := 64
   targetSum := 128
-  code := Or.inl ⟨rfl, rfl, rfl⟩
+  code := Or.inl ⟨rfl, rfl, rfl, rfl⟩
   numLayers_pos := hd
   lowerHeight_ge := hℓ
   lower_le := hle
@@ -183,8 +201,8 @@ abbrev Params.layered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 
   forsHeight_ge := ha
   forsHeight_le := Nat.le_succ_of_le ha'
 
-/-- A **compact pruned key**: `Params.pruned` under the compact WOTS+C code, 32 chains of length 16
-with target sum 301, with FORS of `k ≤ 32` trees of height `a ≤ 13`. -/
+/-- A **compact pruned key** with 16-byte hash values: `Params.pruned` under the compact WOTS+C code,
+32 chains of length 16 (target sum 301), with FORS of `k ≤ 32` trees of height `a ≤ 13`. -/
 abbrev Params.compactPruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
     (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 32 := by decide)
     (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
@@ -195,10 +213,11 @@ abbrev Params.compactPruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 :
   lowerHeight := 6
   subtreeHeight := b
   signatureLimit := N
+  hashBytes := 16
   winternitzBits := 4
   numChains := 32
   targetSum := 301
-  code := Or.inr ⟨rfl, rfl, rfl⟩
+  code := Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)
   numLayers_pos := Nat.one_pos
   lowerHeight_ge := Nat.le_refl 6
   lower_le := h6
@@ -210,8 +229,8 @@ abbrev Params.compactPruned (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 :
   forsHeight_ge := ha
   forsHeight_le := ha'
 
-/-- A **compact layered key**: `Params.layered` under the compact WOTS+C code, 32 chains of length 16
-with target sum 301, with FORS of `k ≤ 32` trees of height `a ≤ 13`. -/
+/-- A **compact layered key** with 16-byte hash values: `Params.layered` under the compact WOTS+C code,
+32 chains of length 16 (target sum 301), with FORS of `k ≤ 32` trees of height `a ≤ 13`. -/
 abbrev Params.compactLayered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
     (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
     (hk' : k ≤ 32 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
@@ -222,10 +241,243 @@ abbrev Params.compactLayered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (h�
   lowerHeight := ℓ
   subtreeHeight := h
   signatureLimit := N
+  hashBytes := 16
   winternitzBits := 4
   numChains := 32
   targetSum := 301
-  code := Or.inr ⟨rfl, rfl, rfl⟩
+  code := Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)
+  numLayers_pos := hd
+  lowerHeight_ge := hℓ
+  lower_le := hle
+  totalHeight_le := hh
+  below_le := Nat.le_trans (Nat.mul_le_mul_left ℓ (Nat.sub_le d 1)) hle
+  subtreeHeight_le := Nat.le_refl h
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := ha'
+
+/-- A **pruned key** (`numLayers = 1`) with 20-byte hash values: one tree of height `h` whose key generation builds the
+subtree of height `b` that the public parameter places (`b = h`: the **full key**), with FORS of `k`
+trees of height `a`, for at most `N` signatures, under WOTS+C keys of 80 chains of length 4 (target sum 156).
+With one layer `lowerHeight` is not used; it is set to 6. -/
+abbrev Params.pruned20 (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
+    (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 80 := by decide)
+    (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
+  totalHeight := h
+  numLayers := 1
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := 6
+  subtreeHeight := b
+  signatureLimit := N
+  hashBytes := 20
+  winternitzBits := 2
+  numChains := 80
+  targetSum := 156
+  code := Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))
+  numLayers_pos := Nat.one_pos
+  lowerHeight_ge := Nat.le_refl 6
+  lower_le := h6
+  totalHeight_le := hh
+  below_le := Nat.zero_le b
+  subtreeHeight_le := hb
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := Nat.le_succ_of_le ha'
+
+/-- A **layered key** with 20-byte hash values: a hypertree of `d` layers and height `h` whose layers below the top have
+height `ℓ` (the top layer has the rest, `h - ℓ (d - 1)`); key generation builds the whole top layer
+(`subtreeHeight = h`), with FORS of `k` trees of height `a`, under WOTS+C keys of 80 chains of length 4 (target sum 156).
+At most `N` signatures. -/
+abbrev Params.layered20 (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
+    (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
+    (hk' : k ≤ 80 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
+  totalHeight := h
+  numLayers := d
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := ℓ
+  subtreeHeight := h
+  signatureLimit := N
+  hashBytes := 20
+  winternitzBits := 2
+  numChains := 80
+  targetSum := 156
+  code := Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))
+  numLayers_pos := hd
+  lowerHeight_ge := hℓ
+  lower_le := hle
+  totalHeight_le := hh
+  below_le := Nat.le_trans (Nat.mul_le_mul_left ℓ (Nat.sub_le d 1)) hle
+  subtreeHeight_le := Nat.le_refl h
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := Nat.le_succ_of_le ha'
+
+/-- A **compact pruned key** with 20-byte hash values: `Params.pruned20` under the compact WOTS+C code,
+40 chains of length 16 (target sum 367), with FORS of `k ≤ 40` trees of height `a ≤ 13`. -/
+abbrev Params.compactPruned20 (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
+    (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 40 := by decide)
+    (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
+  totalHeight := h
+  numLayers := 1
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := 6
+  subtreeHeight := b
+  signatureLimit := N
+  hashBytes := 20
+  winternitzBits := 4
+  numChains := 40
+  targetSum := 367
+  code := Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)))
+  numLayers_pos := Nat.one_pos
+  lowerHeight_ge := Nat.le_refl 6
+  lower_le := h6
+  totalHeight_le := hh
+  below_le := Nat.zero_le b
+  subtreeHeight_le := hb
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := ha'
+
+/-- A **compact layered key** with 20-byte hash values: `Params.layered20` under the compact WOTS+C code,
+40 chains of length 16 (target sum 367), with FORS of `k ≤ 40` trees of height `a ≤ 13`. -/
+abbrev Params.compactLayered20 (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
+    (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
+    (hk' : k ≤ 40 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
+  totalHeight := h
+  numLayers := d
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := ℓ
+  subtreeHeight := h
+  signatureLimit := N
+  hashBytes := 20
+  winternitzBits := 4
+  numChains := 40
+  targetSum := 367
+  code := Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩)))
+  numLayers_pos := hd
+  lowerHeight_ge := hℓ
+  lower_le := hle
+  totalHeight_le := hh
+  below_le := Nat.le_trans (Nat.mul_le_mul_left ℓ (Nat.sub_le d 1)) hle
+  subtreeHeight_le := Nat.le_refl h
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := ha'
+
+/-- A **pruned key** (`numLayers = 1`) with 24-byte hash values: one tree of height `h` whose key generation builds the
+subtree of height `b` that the public parameter places (`b = h`: the **full key**), with FORS of `k`
+trees of height `a`, for at most `N` signatures, under WOTS+C keys of 96 chains of length 4 (target sum 183).
+With one layer `lowerHeight` is not used; it is set to 6. -/
+abbrev Params.pruned24 (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
+    (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 96 := by decide)
+    (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
+  totalHeight := h
+  numLayers := 1
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := 6
+  subtreeHeight := b
+  signatureLimit := N
+  hashBytes := 24
+  winternitzBits := 2
+  numChains := 96
+  targetSum := 183
+  code := Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))))
+  numLayers_pos := Nat.one_pos
+  lowerHeight_ge := Nat.le_refl 6
+  lower_le := h6
+  totalHeight_le := hh
+  below_le := Nat.zero_le b
+  subtreeHeight_le := hb
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := Nat.le_succ_of_le ha'
+
+/-- A **layered key** with 24-byte hash values: a hypertree of `d` layers and height `h` whose layers below the top have
+height `ℓ` (the top layer has the rest, `h - ℓ (d - 1)`); key generation builds the whole top layer
+(`subtreeHeight = h`), with FORS of `k` trees of height `a`, under WOTS+C keys of 96 chains of length 4 (target sum 183).
+At most `N` signatures. -/
+abbrev Params.layered24 (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
+    (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
+    (hk' : k ≤ 96 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 12 := by decide) : Params where
+  totalHeight := h
+  numLayers := d
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := ℓ
+  subtreeHeight := h
+  signatureLimit := N
+  hashBytes := 24
+  winternitzBits := 2
+  numChains := 96
+  targetSum := 183
+  code := Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, rfl⟩))))
+  numLayers_pos := hd
+  lowerHeight_ge := hℓ
+  lower_le := hle
+  totalHeight_le := hh
+  below_le := Nat.le_trans (Nat.mul_le_mul_left ℓ (Nat.sub_le d 1)) hle
+  subtreeHeight_le := Nat.le_refl h
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := Nat.le_succ_of_le ha'
+
+/-- A **compact pruned key** with 24-byte hash values: `Params.pruned24` under the compact WOTS+C code,
+48 chains of length 16 (target sum 432), with FORS of `k ≤ 48` trees of height `a ≤ 13`. -/
+abbrev Params.compactPruned24 (h b k a N : Nat) (hh : h ≤ 28 := by decide) (h6 : 6 ≤ h := by decide)
+    (hb : b ≤ h := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 48 := by decide)
+    (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
+  totalHeight := h
+  numLayers := 1
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := 6
+  subtreeHeight := b
+  signatureLimit := N
+  hashBytes := 24
+  winternitzBits := 4
+  numChains := 48
+  targetSum := 432
+  code := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, rfl⟩))))
+  numLayers_pos := Nat.one_pos
+  lowerHeight_ge := Nat.le_refl 6
+  lower_le := h6
+  totalHeight_le := hh
+  below_le := Nat.zero_le b
+  subtreeHeight_le := hb
+  forsTrees_pos := hk
+  forsTrees_le := hk'
+  forsHeight_ge := ha
+  forsHeight_le := ha'
+
+/-- A **compact layered key** with 24-byte hash values: `Params.layered24` under the compact WOTS+C code,
+48 chains of length 16 (target sum 432), with FORS of `k ≤ 48` trees of height `a ≤ 13`. -/
+abbrev Params.compactLayered24 (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (hℓ : 6 ≤ ℓ := by decide)
+    (hle : ℓ * d ≤ h := by decide) (hh : h ≤ 28 := by decide) (hk : 0 < k := by decide)
+    (hk' : k ≤ 48 := by decide) (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) : Params where
+  totalHeight := h
+  numLayers := d
+  forsTrees := k
+  forsHeight := a
+  lowerHeight := ℓ
+  subtreeHeight := h
+  signatureLimit := N
+  hashBytes := 24
+  winternitzBits := 4
+  numChains := 48
+  targetSum := 432
+  code := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, rfl⟩))))
   numLayers_pos := hd
   lowerHeight_ge := hℓ
   lower_le := hle
@@ -239,44 +491,144 @@ abbrev Params.compactLayered (h d ℓ k a N : Nat) (hd : 0 < d := by decide) (h�
 
 variable [Params]
 
+/-- `D = 8 n`, the bits of a hash value: 128, 160 or 192. A forgery has probability at most
+`q / 2^(D - 1)`. -/
+def digestBits : Nat := 8 * hashBytes
+
+/-- The public parameter `P` has the size of a hash value. -/
+def publicParameterBits : Nat := digestBits
+
+/-- The secrets that one seed derivation gives, `⌊32 / n⌋`: two at 16 bytes (the two halves of its 32
+bytes), one at 20 and 24 bytes. -/
+def secretsPerHash : Nat := hashOutputBits / digestBits
+
 /-- The positions of a WOTS+C chain, `2^w`: 4, or 16 for the compact code. -/
 def chainLength : Nat := 2 ^ winternitzBits
 
-/-- The two codes as numbers: `(w, 2^w, v, T)` is `(2, 4, 64, 128)` or `(4, 16, 32, 301)`. Proofs
-rewrite a numeric fact with these equations. -/
+/-- The three hash sizes. -/
+theorem Params.hashBytes_cases : hashBytes = 16 ∨ hashBytes = 20 ∨ hashBytes = 24 := by
+  rcases Params.code with h | h | h | h | h | h <;> omega
+
+theorem hashBytes_ge : 16 ≤ hashBytes := by
+  rcases Params.hashBytes_cases with h | h | h <;> omega
+
+theorem hashBytes_le : hashBytes ≤ 24 := by
+  rcases Params.hashBytes_cases with h | h | h <;> omega
+
+theorem digestBits_cases : digestBits = 128 ∨ digestBits = 160 ∨ digestBits = 192 := by
+  unfold digestBits
+  rcases Params.hashBytes_cases with h | h | h <;> omega
+
+theorem digestBits_ge : 128 ≤ digestBits := by
+  rcases digestBits_cases with h | h | h <;> omega
+
+theorem digestBits_le : digestBits ≤ 192 := by
+  rcases digestBits_cases with h | h | h <;> omega
+
+theorem digestBits_pos : 0 < digestBits := Nat.lt_of_lt_of_le (by decide) digestBits_ge
+
+/-- A hash value is cut from a hash output. -/
+theorem digestBits_le_output : digestBits ≤ hashOutputBits := digestBits_le.trans (by decide)
+
+/-- Two hash values cover a hash output: with equality at 16 bytes only. -/
+theorem output_le_two_digestBits : hashOutputBits ≤ 2 * digestBits := by
+  have := digestBits_ge
+  unfold hashOutputBits
+  omega
+
+/-- The randomizers tried per signature are far fewer than the randomizers. -/
+theorem digestAttemptLimit_lt : digestAttemptLimit < 2 ^ digestBits :=
+  Nat.pow_lt_pow_right (by decide) (Nat.lt_of_lt_of_le (by decide) digestBits_ge)
+
+theorem digestAttemptLimit_le : digestAttemptLimit ≤ 2 ^ digestBits := digestAttemptLimit_lt.le
+
+/-- The hash size is 16 bytes, `digestBits = 128`. The checkers of `FORS/Checkers` and the
+survival-weighted route are stated at 128 bits: what meets them assumes it. -/
+class Digest128 : Prop where
+  eq : digestBits = 128
+
+/-- The WOTS+C code has at most 64 chains (every code but those of 80 and 96 chains). The neighbour
+constants 63, 64, 66 and 4032 of the small-budget potential and of the checkers are those of 64
+chains. -/
+class ChainsLe64 : Prop where
+  le : numChains ≤ 64
+
+theorem two_pow_digestBits : 2 ^ digestBits = 2 * 2 ^ (digestBits - 1) := by
+  rw [← pow_succ', Nat.sub_add_cancel digestBits_pos]
+
+/-- The two ways of deriving secrets: two per hash at 16 bytes (`digestBits = 128`), one per hash
+above. Proofs rewrite with these equations. -/
+theorem secretsPerHash_cases :
+    (hashBytes = 16 ∧ digestBits = 128 ∧ secretsPerHash = 2) ∨
+      (16 < hashBytes ∧ 128 < digestBits ∧ secretsPerHash = 1) := by
+  unfold secretsPerHash digestBits hashOutputBits
+  rcases Params.hashBytes_cases with h | h | h <;> rw [h]
+  · exact Or.inl ⟨rfl, rfl, rfl⟩
+  · exact Or.inr ⟨by decide, by decide, rfl⟩
+  · exact Or.inr ⟨by decide, by decide, rfl⟩
+
+theorem secretsPerHash_pos : 0 < secretsPerHash := by
+  rcases secretsPerHash_cases with ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> omega
+
+theorem secretsPerHash_le : secretsPerHash ≤ 2 := by
+  rcases secretsPerHash_cases with ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> omega
+
+/-- The six codes as numbers: `(D, w, 2^w, v, T)`. Proofs rewrite a numeric fact with these
+equations. -/
 theorem Params.code_cases :
-    (winternitzBits = 2 ∧ chainLength = 4 ∧ numChains = 64 ∧ targetSum = 128) ∨
-      (winternitzBits = 4 ∧ chainLength = 16 ∧ numChains = 32 ∧ targetSum = 301) := by
-  unfold chainLength
-  rcases Params.code with ⟨hw, hv, hT⟩ | ⟨hw, hv, hT⟩
-  · exact Or.inl ⟨hw, by rw [hw]; rfl, hv, hT⟩
-  · exact Or.inr ⟨hw, by rw [hw]; rfl, hv, hT⟩
+    (digestBits = 128 ∧ winternitzBits = 2 ∧ chainLength = 4 ∧ numChains = 64 ∧ targetSum = 128) ∨
+    (digestBits = 128 ∧ winternitzBits = 4 ∧ chainLength = 16 ∧ numChains = 32 ∧ targetSum = 301) ∨
+    (digestBits = 160 ∧ winternitzBits = 2 ∧ chainLength = 4 ∧ numChains = 80 ∧ targetSum = 156) ∨
+    (digestBits = 160 ∧ winternitzBits = 4 ∧ chainLength = 16 ∧ numChains = 40 ∧ targetSum = 367) ∨
+    (digestBits = 192 ∧ winternitzBits = 2 ∧ chainLength = 4 ∧ numChains = 96 ∧ targetSum = 183) ∨
+    (digestBits = 192 ∧ winternitzBits = 4 ∧ chainLength = 16 ∧ numChains = 48 ∧ targetSum = 432) := by
+  unfold chainLength digestBits
+  rcases Params.code with ⟨hn, hw, hv, hT⟩ | ⟨hn, hw, hv, hT⟩ | ⟨hn, hw, hv, hT⟩ | ⟨hn, hw, hv, hT⟩ |
+    ⟨hn, hw, hv, hT⟩ | ⟨hn, hw, hv, hT⟩ <;> rw [hn, hw, hv, hT] <;> simp
 
-/-- The digits cover the 128 digest bits. -/
-theorem numChains_mul_winternitzBits : numChains * winternitzBits = 128 := by
-  rcases Params.code with ⟨hw, hv, -⟩ | ⟨hw, hv, -⟩ <;> rw [hw, hv]
+/-- The two chain lengths: 4 (two-bit digits) or 16 (four-bit digits, the compact codes). -/
+theorem Params.width_cases :
+    (winternitzBits = 2 ∧ chainLength = 4) ∨ (winternitzBits = 4 ∧ chainLength = 16) := by
+  rcases Params.code_cases with h | h | h | h | h | h
+  all_goals first | exact Or.inl ⟨h.2.1, h.2.2.1⟩ | exact Or.inr ⟨h.2.1, h.2.2.1⟩
 
-theorem numChains_le : numChains ≤ 64 := by
-  rcases Params.code with ⟨-, hv, -⟩ | ⟨-, hv, -⟩ <;> omega
+/-- The digits cover the digest bits. -/
+theorem numChains_mul_winternitzBits : numChains * winternitzBits = digestBits := by
+  rcases Params.code_cases with h | h | h | h | h | h <;> rw [h.1, h.2.1, h.2.2.2.1]
+
+theorem numChains_le : numChains ≤ 96 := by
+  rcases Params.code_cases with h | h | h | h | h | h <;> omega
 
 theorem numChains_ge : 32 ≤ numChains := by
-  rcases Params.code with ⟨-, hv, -⟩ | ⟨-, hv, -⟩ <;> omega
+  rcases Params.code_cases with h | h | h | h | h | h <;> omega
 
 theorem numChains_pos : 0 < numChains := Nat.lt_of_lt_of_le (by decide) numChains_ge
 
+/-- At 16 bytes the code has 64 or 32 chains. -/
+theorem numChains_le_of_digestBits (h128 : digestBits = 128) : numChains ≤ 64 := by
+  rcases Params.code_cases with h | h | h | h | h | h <;> omega
+
+instance [Digest128] : ChainsLe64 := ⟨numChains_le_of_digestBits Digest128.eq⟩
+
 /-- The chains come in pairs. -/
 theorem numChains_even : numChains = 2 * (numChains / 2) := by
-  rcases Params.code with ⟨-, hv, -⟩ | ⟨-, hv, -⟩ <;> omega
+  rcases Params.code_cases with h | h | h | h | h | h <;> omega
+
+/-- The chains come in groups of one derivation. -/
+theorem numChains_groups : numChains = secretsPerHash * (numChains / secretsPerHash) := by
+  rcases secretsPerHash_cases with ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> rw [h]
+  · exact numChains_even
+  · omega
 
 theorem chainLength_ge : 4 ≤ chainLength := by
-  rcases Params.code_cases with ⟨-, hc, -⟩ | ⟨-, hc, -⟩ <;> omega
+  rcases Params.width_cases with ⟨-, hc⟩ | ⟨-, hc⟩ <;> omega
 
 theorem two_le_chainLength : 2 ≤ chainLength := Nat.le_trans (by decide) chainLength_ge
 
 theorem chainLength_le : chainLength ≤ 16 := by
-  rcases Params.code_cases with ⟨-, hc, -⟩ | ⟨-, hc, -⟩ <;> omega
+  rcases Params.width_cases with ⟨-, hc⟩ | ⟨-, hc⟩ <;> omega
 
-theorem forsTrees_le_64 : forsTrees ≤ 64 := Params.forsTrees_le.trans numChains_le
+theorem forsTrees_le_96 : forsTrees ≤ 96 := Params.forsTrees_le.trans numChains_le
 
 /-- The height of the top layer, the tallest: `h - lowerHeight (d - 1)`. -/
 def maxLayerHeight : Nat := totalHeight - lowerHeight * (numLayers - 1)
@@ -298,8 +650,9 @@ abbrev TreeIndex := Fin (2 ^ totalHeight)
 /-- `e`, a leaf of a tree. Layer `lay` only uses the values below `2^layerHeight lay`. -/
 abbrev LeafIndex := Fin (2 ^ maxLayerHeight)
 abbrev ChainIndex := Fin numChains
-/-- A pair of chains `(2t, 2t + 1)` of a one-time key, `t < v / 2`: one seed derivation. -/
-abbrev ChainPair := Fin (numChains / 2)
+/-- The chains of a one-time key that one seed derivation starts: the pair `(2t, 2t + 1)`,
+`t < v / 2`, at 16 bytes, one chain above. -/
+abbrev ChainPair := Fin (numChains / secretsPerHash)
 abbrev Digit := Fin chainLength
 abbrev ChainStep := Fin (chainLength - 1)
 abbrev Encoding := ChainIndex → Digit
@@ -313,8 +666,9 @@ abbrev FTree := Fin forsTrees
 abbrev FLeaf := Fin (2 ^ forsHeight)
 /-- A level of a FORS tree above the leaves, `1 .. a` (the root), as `level - 1`. -/
 abbrev FLevel := Fin forsHeight
-/-- A pair of sibling leaves `(2u, 2u + 1)` of a FORS tree, `u < 2^(a - 1)`: one seed derivation. -/
-abbrev FPair := Fin (2 ^ (forsHeight - 1))
+/-- The leaves of a FORS tree whose secrets one seed derivation gives: the pair of sibling leaves
+`(2u, 2u + 1)`, `u < 2^(a - 1)`, at 16 bytes, one leaf above. -/
+abbrev FPair := Fin (2 ^ forsHeight / secretsPerHash)
 
 /-- The height of a layer: `h - ℓ (d - 1)` at the top (`maxLayerHeight`), `ℓ = lowerHeight` below. -/
 def layerHeight (lay : Layer) : Nat := if lay.val = 0 then maxLayerHeight else lowerHeight
@@ -327,18 +681,21 @@ def bottomLayer : Layer := ⟨numLayers - 1, Nat.sub_lt Params.numLayers_pos Nat
 /-- `sum_{j > lay} h_j`, the index bits below layer `lay`. -/
 def heightBelow (lay : Layer) : Nat := lowerHeight * (numLayers - 1 - lay.val)
 
-/-- Keep the first 128 output bits, the low bits of the little-endian bit vector. -/
+/-- Keep the first `n` output bytes, the low `digestBits` bits of the little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- The second 16 bytes of a hash output (bytes 16 to 31): the start of an odd chain, and the step of
-the randomizer walk. -/
+/-- The output bytes after the first `n` (bytes `n` to 31), zero-extended to `n` bytes: at 16 bytes
+the second half of the output, the start of an odd chain; at every size the step of the randomizer
+walk (`32 - n` bytes of the output). -/
 def upperHash (output : HashOutput) : Digest :=
   output.extractLsb' digestBits digestBits
 
-/-- The half of a hash output that starts chain `n`: the first for even `n`, the second for odd `n`. -/
+/-- The part of the output of its derivation that starts chain `n` (or is the secret of leaf `n`). At
+16 bytes, where a derivation gives two secrets: the first half for even `n`, the second for odd `n`.
+Above, where it gives one: the first `n` bytes. -/
 def hashHalf (n : Nat) (output : HashOutput) : Digest :=
-  if n % 2 = 0 then truncateHash output else upperHash output
+  if n % secretsPerHash = 0 then truncateHash output else upperHash output
 
 /-! ### The message digest: `DIGEST_BYTES` bytes from `⌈DIGEST_BYTES / 32⌉` calls
 
@@ -398,7 +755,7 @@ def digestValue (outputs : DigestCall → HashOutput) : Nat :=
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
   BitVec.ofNat messageDigestBits (digestValue outputs)
 
-/-- The FORS key of an instance: `T_k` of the `k` roots, 16 bytes, which the bottom WOTS+C key signs
+/-- The FORS key of an instance: `T_k` of the `k` roots, `n` bytes, which the bottom WOTS+C key signs
 like any root. -/
 abbrev ForsKey := Digest
 
@@ -422,7 +779,7 @@ structure TreeOpening where
 deriving DecidableEq
 
 /-- The randomizer, the FORS opening, and the WOTS+C signature with its path at every layer:
-`16 + 16 k (a + 1) + (4 + 16 v) d + 16 h` bytes (`Layout.signature_size`). -/
+`n + n k (a + 1) + (4 + n v) d + n h` bytes, `n = hashBytes` (`Layout.signature_size`). -/
 structure Signature where
   randomness : Randomness
   fors : FTree → TreeOpening
@@ -542,7 +899,7 @@ def tweakBytes (domain : HashDomain) : HashInput :=
 /-- The random-oracle input `P || ADRS || payload` of every tweakable hash call. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (message : HashInput) : HashInput :=
-  bytesLE 16 parameter ++ tweakBytes domain ++ message
+  bytesLE hashBytes parameter ++ tweakBytes domain ++ message
 
 /-! ### The key, the randomizer and the digest: the inputs without an address -/
 
@@ -560,22 +917,23 @@ def seedHashInput (seed : MasterSeed) (domain : UInt8) : HashInput :=
 def framedMessage (message : Message) : HashInput :=
   [0, 11] ++ seedTag ++ bytesLE 32 message
 
-/-- `SK.prf || P || M'` (93 bytes): the randomizer of a message, FIPS 205's `PRF_msg` with
+/-- `SK.prf || P || M'` (`n + 77` bytes): the randomizer of a message, FIPS 205's `PRF_msg` with
 `opt_rand = P`. -/
 def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) : HashInput :=
-  bytesLE 32 prf ++ bytesLE 16 parameter ++ framedMessage message
+  bytesLE 32 prf ++ bytesLE hashBytes parameter ++ framedMessage message
 
-/-- `P || root || m || BE32(call) || R` (84 bytes): one call of the message digest, FIPS 205's `H_msg`
+/-- `P || root || m || BE32(call) || R` (`3 n + 36` bytes): one call of the message digest, FIPS 205's `H_msg`
 in counter mode with the randomizer last. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++
-    bytesBE 4 (BitVec.ofNat 32 call.val) ++ bytesLE 16 randomness
+  bytesLE hashBytes parameter ++ bytesLE hashBytes root ++ bytesLE 32 message ++
+    bytesBE 4 (BitVec.ofNat 32 call.val) ++ bytesLE hashBytes randomness
 
-/-- The pair of chains a chain of a one-time key belongs to. -/
+/-- The derivation of a chain of a one-time key: its pair `c / 2` at 16 bytes, itself above. -/
 def chainPair (chain : ChainIndex) : ChainPair :=
-  ⟨chain.val / 2, by have h := chain.isLt; have := numChains_even; omega⟩
+  ⟨chain.val / secretsPerHash,
+    Nat.div_lt_of_lt_mul (lt_of_lt_of_eq chain.isLt numChains_groups)⟩
 
 theorem two_pow_forsHeight : 2 ^ forsHeight = 2 * 2 ^ (forsHeight - 1) := by
   have := Params.forsHeight_ge
@@ -583,43 +941,70 @@ theorem two_pow_forsHeight : 2 ^ forsHeight = 2 * 2 ^ (forsHeight - 1) := by
   congr 1
   omega
 
-/-- The pair of sibling leaves a FORS leaf belongs to: `u = s / 2` for leaf `s`. -/
+/-- The leaves of a FORS tree come in groups of one derivation. -/
+theorem forsLeaves_groups :
+    2 ^ forsHeight = secretsPerHash * (2 ^ forsHeight / secretsPerHash) := by
+  rcases secretsPerHash_cases with ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> rw [h]
+  · have := two_pow_forsHeight
+    omega
+  · omega
+
+theorem forsGroups_pos : 0 < 2 ^ forsHeight / secretsPerHash := by
+  have h := forsLeaves_groups
+  have hpos := Nat.two_pow_pos forsHeight
+  rcases Nat.eq_zero_or_pos (2 ^ forsHeight / secretsPerHash) with h0 | h0
+  · rw [h0, Nat.mul_zero] at h
+    omega
+  · exact h0
+
+/-- At 16 bytes a FORS tree has `2^(a - 1)` pairs of sibling leaves. -/
+theorem forsPairs_of_two (h : secretsPerHash = 2) :
+    2 ^ forsHeight / secretsPerHash = 2 ^ (forsHeight - 1) := by
+  have := two_pow_forsHeight
+  rw [h]
+  omega
+
+/-- The derivation of a FORS leaf: its pair of sibling leaves `s / 2` at 16 bytes, itself above. -/
 def leafPair (leaf : FLeaf) : FPair :=
-  ⟨leaf.val / 2, by have := leaf.isLt; have := two_pow_forsHeight; omega⟩
+  ⟨leaf.val / secretsPerHash,
+    Nat.div_lt_of_lt_mul (lt_of_lt_of_eq leaf.isLt forsLeaves_groups)⟩
 
-/-- The pair of the leaves `2 node` and `2 node + 1` (mod `2^a`): the pair below the node `node` at
-height 1. -/
+/-- At 16 bytes, the pair of the leaves `2 node` and `2 node + 1` (mod `2^a`): the pair below the
+node `node` at height 1. -/
 def pairOfNat (node : Nat) : FPair :=
-  ⟨node % 2 ^ (forsHeight - 1), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+  ⟨node % (2 ^ forsHeight / secretsPerHash), Nat.mod_lt _ forsGroups_pos⟩
 
-/-- The seed derivations (FIPS 205's `PRF`), one hash each: `ots` gives the starts of the chains
-`2t` and `2t + 1` of the one-time key at a leaf, `fors` the secrets of the leaves `2u` and `2u + 1`
-of tree `κ` of instance `idx` (the two halves of its 32 bytes), and `surrogate` a surrogate sibling
-of the pruned top layer (its first 16 bytes). -/
+/-- The seed derivations (FIPS 205's `PRF`), one hash each. At 16 bytes `ots` gives the starts of the
+chains `2t` and `2t + 1` of the one-time key at a leaf and `fors` the secrets of the leaves `2u` and
+`2u + 1` of tree `κ` of instance `idx` (the two halves of its 32 bytes); at 20 and 24 bytes `ots`
+gives the start of one chain and `fors` the secret of one leaf (its first `n` bytes). `surrogate`
+gives a surrogate sibling of the pruned top layer (its first `n` bytes). -/
 inductive KeygenDomain where
   | ots (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (pair : ChainPair)
   | fors (index : Index) (κ : FTree) (pair : FPair)
   | surrogate (level : Fin maxLayerHeight)
 deriving DecidableEq
 
-/-- The addresses of the seed derivations: `WOTS_PRF = 5` (key pair the leaf, `word2 = 2t` the first
-chain of the pair), `FORS_PRF = 6` (the instance, `word3` the tree index `κ 2^a + 2u` of the first
-leaf of the pair), `SURROGATE = 11` (`word2` the level). -/
+/-- The addresses of the seed derivations: `WOTS_PRF = 5` (key pair the leaf, `word2` the first
+chain of the derivation: `2t` at 16 bytes, the chain above), `FORS_PRF = 6` (the instance, `word3`
+the tree index of the first leaf of the derivation: `κ 2^a + 2u` at 16 bytes, the leaf's above),
+`SURROGATE = 11` (`word2` the level). -/
 def keygenDomainFields : KeygenDomain → TweakFields
-  | .ots lay tree leaf pair => treeFields 5 lay tree leaf (2 * pair.val) 0
-  | .fors index κ pair => instanceFields 6 index 0 (forsTreeIndex κ 0 (2 * pair.val))
+  | .ots lay tree leaf pair => treeFields 5 lay tree leaf (secretsPerHash * pair.val) 0
+  | .fors index κ pair => instanceFields 6 index 0 (forsTreeIndex κ 0 (secretsPerHash * pair.val))
   | .surrogate level => globalFields 11 level 0
 
-/-- `P || ADRS || S`, FIPS 205's `PRF(PK.seed, SK.seed, ADRS)` (80 bytes). -/
+/-- `P || ADRS || S`, FIPS 205's `PRF(PK.seed, SK.seed, ADRS)` (`n + 64` bytes). -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
-  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ bytesLE 32 seed
+  bytesLE hashBytes parameter ++ fieldBytes (keygenDomainFields domain) ++ bytesLE 32 seed
 
 /-! ### The target-sum code
 
-`v` chunks of `w` bits covering the 128 digest bits, read as FIPS 205's `base_2b(d, w, v)` (most
-significant chunk of each byte first), and the code is the words of digit sum `T`: `base_2b(d, 2, 64)`
-with `T = 128`, or `base_2b(d, 4, 32)` with `T = 301` for the compact code. -/
+`v` chunks of `w` bits covering the `digestBits` bits of a hash value, read as FIPS 205's
+`base_2b(d, w, v)` (most significant chunk of each byte first), and the code is the words of digit sum
+`T`: at 16 bytes `base_2b(d, 2, 64)` with `T = 128`, or `base_2b(d, 4, 32)` with `T = 301` for the
+compact code; at 20 and 24 bytes the four other codes of `Params.code`. -/
 
 namespace TargetSum
 
@@ -717,7 +1102,7 @@ def chainWalk (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (le
       let previous ← chainWalk parameter lay tree leaf chainIdx start steps value
       if hstep : start + steps < chainLength - 1 then
         tweakableHash parameter (.chain lay tree leaf chainIdx ⟨start + steps, hstep⟩)
-          (bytesLE 16 previous)
+          (bytesLE hashBytes previous)
       else
         pure 0
 
@@ -728,7 +1113,7 @@ def recoverChain (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) 
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
-  (List.ofFn endpoints).flatMap (bytesLE 16)
+  (List.ofFn endpoints).flatMap (bytesLE hashBytes)
 
 /-- The one-time leaf: the hash of the `v` chain ends (`wots_leaf_hash`). -/
 def leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
@@ -737,19 +1122,19 @@ def leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (lea
 
 /-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
-  bytesLE 16 left ++ bytesLE 16 right
+  bytesLE hashBytes left ++ bytesLE hashBytes right
 
 /-- `root_0 || ... || root_{k-1}`, what `T_k` hashes: the roots of the `k` FORS trees. -/
 def rootsPayload (roots : FTree → Digest) : HashInput :=
-  (List.ofFn roots).flatMap (bytesLE 16)
+  (List.ofFn roots).flatMap (bytesLE hashBytes)
 
-/-- The message a layer's WOTS+C key signs, as bytes: the 16-byte FORS key at the bottom layer, the
-16-byte root of the tree below at a layer above. -/
-def rootPayload (root : Digest) : HashInput := bytesLE 16 root
+/-- The message a layer's WOTS+C key signs, as bytes: the `n`-byte FORS key at the bottom layer, the
+`n`-byte root of the tree below at a layer above. -/
+def rootPayload (root : Digest) : HashInput := bytesLE hashBytes root
 
 /-- `Enc(P, e, M, c)`: hash the message, then the counter (big-endian), under the leaf's encoding
 tweak, and decode. There is no message hash: the counter falls in the last block of this one
-(`P || ADRS || M || BE32(c)`, 68 bytes, at every layer). -/
+(`P || ADRS || M || BE32(c)`, `2 n + 36` bytes, at every layer). -/
 def encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (counter : Counter) : m (Option Encoding) := do
   let digest ← tweakableHash parameter (.encoding lay tree leaf)
@@ -785,7 +1170,7 @@ def treeFold (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (lea
 /-- A FORS leaf: the hash of its secret. -/
 def forsLeafHash (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (secret : Digest) : m Digest :=
-  tweakableHash parameter (.forsLeaf index κ leaf) (bytesLE 16 secret)
+  tweakableHash parameter (.forsLeaf index κ leaf) (bytesLE hashBytes secret)
 
 /-- Fold a FORS leaf and a path over `levels` levels. -/
 def forsFold (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
@@ -891,7 +1276,7 @@ def signaturePath (signature : Signature) (lay : Layer) (level : Nat) : Digest :
   if hlevel : level < layerHeight lay then (signature.layers lay).path ⟨level, hlevel⟩ else 0
 
 /-- The walk up the layers: `remaining + 1` enters at layer `remaining`, whose WOTS+C key signs
-`message` (the FORS key at the bottom layer, the root of the tree below above it, 16 bytes each); the
+`message` (the FORS key at the bottom layer, the root of the tree below above it, `n` bytes each); the
 fold of the top layer is the value compared against the public root. -/
 def verifyLayers (parameter : PublicParameter) (index : Index) (signature : Signature) :
     Nat → HashInput → m (Option Digest)
@@ -973,18 +1358,19 @@ def keptPosition (parameter : PublicParameter) (lay : Layer) : Nat :=
 
 end Pruning
 
-/-- One seed derivation (FIPS 205's `PRF`), its first 16 bytes: a surrogate. -/
+/-- One seed derivation (FIPS 205's `PRF`), its first `n` bytes: a surrogate. -/
 def deriveKey {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m Digest := do
   return truncateHash (← Concrete.oracleHash (keygenHashInput parameter domain seed))
 
-/-- One seed derivation, all 32 bytes: the starts of two chains of a one-time key, or the secrets of
-two sibling FORS leaves, are its two halves. -/
+/-- One seed derivation, all 32 bytes. At 16 bytes the starts of two chains of a one-time key, or the
+secrets of two sibling FORS leaves, are its two halves; at 20 and 24 bytes its first `n` bytes are one
+chain start or one secret (`hashHalf`). -/
 def deriveOutput {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m HashOutput :=
   Concrete.oracleHash (keygenHashInput parameter domain seed)
 
-/-- `P = Trunc16(H(tag || S || 0))`, the public parameter (FIPS 205's `PK.seed`). -/
+/-- `P`, the first `n` bytes of `H(tag || S || 0)`: the public parameter (FIPS 205's `PK.seed`). -/
 def deriveParameter {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (seed : MasterSeed) : m PublicParameter := do
   return truncateHash (← Concrete.oracleHash (seedHashInput seed 0))
@@ -995,11 +1381,12 @@ def derivePrf {m : Type → Type} [Monad m] [HasQuery HashSpec m]
   Concrete.oracleHash (seedHashInput seed 1)
 
 /-- The step of a randomizer walk: its lowest bit is set, so the walk `R0 + i * step` does not come
-back before `2^128` attempts. -/
+back before `2^digestBits` attempts. -/
 def walkStep (half : Randomness) : Randomness := half ||| 1#digestBits
 
-/-- One hash per message, `PRF_msg(SK.prf, P, M')`: its first 16 bytes are the base randomizer `R0`
-(leanVM's randomizer), its last 16 bytes give the step of the walk. -/
+/-- One hash per message, `PRF_msg(SK.prf, P, M')`: its first `n` bytes are the base randomizer `R0`
+(leanVM's randomizer), its last `32 - n` bytes, zero-extended to `n` bytes, give the step of the walk
+(`upperHash`: at 16 bytes the second half of the output). -/
 def deriveRandomizer {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) : m (Randomness × Randomness) := do
@@ -1024,8 +1411,9 @@ structure SecretKey where
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- `wots_secrets`: the starts of the `v` chains of the one-time key at a leaf, from `v / 2` seed
-derivations. Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
+/-- `wots_secrets`: the starts of the `v` chains of the one-time key at a leaf. At 16 bytes, from
+`v / 2` seed derivations: chains `2t` and `2t + 1` start at the two halves of derivation `t`. At 20 and
+24 bytes, from `v` derivations, one per chain. -/
 def otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) : m (ChainIndex → Digest) := do
   let outputs ← sequenceFin fun pair : ChainPair => deriveOutput parameter (.ots lay tree leaf pair) seed
@@ -1112,34 +1500,43 @@ open Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- The secret of one FORS leaf (FIPS 205's `fors_skGen`, two per derivation): the half of its
-parity of the derivation of its pair of sibling leaves, the first 16 bytes for leaf `2u`, the last 16
-for leaf `2u + 1`. -/
+/-- The secret of one FORS leaf (FIPS 205's `fors_skGen`). At 16 bytes, two per derivation: the half
+of its parity of the derivation of its pair of sibling leaves, the first 16 bytes for leaf `2u`, the
+last 16 for leaf `2u + 1`. At 20 and 24 bytes, the first `n` bytes of the leaf's own derivation. -/
 def forsSecret (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (seed : MasterSeed) : m Digest := do
   let output ← deriveOutput parameter (.fors index κ (leafPair leaf)) seed
   return hashHalf leaf.val output
 
 /-- A node of a FORS tree at tree level `level` (FIPS 205's `fors_node`): a leaf hashes its secret,
-and a node at height 1 derives the secrets of its two leaves once, from the derivation of their
-pair. -/
+and at 16 bytes a node at height 1 derives the secrets of its two leaves once, from the derivation
+of their pair (at 20 and 24 bytes each leaf has its own derivation). -/
 def forsNode (parameter : PublicParameter) (index : Index) (κ : FTree) (seed : MasterSeed) :
     Nat → Nat → m Digest
   | 0, node => do
       let leaf : FLeaf := ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
       let secret ← forsSecret parameter index κ leaf seed
       forsLeafHash parameter index κ leaf secret
-  | 1, node => do
-      let output ← deriveOutput parameter (.fors index κ (pairOfNat node)) seed
-      let left ← forsLeafHash parameter index κ
-        ⟨2 * node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (truncateHash output)
-      let right ← forsLeafHash parameter index κ
-        ⟨(2 * node + 1) % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (upperHash output)
-      if hlevel : 0 < forsHeight then
-        tweakableHash parameter (.forsNode index κ ⟨0, hlevel⟩
-          ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) (nodePayload left right)
-      else
-        pure 0
+  | 1, node =>
+      if secretsPerHash = 2 then do
+        let output ← deriveOutput parameter (.fors index κ (pairOfNat node)) seed
+        let left ← forsLeafHash parameter index κ
+          ⟨2 * node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (truncateHash output)
+        let right ← forsLeafHash parameter index κ
+          ⟨(2 * node + 1) % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ (upperHash output)
+        if hlevel : 0 < forsHeight then
+          tweakableHash parameter (.forsNode index κ ⟨0, hlevel⟩
+            ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) (nodePayload left right)
+        else
+          pure 0
+      else do
+        let left ← forsNode parameter index κ seed 0 (2 * node)
+        let right ← forsNode parameter index κ seed 0 (2 * node + 1)
+        if hlevel : 0 < forsHeight then
+          tweakableHash parameter (.forsNode index κ ⟨0, hlevel⟩
+            ⟨node % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) (nodePayload left right)
+        else
+          pure 0
   | level + 2, node => do
       let left ← forsNode parameter index κ seed (level + 1) (2 * node)
       let right ← forsNode parameter index κ seed (level + 1) (2 * node + 1)
@@ -1158,14 +1555,22 @@ def forsKey (parameter : PublicParameter) (index : Index) (seed : MasterSeed) : 
 def siblingLeaf (leaf : FLeaf) : FLeaf :=
   ⟨Nat.xor leaf.val 1 % 2 ^ forsHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
 
+/-- The sibling at height 0 of an opened leaf, `output` being the derivation of the leaf. At 16 bytes
+that derivation gives the sibling's secret too (its other half), which is hashed; at 20 and 24 bytes
+the sibling leaf is derived and hashed on its own (`forsNode` at height 0). -/
+def forsSibling (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
+    (seed : MasterSeed) (output : HashOutput) : m Digest :=
+  if secretsPerHash = 2 then
+    forsLeafHash parameter index κ (siblingLeaf leaf) (hashHalf (siblingLeaf leaf).val output)
+  else forsNode parameter index κ seed 0 (siblingLeaf leaf).val
+
 /-- The opening of one tree at a leaf (FIPS 205's `fors_sign`): the secret and the sibling at every
-height `0 .. a - 1`, the last one the other child of the root. One derivation gives the secret and
-its sibling's, whose hash is the sibling at height 0. -/
+height `0 .. a - 1`, the last one the other child of the root. The sibling at height 0 is
+`forsSibling`: at 16 bytes one derivation gives the secret and its sibling's. -/
 def treeOpen (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (seed : MasterSeed) : m TreeOpening := do
   let output ← deriveOutput parameter (.fors index κ (leafPair leaf)) seed
-  let sibling ← forsLeafHash parameter index κ (siblingLeaf leaf)
-    (hashHalf (siblingLeaf leaf).val output)
+  let sibling ← forsSibling parameter index κ leaf seed output
   let path ← sequenceFin fun level : Fin forsHeight =>
     if level.val = 0 then pure sibling
     else forsNode parameter index κ seed level.val (Nat.xor (leaf.val / 2 ^ level.val) 1)
@@ -1257,5 +1662,20 @@ example : Params := Params.compactPruned (h := 28) (b := 28) (k := 16) (a := 13)
 example : Params := Params.compactLayered (h := 26) (d := 3) (ℓ := 8) (k := 13) (a := 11) (N := 17_950_000)
 example : Params :=
   Params.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 21) (a := 11) (N := 6_122_000_000)
+
+/-! ### The shapes at 20 and 24 bytes
+
+The constructors of the two larger hash sizes accept the shapes of their levels: pruned keys of 32 and
+39 trees of height 10, compact pruned keys of trees of height 12, three layers, and the four layers
+`10 + 6 + 6 + 6` of the compact keys of the longest lifetimes. -/
+
+example : Params := Params.pruned20 (h := 28) (b := 20) (k := 32) (a := 10) (N := 1)
+example : Params := Params.layered20 (h := 28) (d := 3) (ℓ := 8) (k := 32) (a := 10) (N := 1)
+example : Params := Params.compactPruned20 (h := 28) (b := 28) (k := 22) (a := 12) (N := 1)
+example : Params := Params.compactLayered20 (h := 28) (d := 4) (ℓ := 6) (k := 26) (a := 11) (N := 1)
+example : Params := Params.pruned24 (h := 28) (b := 12) (k := 39) (a := 10) (N := 1)
+example : Params := Params.layered24 (h := 26) (d := 3) (ℓ := 8) (k := 31) (a := 10) (N := 1)
+example : Params := Params.compactPruned24 (h := 28) (b := 28) (k := 27) (a := 12) (N := 1)
+example : Params := Params.compactLayered24 (h := 28) (d := 4) (ℓ := 6) (k := 32) (a := 11) (N := 1)
 
 end FORS

@@ -10,8 +10,10 @@ Generic facts about a uniform table `g : D → R` on a finite type:
   independent uniform `u : J → R` leaves it uniform;
 * `probEvent_point`: one entry of a uniform table is uniform;
 * `probEvent_fresh_pair`: two entries of a set `A`, chosen by reading `g` only outside `A`,
-  collide in their first 16 bytes with probability at most `2^-128` when they differ.
--/
+  collide in their first `n` bytes with probability at most `2^-D` when they differ.
+
+In the comments of this file `n` is `hashBytes`, the bytes of a hash value (16, 20 or 24), and `D = 8 n` is
+`digestBits`, its bits. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -48,7 +50,7 @@ theorem overwrite_overwrite {ι : J → D} (hι : Function.Injective ι) (target
     · obtain ⟨j, rfl⟩ := hd
       rw [overwrite_apply hι]
       rfl
-    · push_neg at hd
+    · push Not at hd
       rw [overwrite_apply_of_not _ _ hd, ← h, overwrite_apply_of_not _ _ hd]
   · funext j
     rw [Function.comp_apply, ← h, overwrite_apply hι]
@@ -73,7 +75,7 @@ theorem card_overwrite_fiber {ι : J → D} (hι : Function.Injective ι) (targe
       · obtain ⟨j, rfl⟩ := hd
         rw [overwrite_apply hι]
         rfl
-      · push_neg at hd
+      · push Not at hd
         rw [overwrite_apply_of_not _ _ hd, overwrite_apply_of_not _ _ hd]
   rw [himage, Finset.card_image_of_injective, Finset.card_univ]
   intro v v' h
@@ -160,13 +162,13 @@ theorem probEvent_point (a : D) (event : R → Prop) :
 
 end Point
 
-theorem card_digest : Fintype.card Digest = 2 ^ 128 := by
+theorem card_digest : Fintype.card Digest = 2 ^ digestBits := by
   simp [digestBits]
 
-/-- A uniform output hits a given digest in its first 16 bytes with probability `2^-128`. -/
+/-- A uniform output hits a given digest in its first `n` bytes with probability `2^-D`. -/
 theorem probEvent_truncate_eq (c : Digest) :
     Pr[fun u : HashOutput => truncateHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
-      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   have h := probEvent_uniform_truncateHash_mem ({c} : Finset Digest)
   rw [Finset.card_singleton, card_digest] at h
   calc Pr[fun u : HashOutput => truncateHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)]
@@ -175,15 +177,16 @@ theorem probEvent_truncate_eq (c : Digest) :
         probEvent_congr' (fun u _ => Finset.mem_singleton.symm) rfl
     _ = _ := by rw [h, Nat.cast_one, one_div, Nat.cast_pow, Nat.cast_ofNat]
 
-/-- A uniform output hits a given digest in its second 16 bytes with probability `2^-128`. -/
-theorem probEvent_upper_eq (c : Digest) :
+/-- At 16 bytes a uniform output hits a given digest in its second half with probability `2^-D`. -/
+theorem probEvent_upper_eq (hD : digestBits = 128) (c : Digest) :
     Pr[fun u : HashOutput => upperHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
-      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   have huni : 𝒟[upperHash <$> ($ᵗ HashOutput : ProbComp HashOutput)] =
       𝒟[($ᵗ Digest : ProbComp Digest)] := by
     change 𝒟[(fun output : HashOutput => output.extractLsb' digestBits digestBits) <$>
       ($ᵗ HashOutput : ProbComp HashOutput)] = _
-    exact evalDist_hashOutput_extractAt_uniform (offset := digestBits) (width := digestBits) (by decide)
+    exact evalDist_hashOutput_extractAt_uniform (offset := digestBits) (width := digestBits)
+      (by rw [hD]; decide)
   calc Pr[fun u : HashOutput => upperHash u = c | ($ᵗ HashOutput : ProbComp HashOutput)]
       = Pr[fun d : Digest => d ∈ ({c} : Finset Digest) |
           upperHash <$> ($ᵗ HashOutput : ProbComp HashOutput)] := by
@@ -196,24 +199,27 @@ theorem probEvent_upper_eq (c : Digest) :
           Nat.cast_one, one_div, Nat.cast_pow, Nat.cast_ofNat]
 
 /-- A uniform output hits a given digest in the half that starts chain `n` with probability
-`2^-128`. -/
+`2^-D`. -/
 theorem probEvent_hashHalf_eq (n : Nat) (c : Digest) :
     Pr[fun u : HashOutput => hashHalf n u = c | ($ᵗ HashOutput : ProbComp HashOutput)] =
-      (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   unfold hashHalf
   split
   · exact probEvent_truncate_eq c
-  · exact probEvent_upper_eq c
+  · rename_i hn
+    rcases secretsPerHash_cases with ⟨-, hD, -⟩ | ⟨-, -, hs⟩
+    · exact probEvent_upper_eq hD c
+    · exact absurd (by rw [hs]; exact Nat.mod_one n) hn
 
 section Pair
 
 variable {D : Type} [DecidableEq D] [Fintype D] [SampleableType (D → HashOutput)]
 
-/-- Two given entries of a uniform table collide in their first 16 bytes with probability at most
-`2^-128`. -/
+/-- Two given entries of a uniform table collide in their first `n` bytes with probability at most
+`2^-D`. -/
 theorem probEvent_pair_le {a b : D} (hab : a ≠ b) :
     Pr[fun g : D → HashOutput => truncateHash (g a) = truncateHash (g b) |
-      ($ᵗ (D → HashOutput) : ProbComp (D → HashOutput))] ≤ (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      ($ᵗ (D → HashOutput) : ProbComp (D → HashOutput))] ≤ (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   have h := OracleComp.evalDist_uniformSample_bind_update_map (D := D) (R := HashOutput) a
     (fun g => (g a, g b))
   simp only [Function.update_self, Function.update_of_ne (Ne.symm hab)] at h
@@ -233,13 +239,13 @@ theorem probEvent_pair_le {a b : D} (hab : a ≠ b) :
     (probEvent_truncate_eq (truncateHash (g b))))
 
 /-- Two entries of a set `A`, each chosen by reading the table only outside `A`, collide in
-their first 16 bytes, while different, with probability at most `2^-128`. -/
+their first `n` bytes, while different, with probability at most `2^-D`. -/
 theorem probEvent_fresh_pair (A : D → Prop) (X Y : (D → HashOutput) → D)
     (hX : ∀ g, A (X g)) (hY : ∀ g, A (Y g))
     (hXdep : ∀ g g', (∀ d, ¬A d → g d = g' d) → X g = X g')
     (hYdep : ∀ g g', (∀ d, ¬A d → g d = g' d) → Y g = Y g') :
     Pr[fun g : D → HashOutput => X g ≠ Y g ∧ truncateHash (g (X g)) = truncateHash (g (Y g)) |
-      ($ᵗ (D → HashOutput) : ProbComp (D → HashOutput))] ≤ (2 ^ 128 : ℝ≥0∞)⁻¹ := by
+      ($ᵗ (D → HashOutput) : ProbComp (D → HashOutput))] ≤ (2 ^ digestBits : ℝ≥0∞)⁻¹ := by
   classical
   letI : SampleableType ({d // A d} → HashOutput) := SampleableType.ofFintype _
   have hι : Function.Injective (Subtype.val : {d // A d} → D) := Subtype.val_injective

@@ -94,6 +94,7 @@ theorem seedHashInput_ne_tweakable (seed : MasterSeed) (domain : UInt8) (paramet
   intro h
   have := congrArg List.length h
   rw [seedHashInput_length, tweakableHashInput_length'] at this
+  have := hashBytes_ge
   omega
 
 theorem preparedCache_parameter (material : Material) (seed : MasterSeed) (prf : HashOutput)

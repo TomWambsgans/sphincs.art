@@ -4,7 +4,7 @@ import FORS.SWRoute.NumericFacts
 Each step compares the budget before a query, `budgetE e p (r + 1) = ((1 - h) v)^e`, with the
 expected budget after it, `budgetE e' (p + 1) r = v^e'`, where `h = 1 / (N - p)` is the probe hazard
 and `v = (N - p - 1 - r) / (N - p - 1)`. The real forms come first (abstract in `h, ν, v`), then the
-budget forms under `SWNumeric` at `x = T / 2^128` with `p + r + 1 ≤ T`. The margins use the exact
+budget forms under `SWNumeric` at `x = T / 2^D` with `p + r + 1 ≤ T`. The margins use the exact
 facts `ν ≤ h ≤ x` and `(1 - v) / v ≤ (T - p - 1) / (N - T)`. -/
 
 open ENNReal
@@ -118,6 +118,7 @@ theorem swR6_real {ρ hz ν v : ℝ} (hρ1 : 1 ≤ ρ) (hρ2 : ρ ≤ 2) (hz1 : 
 /-! ### The probe hazard and the base after a probe -/
 
 variable [Params]
+variable [Digest128]
 
 /-- The probe hazard `h = 1 / (N - p)`. -/
 noncomputable def swHz (p : ℕ) : ℝ := 1 / (spaceReal - p)
@@ -129,14 +130,14 @@ theorem probeFactor_eq_swHz (p : ℕ) : probeFactor p = ENNReal.ofReal (1 - swHz
 
 theorem budgetE_succ_eq_swV (e : ℝ) (p r : ℕ) : budgetE e (p + 1) r = ENNReal.ofReal (swV p r ^ e) := rfl
 
-theorem sw_spaceReal : spaceReal = 2 ^ 128 := rfl
+theorem sw_spaceReal : spaceReal = 2 ^ digestBits := rfl
 
 section Facts
 
-variable {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) {p r : ℕ} (hle : p + r + 1 ≤ T)
+variable {ρ β δ cU : ℝ} {T : ℕ} (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) {p r : ℕ} (hle : p + r + 1 ≤ T)
 include h hle
 
-theorem sw_T_le : (T : ℝ) ≤ 2 ^ 128 / 8 := by
+theorem sw_T_le : (T : ℝ) ≤ 2 ^ digestBits / 8 := by
   have h8 := h.x8
   rw [div_le_iff₀ (by positivity)] at h8
   linarith
@@ -149,7 +150,7 @@ theorem sw_hreal : (p : ℝ) + r + 1 ≤ T := by exact_mod_cast hle
 
 theorem sw_lt : (p + r + 1 : ℝ) < spaceReal := by
   have := sw_T_le h hle; have := sw_hreal h hle
-  rw [sw_spaceReal]; linarith [(by positivity : (0 : ℝ) < 2 ^ 128)]
+  rw [sw_spaceReal]; linarith [(by positivity : (0 : ℝ) < 2 ^ digestBits)]
 
 theorem swHz_pos : 0 < swHz p := by
   have := sw_lt h hle
@@ -157,13 +158,13 @@ theorem swHz_pos : 0 < swHz p := by
   have : 0 < spaceReal - p := by linarith [(Nat.cast_nonneg r : (0 : ℝ) ≤ r)]
   positivity
 
-theorem nu_le_swHz : 1 / (2 : ℝ) ^ 128 ≤ swHz p := by
+theorem nu_le_swHz : 1 / (2 : ℝ) ^ digestBits ≤ swHz p := by
   have := sw_lt h hle
   unfold swHz
   have : 0 < spaceReal - p := by linarith [(Nat.cast_nonneg r : (0 : ℝ) ≤ r)]
   exact one_div_le_one_div_of_le this (by rw [← sw_spaceReal]; linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)])
 
-theorem swHz_le_x : swHz p ≤ (T : ℝ) / 2 ^ 128 := by
+theorem swHz_le_x : swHz p ≤ (T : ℝ) / 2 ^ digestBits := by
   have hT := sw_hreal h hle
   have hlt := sw_lt h hle
   have hr : (0 : ℝ) ≤ r := Nat.cast_nonneg r
@@ -177,10 +178,10 @@ theorem swHz_le_x : swHz p ≤ (T : ℝ) / 2 ^ 128 := by
 theorem swHz_lt_one : swHz p < 1 := by
   have := swHz_le_x h hle; have := h.x8; linarith
 
-theorem nu_le_x : 1 / (2 : ℝ) ^ 128 ≤ (T : ℝ) / 2 ^ 128 :=
+theorem nu_le_x : 1 / (2 : ℝ) ^ digestBits ≤ (T : ℝ) / 2 ^ digestBits :=
   div_le_div_of_nonneg_right (sw_one_le_T h hle) (by positivity)
 
-theorem swV_ge : 1 - (T : ℝ) / 2 ^ 128 ≤ swV p r := by
+theorem swV_ge : 1 - (T : ℝ) / 2 ^ digestBits ≤ swV p r := by
   have hlt := sw_lt h hle
   exact budgetE_base_ge (probes := p + 1) (remaining := r) (by omega)
     (by rw [sw_spaceReal]; linarith [sw_T_le h hle])
@@ -196,14 +197,14 @@ theorem swV_seven_eighths : 7 / 8 ≤ swV p r := by
   have := swV_ge h hle; have := h.x8; linarith
 
 /-- `(1 - v) / v ≤ x / (1 - x)`. -/
-theorem swV_ratio_le : (1 - swV p r) / swV p r ≤ (T : ℝ) / 2 ^ 128 / (1 - (T : ℝ) / 2 ^ 128) := by
+theorem swV_ratio_le : (1 - swV p r) / swV p r ≤ (T : ℝ) / 2 ^ digestBits / (1 - (T : ℝ) / 2 ^ digestBits) := by
   have hv := swV_ge h hle; have hv0 := swV_pos h hle; have h8 := h.x8; have hx0 := h.x0
   rw [div_le_div_iff₀ hv0 (by linarith)]
   nlinarith
 
 /-- **The exact marker margin** behind R1: `4032 ν (2 - ρ) (1 - v) / v ≤ (ρ - 1) h (1 - h)`. -/
 theorem sw_jump_exact :
-    4032 * (1 / 2 ^ 128) * ((2 - ρ) * (1 - swV p r) / swV p r) ≤ (ρ - 1) * swHz p * (1 - swHz p) := by
+    4032 * (1 / 2 ^ digestBits) * ((2 - ρ) * (1 - swV p r) / swV p r) ≤ (ρ - 1) * swHz p * (1 - swHz p) := by
   have hT := sw_hreal h hle
   have hT1 := sw_one_le_T h hle
   have hTN := sw_T_le h hle
@@ -211,7 +212,7 @@ theorem sw_jump_exact :
   have hp : (0 : ℝ) ≤ p := Nat.cast_nonneg p
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   set N : ℝ := spaceReal with hN
-  have hN' : N = 2 ^ 128 := rfl
+  have hN' : N = 2 ^ digestBits := rfl
   have hNpos : 0 < N := spaceReal_pos
   have hNT : 0 < N - T := by rw [hN']; linarith
   -- (1 - v) / v = r / (N - p - 1 - r)
@@ -271,10 +272,10 @@ theorem budgetE_probe_sw {e : ℝ} (he : 0 ≤ e) :
     ENNReal.ofReal_rpow_of_nonneg hg he, ← ENNReal.ofReal_mul (Real.rpow_nonneg hg e)]
 
 /-- The cover coefficient is small: `cU ≤ (1 - x)^2 (1 - 2x)` (from `e3` with `ρ ≤ 2`). -/
-theorem cU_le_e3 : cU ≤ (1 - (T : ℝ) / 2 ^ 128) ^ 2 * (1 - 2 * ((T : ℝ) / 2 ^ 128)) := by
+theorem cU_le_e3 : cU ≤ (1 - (T : ℝ) / 2 ^ digestBits) ^ 2 * (1 - 2 * ((T : ℝ) / 2 ^ digestBits)) := by
   have e := h.e3
   have hy := h.one_sub_x_pos; have hx0 := h.x0; have hρ2 := h.high
-  set x := (T : ℝ) / 2 ^ 128
+  set x := (T : ℝ) / 2 ^ digestBits
   have hy3 : 0 < (1 - x) ^ 3 := by positivity
   have h1 : cU / (1 - x) ^ 3 ≤ (ρ - 1) - (3 - ρ) * x / (1 - x) := by linarith
   have h2 : (3 - ρ) * x / (1 - x) ≥ x / (1 - x) := by
@@ -294,32 +295,37 @@ section Requests
 
 variable {ρ β δ cU : ℝ} {T : ℕ}
 
+/-- One digest value has probability at most one. -/
+theorem inv_space_le_one : (1 : ℝ) / 2 ^ digestBits ≤ 1 := by
+  rw [div_le_one (by positivity)]
+  exact one_le_pow₀ (by norm_num)
+
 /-- **R1** (an encoding, unarmed: first-order factor `1 - ν`, markers `≤ 4032 ν` jump `ρ → 2`). -/
-theorem swR1 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    budgetE ρ p (r + 1) + ENNReal.ofReal (4032 / 2 ^ 128) * budgetE ρ (p + 1) r ≤
-      ENNReal.ofReal (1 - 1 / 2 ^ 128) * budgetE ρ (p + 1) r +
-        ENNReal.ofReal (4032 / 2 ^ 128) * budgetE 2 (p + 1) r := by
+theorem swR1 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
+    budgetE ρ p (r + 1) + ENNReal.ofReal (4032 / 2 ^ digestBits) * budgetE ρ (p + 1) r ≤
+      ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * budgetE ρ (p + 1) r +
+        ENNReal.ofReal (4032 / 2 ^ digestBits) * budgetE 2 (p + 1) r := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have hv0 := swV_pos h hle
   have key := swR1_real hρ1 hρ2 (swHz_lt_one h hle).le (by positivity) (nu_le_swHz h hle) hv0
     (sw_jump_exact h hle)
   rw [budgetE_probe_sw h hle (by linarith), budgetE_succ_eq_swV, budgetE_succ_eq_swV,
-    ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by norm_num),
+    ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (sub_nonneg.2 inv_space_le_one),
     ← ENNReal.ofReal_mul (by positivity),
     ← ENNReal.ofReal_add (mul_nonneg (Real.rpow_nonneg (by linarith [swHz_lt_one h hle]) _)
       (Real.rpow_nonneg hv0.le _)) (mul_nonneg (by positivity) (Real.rpow_nonneg hv0.le _)),
-    ← ENNReal.ofReal_add (mul_nonneg (by norm_num) (Real.rpow_nonneg hv0.le _))
+    ← ENNReal.ofReal_add (mul_nonneg (sub_nonneg.2 inv_space_le_one) (Real.rpow_nonneg hv0.le _))
       (mul_nonneg (by positivity) (Real.rpow_nonneg hv0.le _))]
   apply ENNReal.ofReal_le_ofReal
-  have e1 : (4032 : ℝ) / 2 ^ 128 = 4032 * (1 / 2 ^ 128) := by ring
+  have e1 : (4032 : ℝ) / 2 ^ digestBits = 4032 * (1 / 2 ^ digestBits) := by ring
   rw [e1]
   linarith
 
 /-- **R2** (a chain step one below the word, unarmed: a guess, a contact `ν` jumping `ρ → 66`). -/
-theorem swR2 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    budgetE ρ p (r + 1) + probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE ρ (p + 1) r ≤
+theorem swR2 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
+    budgetE ρ p (r + 1) + probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE ρ (p + 1) r ≤
       probeFactor p * budgetE ρ (p + 1) r +
-        probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE 66 (p + 1) r := by
+        probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE 66 (p + 1) r := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have hv0 := swV_pos h hle
   have hg : 0 ≤ 1 - swHz p := by linarith [swHz_lt_one h hle]
@@ -335,11 +341,11 @@ theorem swR2 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   exact ENNReal.ofReal_le_ofReal key
 
 /-- **R3** (a FORS leaf query, unarmed: a guess, a contact `ν` jumping `ρ → 3`, the payment `cU`). -/
-theorem swR3 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    budgetE ρ p (r + 1) + ENNReal.ofReal (cU / 2 ^ 128) +
-        probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE ρ (p + 1) r ≤
+theorem swR3 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
+    budgetE ρ p (r + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) +
+        probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE ρ (p + 1) r ≤
       probeFactor p * budgetE ρ (p + 1) r +
-        probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE 3 (p + 1) r := by
+        probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE 3 (p + 1) r := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have hv0 := swV_pos h hle
   have hv := swV_ge h hle
@@ -347,7 +353,7 @@ theorem swR3 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   have hg : 0 ≤ 1 - swHz p := by linarith [swHz_lt_one h hle]
   have hy := h.one_sub_x_pos; have hx0 := h.x0
   have hq := swV_ratio_le h hle
-  set x := (T : ℝ) / 2 ^ 128 with hx
+  set x := (T : ℝ) / 2 ^ digestBits with hx
   set v := swV p r
   set hz := swHz p
   -- the contact condition at `v` from `e3` at `x`
@@ -383,16 +389,16 @@ theorem swR3 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
     ← ENNReal.ofReal_add (mul_nonneg hg (Real.rpow_nonneg hv0.le _))
       (mul_nonneg (mul_nonneg hg (by positivity)) (Real.rpow_nonneg hv0.le _))]
   apply ENNReal.ofReal_le_ofReal
-  have e1 : cU / 2 ^ 128 = cU * (1 / 2 ^ 128) := by ring
+  have e1 : cU / 2 ^ digestBits = cU * (1 / 2 ^ digestBits) := by ring
   rw [e1]
   linarith
 
 /-- **R4** (a FORS leaf query, armed at `2`: a guess, a contact jumping `2 → 3`, the payment `cU`). -/
-theorem swR4 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
-    budgetE 2 p (r + 1) + ENNReal.ofReal (cU / 2 ^ 128) +
-        probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE 2 (p + 1) r ≤
+theorem swR4 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
+    budgetE 2 p (r + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) +
+        probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE 2 (p + 1) r ≤
       probeFactor p * budgetE 2 (p + 1) r +
-        probeFactor p * ENNReal.ofReal (1 / 2 ^ 128) * budgetE 3 (p + 1) r := by
+        probeFactor p * ENNReal.ofReal (1 / 2 ^ digestBits) * budgetE 3 (p + 1) r := by
   have hv0 := swV_pos h hle
   have hv := swV_ge h hle
   have hzx := swHz_le_x h hle
@@ -400,12 +406,12 @@ theorem swR4 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   have hy := h.one_sub_x_pos; have hx0 := h.x0
   have hcU := cU_le_e3 h hle
   have hcU0 := h.cU0
-  have ν0 : (0 : ℝ) ≤ 1 / 2 ^ 128 := by positivity
+  have ν0 : (0 : ℝ) ≤ 1 / 2 ^ digestBits := by positivity
   have hc : cU ≤ (1 - swHz p) * swV p r ^ 3 := by
     clear h
     generalize swV p r = v at *
     generalize swHz p = hz at *
-    generalize (T : ℝ) / 2 ^ 128 = x at *
+    generalize (T : ℝ) / 2 ^ digestBits = x at *
     have h1 : (1 - x) ^ 2 * (1 - 2 * x) ≤ (1 - x) ^ 4 := by
       have : 1 - 2 * x ≤ (1 - x) ^ 2 := by nlinarith
       calc (1 - x) ^ 2 * (1 - 2 * x) ≤ (1 - x) ^ 2 * (1 - x) ^ 2 :=
@@ -420,10 +426,10 @@ theorem swR4 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   have hv2 : 0 ≤ swV p r ^ 2 := sq_nonneg _
   have hv3 : 0 ≤ swV p r ^ 3 := pow_nonneg hv0.le 3
   have hX : 0 ≤ (1 - swHz p) ^ 2 * swV p r ^ 2 := mul_nonneg (sq_nonneg _) hv2
-  have hY : 0 ≤ cU / 2 ^ 128 := div_nonneg hcU0 (by positivity)
-  have hZ : 0 ≤ (1 - swHz p) * (1 / 2 ^ 128) * swV p r ^ 2 := mul_nonneg (mul_nonneg hg ν0) hv2
+  have hY : 0 ≤ cU / 2 ^ digestBits := div_nonneg hcU0 (by positivity)
+  have hZ : 0 ≤ (1 - swHz p) * (1 / 2 ^ digestBits) * swV p r ^ 2 := mul_nonneg (mul_nonneg hg ν0) hv2
   have hW : 0 ≤ (1 - swHz p) * swV p r ^ 2 := mul_nonneg hg hv2
-  have hU : 0 ≤ (1 - swHz p) * (1 / 2 ^ 128) * swV p r ^ 3 := mul_nonneg (mul_nonneg hg ν0) hv3
+  have hU : 0 ≤ (1 - swHz p) * (1 / 2 ^ digestBits) * swV p r ^ 3 := mul_nonneg (mul_nonneg hg ν0) hv3
   have h3 : (3 : ℝ) = ((3 : ℕ) : ℝ) := by norm_num
   rw [budgetE_probe_sw h hle (e := 2) (by norm_num), budgetE_succ_eq_swV, budgetE_succ_eq_swV,
     probeFactor_eq_swHz]
@@ -432,18 +438,20 @@ theorem swR4 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   simp only [← ENNReal.ofReal_mul hg, ← ENNReal.ofReal_mul (mul_nonneg hg ν0)]
   rw [← ENNReal.ofReal_add hX hY, ← ENNReal.ofReal_add (add_nonneg hX hY) hZ, ← ENNReal.ofReal_add hW hU]
   apply ENNReal.ofReal_le_ofReal
+  have e1 : cU / 2 ^ digestBits = cU * (1 / 2 ^ digestBits) := by ring
+  rw [e1]
   linarith
 
 /-- **R5** (a chain step two below the word: a guess, half a unit of pending credit), at `e = ρ`
 (using `eA`), `e = 2` and `e = 3`. -/
-theorem swR5 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T)
+theorem swR5 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T)
     (e : ℝ) (he : e = ρ ∨ e = 2 ∨ e = 3) :
-    budgetE e p (r + 1) + probeFactor p * ENNReal.ofReal (1 / 2 ^ 129) ≤ probeFactor p * budgetE e (p + 1) r := by
+    budgetE e p (r + 1) + probeFactor p * ENNReal.ofReal (1 / 2 ^ (digestBits + 1)) ≤ probeFactor p * budgetE e (p + 1) r := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have hv0 := swV_pos h hle
   have hg : 0 ≤ 1 - swHz p := by linarith [swHz_lt_one h hle]
   have he0 : 0 ≤ e := by rcases he with rfl | rfl | rfl <;> linarith
-  have key : (1 - swHz p) ^ e * swV p r ^ e + (1 - swHz p) * ((1 / 2 ^ 128) / 2) ≤
+  have key : (1 - swHz p) ^ e * swV p r ^ e + (1 - swHz p) * ((1 / 2 ^ digestBits) / 2) ≤
       (1 - swHz p) * swV p r ^ e := by
     rcases he with rfl | he
     · exact swR5_rho_real hρ1 hρ2 (swHz_lt_one h hle).le (by positivity) (nu_le_swHz h hle) hv0.le
@@ -465,44 +473,44 @@ theorem swR5 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
     ← ENNReal.ofReal_add (mul_nonneg (Real.rpow_nonneg hg _) (Real.rpow_nonneg hv0.le _))
       (mul_nonneg hg (by positivity))]
   apply ENNReal.ofReal_le_ofReal
-  have e1 : (1 : ℝ) / 2 ^ 129 = (1 / 2 ^ 128) / 2 := by norm_num
+  have e1 : (1 : ℝ) / 2 ^ (digestBits + 1) = (1 / 2 ^ digestBits) / 2 := by ring
   rw [e1]
   exact key
 
 /-- **R6** (a chain step one below the word, unarmed, whose payload is an A answer: a guess, a
 contact that kills, half a unit of credit released). -/
-theorem swR6 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
+theorem swR6 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T) :
     budgetE ρ p (r + 1) ≤
-      probeFactor p * ENNReal.ofReal (1 - 1 / 2 ^ 128) * (budgetE ρ (p + 1) r + ENNReal.ofReal (1 / 2 ^ 129)) := by
+      probeFactor p * ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * (budgetE ρ (p + 1) r + ENNReal.ofReal (1 / 2 ^ (digestBits + 1))) := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have hv0 := swV_pos h hle
   have hg : 0 ≤ 1 - swHz p := by linarith [swHz_lt_one h hle]
   have hνx := nu_le_x h hle
-  have hgap : 2 - ρ ≤ (1 - 1 / 2 ^ 128) / 2 := by
+  have hgap : 2 - ρ ≤ (1 - 1 / 2 ^ digestBits) / 2 := by
     have eA := h.eA
     have h8 := h.x8; have hx0 := h.x0
-    set x := (T : ℝ) / 2 ^ 128
+    set x := (T : ℝ) / 2 ^ digestBits
     have hy : 0 < 1 - ρ * x := by nlinarith
     have h1 : (2 - ρ) * (2 * (1 - ρ * x)) ≤ (1 - ρ * x) ^ 2 := by nlinarith [sq_nonneg (ρ * x)]
     have h2 : 2 - ρ ≤ (1 - ρ * x) / 2 := by
       rw [le_div_iff₀ (by norm_num)]
       nlinarith
-    have h3 : 1 / (2 : ℝ) ^ 128 ≤ ρ * x := by nlinarith
+    have h3 : 1 / (2 : ℝ) ^ digestBits ≤ ρ * x := by nlinarith
     linarith
   have key := swR6_real hρ1 hρ2 (swHz_lt_one h hle).le (by positivity) (nu_le_swHz h hle) hv0.le
     (swV_le_one h hle) hgap
   rw [budgetE_probe_sw h hle (by linarith), budgetE_succ_eq_swV, probeFactor_eq_swHz,
     ← ENNReal.ofReal_mul hg, ← ENNReal.ofReal_add (Real.rpow_nonneg hv0.le _) (by positivity),
-    ← ENNReal.ofReal_mul (mul_nonneg hg (by norm_num))]
+    ← ENNReal.ofReal_mul (mul_nonneg hg (sub_nonneg.2 inv_space_le_one))]
   apply ENNReal.ofReal_le_ofReal
-  have e1 : (1 : ℝ) / 2 ^ 129 = (1 / 2 ^ 128) / 2 := by norm_num
+  have e1 : (1 : ℝ) / 2 ^ (digestBits + 1) = (1 / 2 ^ digestBits) / 2 := by ring
   rw [e1]
   exact key
 
 /-- **R7** (a cached FORS leaf query pays `cU` from the digest decrement), at `e = ρ` and `e = 2`. -/
-theorem swR7 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle : p + r + 1 ≤ T)
+theorem swR7 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ digestBits) cU) (p r : ℕ) (hle : p + r + 1 ≤ T)
     (e : ℝ) (he : e = ρ ∨ e = 2) :
-    ENNReal.ofReal (cU / 2 ^ 128) ≤ budgetE e p r - budgetE e p (r + 1) := by
+    ENNReal.ofReal (cU / 2 ^ digestBits) ≤ budgetE e p r - budgetE e p (r + 1) := by
   have hρ1 := h.one_le_rho; have hρ2 := h.high
   have he1 : 1 ≤ e := by rcases he with rfl | rfl <;> linarith
   have he2 : e ≤ 2 := by rcases he with rfl | rfl <;> linarith
@@ -511,7 +519,7 @@ theorem swR7 (h : SWNumeric ρ β δ ((T : ℝ) / 2 ^ 128) cU) (p r : ℕ) (hle 
   apply div_le_div_of_nonneg_right _ (by positivity)
   have hcU := cU_le_e3 h hle
   have hy := h.one_sub_x_pos; have hx0 := h.x0
-  set x := (T : ℝ) / 2 ^ 128
+  set x := (T : ℝ) / 2 ^ digestBits
   have h1 : (1 - x) ^ 2 * (1 - 2 * x) ≤ 1 - x := by
     have : (1 - x) ^ 2 ≤ 1 := by nlinarith
     nlinarith

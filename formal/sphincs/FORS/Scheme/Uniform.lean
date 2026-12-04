@@ -128,7 +128,7 @@ theorem evalDist_truncateHash_uniform :
       𝒟[($ᵗ Digest : ProbComp Digest)] := by
   change 𝒟[(fun output : HashOutput => output.extractLsb' 0 digestBits) <$>
       ($ᵗ HashOutput : ProbComp HashOutput)] = _
-  exact evalDist_hashOutput_extract_uniform (width := digestBits) (by decide)
+  exact evalDist_hashOutput_extract_uniform (width := digestBits) digestBits_le_output
 
 theorem probEvent_uniform_truncateHash_mem (targets : Finset Digest) :
     Pr[fun output : HashOutput => truncateHash output ∈ targets |

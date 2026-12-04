@@ -10,7 +10,8 @@ signer `Seeded.sign` (`Scheme.lean`), whose randomizers are derived from the mas
 seed and the message (a repeated request returns the same signature). Every hash call counts,
 including repeated calls and the calls of the honest parties. The module ends with the forgery
 advantage, the hash-query budget and the security-bits target `SecurityBits P bits`; `Main.lean`
-spells out `SecurityBits P 127` as `Secure127 P` and states it for each configuration `P`.
+spells out `SecurityBits P 127` as `Secure127 P` (and the targets of 100, 159 and 191 bits likewise)
+and states them for each configuration `P`.
 -/
 
 open OracleComp OracleSpec ENNReal

@@ -2,7 +2,7 @@ import FORS.SWRoute.StepsHelp
 import FORS.SWRoute.StepsBudget
 
 /-! **The SW route: a FORS leaf query.** A fresh query whose secret is unknown records its guess;
-its answer is a contact with chance `2^-128`. The contact survives (exponent `3`, and the query
+its answer is a contact with chance `2^-D`. The contact survives (exponent `3`, and the query
 pays the contact coefficient `cU`) when the cell is not a near cell and no contact exists yet;
 otherwise it kills the weight, which the armed exponent pays. A fresh query whose secret is known
 makes an unrecorded contact, which kills. Cached queries and canonical continuations change no
@@ -13,6 +13,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -34,7 +35,7 @@ theorem weightA_eq_weight_of {s : St} (hb : ¬BadP K root s) : weightA K root s 
   weightA_of_not_badR K root (fun h => hb (Or.inr h))
 
 /-- **A fresh FORS leaf query with a guess.** -/
-theorem step_flq_guess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_flq_guess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (f : FIn) (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
     (hx : s.cache (f.input K.p) = none) (hk : s.known f.inC = none) (hle : p + r0 + 1 ≤ total) :
     StepBound K root model ρ β δ cU (flq K f) s flag p (r0 + 1) (p + 1) := by
@@ -143,7 +144,7 @@ theorem step_flq_guess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2
     have hfl' : fl = flag := nextFlag_flq_of_not K root flag s f hnm
     set G : Digest → ℝ≥0∞ := fun t => if t = K.F f.outC then B 3 else B e0 with hG
     have hmean : meanD G + ν * B e0 = B e0 + ν * B 3 := meanD_two _ _ _
-    have hR : budgetE e0 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) + probeFactor p * (ν * B e0) ≤
+    have hR : budgetE e0 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) + probeFactor p * (ν * B e0) ≤
         probeFactor p * meanD G + probeFactor p * (ν * B e0) := by
       rw [← mul_add, hmean]
       by_cases harmd : ArmedS K fl s
@@ -152,8 +153,8 @@ theorem step_flq_guess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2
         have h4 := swR4 hN p r0 hle
         rw [nu_eq_ofReal'] at h4
         rw [he2]
-        calc budgetE 2 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) + probeFactor p * (ν * B 2)
-            = budgetE 2 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) + probeFactor p * ν * budgetE 2 (p + 1) r0 := by
+        calc budgetE 2 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) + probeFactor p * (ν * B 2)
+            = budgetE 2 p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) + probeFactor p * ν * budgetE 2 (p + 1) r0 := by
               rw [mul_assoc]
           _ ≤ probeFactor p * budgetE 2 (p + 1) r0 + probeFactor p * ν * budgetE 3 (p + 1) r0 := h4
           _ = probeFactor p * (B 2 + ν * B 3) := by simp only [hB]; ring
@@ -161,13 +162,13 @@ theorem step_flq_guess {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2
         have h3 := swR3 hN p r0 hle
         rw [nu_eq_ofReal'] at h3
         rw [heρ]
-        calc budgetE ρ p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) + probeFactor p * (ν * B ρ)
-            = budgetE ρ p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ 128) + probeFactor p * ν * budgetE ρ (p + 1) r0 := by
+        calc budgetE ρ p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) + probeFactor p * (ν * B ρ)
+            = budgetE ρ p (r0 + 1) + ENNReal.ofReal (cU / 2 ^ digestBits) + probeFactor p * ν * budgetE ρ (p + 1) r0 := by
               rw [mul_assoc]
           _ ≤ probeFactor p * budgetE ρ (p + 1) r0 + probeFactor p * ν * budgetE 3 (p + 1) r0 := h3
           _ = probeFactor p * (B ρ + ν * B 3) := by simp only [hB]; ring
     refine stepBound_fresh K root model ρ β δ cU s s0 x hcs hx0 flag p r0 (p + 1)
-      (budgetE e0 p (r0 + 1)) (ENNReal.ofReal (cU / 2 ^ 128)) 0 harm ?_ hP ?_
+      (budgetE e0 p (r0 + 1)) (ENNReal.ofReal (cU / 2 ^ digestBits)) 0 harm ?_ hP ?_
     · rw [payF_flq K root hH.digest, payC_flq, if_pos ⟨hk, hnl, hnf, hnw⟩, mul_zero, zero_add]
     · rw [add_zero]
       refine le_trans (finish_guess hW0ge hR (hfinB e0)) ?_

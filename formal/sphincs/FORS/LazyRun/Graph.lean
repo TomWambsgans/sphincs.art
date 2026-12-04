@@ -65,7 +65,7 @@ def candidateActive (parameter : PublicParameter) (address : Address) : Prop :=
   PrunedGraph.active parameter address.position
 
 def input (parameter : PublicParameter) (query : Address × Digest) : HashInput :=
-  tweakableHashInput parameter query.1.position.domain (bytesLE 16 query.2)
+  tweakableHashInput parameter query.1.position.domain (bytesLE hashBytes query.2)
 
 theorem input_injective (parameter : PublicParameter) : Function.Injective (input parameter) := by
   intro left right heq
@@ -101,7 +101,7 @@ theorem parse_input (parameter : PublicParameter) (active : Address → Prop) (q
     parse parameter active (input parameter query) = some query :=
   (parse_some_iff parameter active _ query).mpr ⟨rfl, hactive⟩
 
-/-- A digest call is no row input: those are tweakable inputs with a 16-byte payload. -/
+/-- A digest call is no row input: those are tweakable inputs with a payload of `n` bytes. -/
 theorem parse_digest_none (parameter parameter' : PublicParameter) (active : Address → Prop) (root : Digest)
     (message : Message) (randomness : Randomness) (call : DigestCall) :
     parse parameter active (messageDigestInput parameter' root message randomness call) = none := by
@@ -109,7 +109,7 @@ theorem parse_digest_none (parameter parameter' : PublicParameter) (active : Add
   | none => rfl
   | some query =>
       obtain ⟨heq, -⟩ := (parse_some_iff parameter active _ query).mp hparse
-      exact (messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by simp [bytesLE_length]) heq).elim
+      exact (messageDigestInput_ne_tweakable _ _ _ _ _ _ _ _ (by rw [bytesLE_length]; omega) heq).elim
 
 attribute [local irreducible] parse input Prefix.combine
 

@@ -3,7 +3,7 @@ import FORS.SWRoute.StepsFLQ
 /-! **The SW route: chain steps below the word.** A fresh chain query of a retained key below its
 prepared word, with or without a guess (the factor `g`, at least the probe factor): two steps below
 the word its answer adds half a unit of pending credit and completes a two-edge event only against
-an existing contact; one step below the word it is a contact with chance `2^-128` (exponent `66`
+an existing contact; one step below the word it is a contact with chance `2^-D` (exponent `66`
 when it survives, a kill otherwise); further below it has no event. -/
 
 open OracleComp OracleSpec ENNReal
@@ -11,6 +11,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -103,7 +104,7 @@ theorem contactB_store_of_notB (hx : s.cache x = none) (hi : K.initial x = none)
   exact Set.union_eq_left.2 fun v hv => absurd hv.1 (hB l i v)
 
 theorem marker_store_of_notE (hx : s.cache x = none) (hi : K.initial x = none)
-    (hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) (l : OtsKey) (i : ChainIndex) :
+    (hE : ∀ (l : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr) (l : OtsKey) (i : ChainIndex) :
     K.Marker (s.store x u) l i ↔ K.Marker s l i := by
   rw [K.marker_store u hx hi]
   exact ⟨fun h => h.resolve_right fun ⟨⟨msg, ctr, hlen, he⟩, _⟩ => hE l msg ctr hlen he, Or.inl⟩
@@ -113,7 +114,7 @@ theorem badLeaf_store_A (hx : s.cache x = none) (hi : K.initial x = none) {l : O
     (hA : K.IsA l i x) (l' : OtsKey) (hbad : K.BadLeaf (s.store x u) l') :
     K.BadLeaf s l' ∨ truncateHash u ∈ K.ContactB s l i := by
   have hB : ∀ l i v, ¬K.IsB l i v x := fun l' i' v' hB' => Ctx.isA_not_isB hA hB'
-  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+  have hE : ∀ (l : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
     fun l' msg ctr _ => Ctx.isA_ne_enc hA l' msg ctr
   have hc := contactB_store_of_notB K u hx hi hB
   have hm := marker_store_of_notE K u hx hi hE
@@ -141,7 +142,7 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
   (ρ β δ cU : ℝ)
 
 /-- **A fresh chain query two steps below the word**, with the guess factor `g`. -/
-theorem step_chainA {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_chainA {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
     {l : OtsKey} (hl : Retained K.p l) {i : ChainIndex} {x : HashInput} (hA : K.IsA l i x) (hx : s.cache x = none)
     (gs : List (Coordinate × Digest))
@@ -162,7 +163,7 @@ theorem step_chainA {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     obtain ⟨f, hf⟩ := (isFLQ_ordinary_iff K x).1 h
     exact hnF f hf
   have hB : ∀ l i v, ¬K.IsB l i v x := fun l' i' v' hB' => Ctx.isA_not_isB hA hB'
-  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+  have hE : ∀ (l : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
     fun l' msg ctr _ => Ctx.isA_ne_enc hA l' msg ctr
   set W0 := weight K.tg K.initial s0 with hW0
   have hweight : ∀ u, weight K.tg K.initial (s0.store x u) = W0 := fun u =>
@@ -190,8 +191,8 @@ theorem step_chainA {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     · exact hbr (Or.inr (Or.inr ((nearContact_congr (hfck u) (hnear u) (fun c => Iff.rfl)).1 hn)))
   have hwA : ∀ u, weightA K root (s0.store x u) ≤ W0 := fun u =>
     (weightA_le_weight K root _).trans (le_of_eq (hweight u))
-  have hpay0 : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
+  have hpay0 : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
     rw [payF_ordinary, hH.digest, if_neg hM, payC_of_not K root s _ hnQ]
     simp
   have harm0 : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
@@ -364,7 +365,7 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
   (ρ β δ cU : ℝ)
 
 /-- **A fresh chain query one step below the word**, with the guess factor `g`. -/
-theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
     {l : OtsKey} (hl : Retained K.p l) {i : ChainIndex} {v : Digest} {x : HashInput} (hBx : K.IsB l i v x)
     (hx : s.cache x = none) (gs : List (Coordinate × Digest))
@@ -385,7 +386,7 @@ theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     obtain ⟨f, hf⟩ := (isFLQ_ordinary_iff K x).1 h
     exact hnF f hf
   have hA : ∀ l i, Retained K.p l → ¬K.IsA l i x := fun l' i' _ hA' => Ctx.isA_not_isB hA' hBx
-  have hE : ∀ (l : OtsKey) msg ctr, msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
+  have hE : ∀ (l : OtsKey) (msg : HashInput) ctr, msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr :=
     fun l' msg ctr _ => Ctx.isB_ne_enc hBx l' msg ctr
   set W0 := weight K.tg K.initial s0 with hW0
   have hweight : ∀ u, weight K.tg K.initial (s0.store x u) = W0 := fun u =>
@@ -423,8 +424,8 @@ theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
     rw [add_zero]
     refine mul_le_mul' ?_ (hpendle u)
     exact (weightA_le_weight K root _).trans ((le_of_eq (hweight u)).trans hW0le)
-  have hpay0 : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
+  have hpay0 : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
     rw [payF_ordinary, hH.digest, if_neg hM, payC_of_not K root s _ hnQ]
     simp
   have harm0 : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤
@@ -506,8 +507,8 @@ theorem step_chainB {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
         have := meanD_two (K.front l i) 0 Y
         rw [mul_zero, add_zero] at this
         exact this
-      have hM1 : ENNReal.ofReal (1 - 1 / 2 ^ 128) * Y = M := by
-        have h1 : ENNReal.ofReal (1 - 1 / 2 ^ 128) * Y + ν * Y = Y := by rw [← add_mul, one_sub_nu_add, one_mul]
+      have hM1 : ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * Y = M := by
+        have h1 : ENNReal.ofReal (1 - 1 / 2 ^ digestBits) * Y + ν * Y = Y := by rw [← add_mul, one_sub_nu_add, one_mul]
         have hfin : ν * Y ≠ ⊤ := ENNReal.mul_ne_top ν_ne_top
           (ENNReal.add_ne_top.2 ⟨ENNReal.ofReal_ne_top, ENNReal.div_ne_top ν_ne_top (by norm_num)⟩)
         exact (ENNReal.add_left_inj hfin).1 (h1.trans hMeq.symm)
@@ -611,11 +612,11 @@ variable (K : Ctx) (root : Digest) (model : HiddenRows.Model HashInput HashOutpu
 
 /-- **A fresh untargeted query of no WOTS, FORS leaf or digest shape** (a chain step far below the
 word), with the guess factor `g`. -/
-theorem step_noShape {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_noShape {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s) {x : HashInput}
     (hx : s.cache x = none) (hkind : K.tg.kind x = .none)
     (hA : ∀ l i, Retained K.p l → ¬K.IsA l i x) (hB : ∀ l i v, Retained K.p l → ¬K.IsB l i v x)
-    (hE : ∀ l msg ctr, Retained K.p l → msg.length = 16 → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
+    (hE : ∀ l (msg : HashInput) ctr, Retained K.p l → msg.length = hashBytes → x ≠ Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr)
     (hnF : ∀ f : FIn, x ≠ f.input K.p) (hM : ¬ForsSigner.IsMsgInput x)
     (gs : List (Coordinate × Digest))
     (hcs : costStep model (.inl (.inr (.inl x))) s = readOutside x { s with guesses := gs })
@@ -652,8 +653,8 @@ theorem step_noShape {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^
     · exact le_rfl
     · gcongr
       exact K.uaSet_store_of_not u hx0 hi hA
-  have hpay0 : ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inl (.inr (.inl x))) +
-      ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
+  have hpay0 : ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inl (.inr (.inl x))) +
+      ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inl (.inr (.inl x))) ≤ 0 * weightA K root s := by
     rw [payF_ordinary, hH.digest, if_neg hM, payC_of_not K root s _ hnQ]
     simp
   have harm0 : budgetE (expo K ρ flag s) p (r0 + 1) * weightA K root s ≤

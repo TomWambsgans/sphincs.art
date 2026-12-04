@@ -2,7 +2,7 @@ import FORS.SWRoute.ContactGood
 
 /-! **The coin of the contact potential at the start fits `coinSW`.** With the cell threshold
 `T ≥ (3/2) · revRate · q'` and `T ≥ 2^12`, and `revRate ≤ 2^-31` (`31 ≤ b + a`), the coin forecast
-`coinPotK T q'` is at most `x²/2^30 + x/2^100` (`x = q'/2^128`) once `T ≤ (3/2) revRate q' + 4097`, and the
+`coinPotK T q'` is at most `x²/2^30 + x/2^100` (`x = q'/2^D`) once `T ≤ (3/2) revRate q' + 4097`, and the
 coin cap at the start is at most `2^-180`: there are at most `2^47` cells, and
 `(1 + revRate/2)^q' (2/3)^T ≤ (e^{1/3} · 2/3)^T ≤ (14/15)^4096 ≤ 2^-372`. -/
 
@@ -11,6 +11,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
@@ -23,8 +24,8 @@ attribute [local instance] Classical.propDecidable
 
 theorem cinv_eq_ν : cinv = ν := by
   unfold cinv ν
-  rw [show (Fintype.card Randomness : ℝ≥0∞) = 2 ^ 128 from by
-    rw [show Fintype.card Randomness = 2 ^ 128 from HiddenDebt.card_digest]; norm_num]
+  rw [show (Fintype.card Randomness : ℝ≥0∞) = 2 ^ digestBits from by
+    rw [show Fintype.card Randomness = 2 ^ digestBits from HiddenDebt.card_digest]; norm_num]
 
 theorem revRate_eq : revRate = ENNReal.ofReal (1 / (2 ^ subtreeHeight * 2 ^ forsHeight)) := by
   unfold revRate
@@ -42,7 +43,7 @@ theorem card_cell_le : Fintype.card Cell ≤ 2 ^ 47 := by
   rw [show Fintype.card Cell = Fintype.card Index * (Fintype.card FTree * Fintype.card FLeaf) from by
     simp [Cell, Fintype.card_prod], h1, h2, h3]
   have ht : 2 ^ totalHeight ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) Params.totalHeight_le
-  have hk : forsTrees ≤ 64 := forsTrees_le_64
+  have hk : forsTrees ≤ 64 := Params.forsTrees_le.trans ChainsLe64.le
   have ha : 2 ^ forsHeight ≤ 2 ^ 13 := Nat.pow_le_pow_right (by norm_num) Params.forsHeight_le
   calc 2 ^ totalHeight * (forsTrees * 2 ^ forsHeight) ≤ 2 ^ 28 * (64 * 2 ^ 13) := by gcongr
     _ = 2 ^ 47 := by norm_num
@@ -112,7 +113,7 @@ theorem capC_start_le (parameter : PublicParameter) (data : PublicData) (initial
 /-- **The coin forecast at the start.** -/
 theorem coinPotK_le (T q : ℕ) (hab : 31 ≤ subtreeHeight + forsHeight)
     (hT : (T : ℝ) ≤ 3 * (q : ℝ) * (1 / (2 ^ subtreeHeight * 2 ^ forsHeight)) / 2 + 4097) :
-    coinPotK T q ≤ ENNReal.ofReal (((q : ℝ) / 2 ^ 128) ^ 2 / 2 ^ 30 + ((q : ℝ) / 2 ^ 128) / 2 ^ 100) := by
+    coinPotK T q ≤ ENNReal.ofReal (((q : ℝ) / 2 ^ digestBits) ^ 2 / 2 ^ 30 + ((q : ℝ) / 2 ^ digestBits) / 2 ^ 100) := by
   set r : ℝ := 1 / (2 ^ subtreeHeight * 2 ^ forsHeight) with hr
   have hr0 : 0 ≤ r := by positivity
   have hr31 : r ≤ 1 / 2 ^ 31 := by
@@ -125,7 +126,7 @@ theorem coinPotK_le (T q : ℕ) (hab : 31 ≤ subtreeHeight + forsHeight)
     nlinarith [(Nat.cast_nonneg q : (0 : ℝ) ≤ q)]
   unfold coinPotK
   rw [cinv_eq_ν, revRate_eq, ← hr]
-  have hν : ν = ENNReal.ofReal (1 / 2 ^ 128) := by
+  have hν : ν = ENNReal.ofReal (1 / 2 ^ digestBits) := by
     unfold ν
     rw [ENNReal.ofReal_div_of_pos (by norm_num), ENNReal.ofReal_one, one_div, ENNReal.ofReal_pow (by norm_num),
       ENNReal.ofReal_ofNat]
@@ -139,22 +140,22 @@ theorem coinPotK_le (T q : ℕ) (hab : 31 ≤ subtreeHeight + forsHeight)
   have hT0 : (0 : ℝ) ≤ T := Nat.cast_nonneg T
   have key : (q : ℝ) * T + ((Nat.choose q 2 : ℕ) : ℝ) * r ≤ 2 * r * (q : ℝ) ^ 2 + 4097 * q := by
     nlinarith [mul_le_mul_of_nonneg_left hT hq0, mul_le_mul_of_nonneg_right hch hr0]
-  have hx : 1 / 2 ^ 128 * (1 / 2 ^ 128) * (2 * r * (q : ℝ) ^ 2 + 4097 * q) ≤
-      ((q : ℝ) / 2 ^ 128) ^ 2 / 2 ^ 30 + ((q : ℝ) / 2 ^ 128) / 2 ^ 100 := by
-    have h1 : 1 / 2 ^ 128 * (1 / 2 ^ 128) * (2 * r * (q : ℝ) ^ 2) ≤ ((q : ℝ) / 2 ^ 128) ^ 2 / 2 ^ 30 := by
+  have hx : 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (2 * r * (q : ℝ) ^ 2 + 4097 * q) ≤
+      ((q : ℝ) / 2 ^ digestBits) ^ 2 / 2 ^ 30 + ((q : ℝ) / 2 ^ digestBits) / 2 ^ 100 := by
+    have h1 : 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (2 * r * (q : ℝ) ^ 2) ≤ ((q : ℝ) / 2 ^ digestBits) ^ 2 / 2 ^ 30 := by
       have : 2 * r ≤ 1 / 2 ^ 30 := by linarith
       have hq2 : (0 : ℝ) ≤ (q : ℝ) ^ 2 := sq_nonneg _
-      calc 1 / 2 ^ 128 * (1 / 2 ^ 128) * (2 * r * (q : ℝ) ^ 2) = (2 * r) * ((q : ℝ) / 2 ^ 128) ^ 2 := by ring
-        _ ≤ (1 / 2 ^ 30) * ((q : ℝ) / 2 ^ 128) ^ 2 := by gcongr
+      calc 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (2 * r * (q : ℝ) ^ 2) = (2 * r) * ((q : ℝ) / 2 ^ digestBits) ^ 2 := by ring
+        _ ≤ (1 / 2 ^ 30) * ((q : ℝ) / 2 ^ digestBits) ^ 2 := by gcongr
         _ = _ := by ring
-    have h2 : 1 / 2 ^ 128 * (1 / 2 ^ 128) * (4097 * (q : ℝ)) ≤ ((q : ℝ) / 2 ^ 128) / 2 ^ 100 := by
-      have : (1 : ℝ) / 2 ^ 128 * 4097 ≤ 1 / 2 ^ 100 := by norm_num
-      calc 1 / 2 ^ 128 * (1 / 2 ^ 128) * (4097 * (q : ℝ)) = (1 / 2 ^ 128 * 4097) * ((q : ℝ) / 2 ^ 128) := by ring
-        _ ≤ (1 / 2 ^ 100) * ((q : ℝ) / 2 ^ 128) := by gcongr
+    have h2 : 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (4097 * (q : ℝ)) ≤ ((q : ℝ) / 2 ^ digestBits) / 2 ^ 100 := by
+      have : (1 : ℝ) / 2 ^ digestBits * 4097 ≤ 1 / 2 ^ 100 := by rw [Digest128.eq]; norm_num
+      calc 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (4097 * (q : ℝ)) = (1 / 2 ^ digestBits * 4097) * ((q : ℝ) / 2 ^ digestBits) := by ring
+        _ ≤ (1 / 2 ^ 100) * ((q : ℝ) / 2 ^ digestBits) := by gcongr
         _ = _ := by ring
     nlinarith
-  calc 1 / 2 ^ 128 * (1 / 2 ^ 128) * ((q : ℝ) * T + ((Nat.choose q 2 : ℕ) : ℝ) * r)
-      ≤ 1 / 2 ^ 128 * (1 / 2 ^ 128) * (2 * r * (q : ℝ) ^ 2 + 4097 * q) := by gcongr
+  calc 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * ((q : ℝ) * T + ((Nat.choose q 2 : ℕ) : ℝ) * r)
+      ≤ 1 / 2 ^ digestBits * (1 / 2 ^ digestBits) * (2 * r * (q : ℝ) ^ 2 + 4097 * q) := by gcongr
     _ ≤ _ := hx
 
 end FORS.Security.SWRoute

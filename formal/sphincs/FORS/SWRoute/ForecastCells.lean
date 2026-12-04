@@ -23,6 +23,7 @@ open ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Security FORS.Security.H0Avg FORS.Base.Domination Concrete ForsPrice
 

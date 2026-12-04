@@ -394,7 +394,8 @@ end SatW
 /-! ### The weighted baseline -/
 
 /-- The weighted baseline payment per digest query for a total budget `q`:
-`(2 (N - q) + 1) / N^2`, about `2^-127 (1 - x)` with `x = q / N`. -/
+`(2 (N - q) + 1) / N^2`, about `2 (1 - x) / N` with `x = q / N` and `N = 2^digestBits` (`2^-127 (1 - x)`
+at 16 bytes). -/
 noncomputable def baselineW (total : ℕ) : ℝ≥0∞ :=
   ENNReal.ofReal ((2 * (spaceReal - total) + 1) / spaceReal ^ 2)
 

@@ -5,7 +5,9 @@ signature on the same message twice. A term with base function `f` is forecast b
 `creations … (fun I => grpAll s excl (live messages) (virtualOnce … f n I) d) k []`: the future pairs
 are independent coins on uniform views, the cached pairs of the messages not yet signed act through
 the groups of their messages. A new pair is paid by one future pair (`grpAll_probe`), a signing call
-by one fresh slot (`sign_term`). -/
+by one fresh slot (`sign_term`).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -328,7 +330,7 @@ noncomputable def potO (Lmax : ℕ) (s : State) (P : List Pair) (Ms : List Messa
   lam Lmax (livePairs L P).length k
 
 /-- **The fair-rate hypotheses of the scan signer.** With at most `Cmax` cached digests and `Lmax`
-cached landed pairs of a message, the coin `w` pays `(2 − landing)/2^128` through the mass that the
+cached landed pairs of a message, the coin `w` pays `(2 − landing)/2^D` through the mass that the
 group leaves on the identity. -/
 structure FairS (Cmax Lmax : ℕ) : Prop where
   le_one : w ≤ 1
@@ -415,7 +417,7 @@ theorem rate_of_fair {Cmax Lmax : ℕ} (hfair : FairS w Cmax Lmax) (s : State) (
   refine mul_le_mul' le_rfl ?_
   have hid := idMass_ge (σ := (nextRand (data.steps m))) (p := landing) (A := digestAttemptLimit) landing_le_one
     (stOf parameter data m s)
-    (fun x j h0 hj => nextRand_pow_ne (data.steps m) x j h0 (lt_trans hj (by unfold digestAttemptLimit; norm_num)))
+    (fun x j h0 hj => nextRand_pow_ne (data.steps m) x j h0 (lt_trans hj digestAttemptLimit_lt))
   have hcc : (Finset.univ.filter fun r => stOf parameter data m s r ≠ .fresh).card = cachedCount parameter data m s := by
     unfold cachedCount
     refine congrArg Finset.card (Finset.filter_congr fun ρ _ => ?_)
@@ -1287,7 +1289,7 @@ theorem fresh_expectO (hparse : ∀ ρ call, model.parse (GraphView.pblk paramet
       freshNewWeight parameter data m s gf out ≤ freshAvg Finset.univ gf := by
     intro start
     have h := scan_bound_comb tg initial model parameter data m hparse hkind s hinv gf (fun _ _ => 0)
-      digestAttemptLimit (by unfold digestAttemptLimit; norm_num) budget start
+      digestAttemptLimit digestAttemptLimit_le budget start
     refine le_trans (ENNReal.tsum_le_tsum fun out => mul_le_mul_right le_self_add _) (le_trans h ?_)
     refine walk_le landing_le_one _ (fun ρ => ?_) le_rfl bot_le _ start
     unfold poolValue

@@ -29,17 +29,17 @@ noncomputable def presample (x : D) (state : DebtState D R ι) : ProbComp (DebtS
   | some _ => pure state
   | none => (fun u => state.store x u) <$> ($ᵗ R : ProbComp R)
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_cached (x : D) (state : DebtState D R ι) (v : R) (hc : state.cache x = some v) :
     presample x state = pure state := by
   simp only [presample, hc]
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_fresh (x : D) (state : DebtState D R ι) (hc : state.cache x = none) :
     presample x state = (fun u => state.store x u) <$> ($ᵗ R : ProbComp R) := by
   simp only [presample, hc]
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 theorem store_comm (state : DebtState D R ι) (x y : D) (hxy : x ≠ y) (u v : R) :
     (state.store x u).store y v = (state.store y v).store x u := by
   simp only [DebtState.store]
@@ -114,7 +114,7 @@ theorem realized_presample (x : D) (hk : tg.kind x = .none) (state : DebtState D
 
 /-! ### Commuting with every comparison step -/
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_known (x : D) (state : DebtState D R ι) :
     ∀ s ∈ support (presample x state), s.known = state.known ∧ s.guesses = state.guesses := by
   intro s hs
@@ -128,7 +128,7 @@ theorem presample_known (x : D) (state : DebtState D R ι) :
       obtain ⟨u, _, rfl⟩ := hs
       exact ⟨rfl, rfl⟩
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_record (x : D) (state : DebtState D R ι) (guess : ι × Digest) :
     presample x (state.record guess) = (fun s => s.record guess) <$> presample x state := by
   cases hc : state.cache x with
@@ -138,7 +138,7 @@ theorem presample_record (x : D) (state : DebtState D R ι) (guess : ι × Diges
       rw [presample_fresh x (state.record guess) hc, presample_fresh x state hc, Functor.map_map]
       rfl
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_setKnown (x : D) (state : DebtState D R ι) (known : Knowledge ι) :
     presample x { state with known := known } = (fun s => { s with known := known }) <$> presample x state := by
   cases hc : state.cache x with
@@ -198,7 +198,7 @@ theorem presample_ordinaryStep {γ : Type} (x bytes : D) (state : DebtState D R 
           · simp only [ordinaryStep, hp, hk, if_neg heq]
             exact presample_readOutside x bytes state next
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_indep {T γ : Type} (x : D) (state : DebtState D R ι) (query : ProbComp T)
     (next : T × DebtState D R ι → ProbComp γ) :
     𝒟[presample x state >>= fun s => ((fun v => (v, s)) <$> query) >>= next] =
@@ -283,7 +283,7 @@ theorem presample_interp (x : D) (hk : tg.kind x = .none) {α : Type}
 
 /-! ### Presampling only helps monotone final values -/
 
-omit [Params] [Fintype ι] in
+omit [Fintype ι] in
 theorem presample_mass (x : D) (state : DebtState D R ι) :
     ∑' s, Pr[= s | presample x state] = 1 := by
   refine tsum_probOutput_eq_one' ?_
@@ -348,17 +348,17 @@ noncomputable def storeAll : {n : ℕ} → (Fin n → D) → (Fin n → R) → D
   | 0, _, _, state => state
   | _ + 1, x, u, state => storeAll (Fin.tail x) (Fin.tail u) (state.store (x 0) (u 0))
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 theorem storeAll_succ {n : ℕ} (x : Fin (n + 1) → D) (u : Fin (n + 1) → R) (state : DebtState D R ι) :
     storeAll x u state = storeAll (Fin.tail x) (Fin.tail u) (state.store (x 0) (u 0)) := rfl
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 theorem storeAll_known : ∀ {n : ℕ} (x : Fin n → D) (u : Fin n → R) (state : DebtState D R ι),
     (storeAll x u state).known = state.known ∧ (storeAll x u state).guesses = state.guesses
   | 0, _, _, _ => ⟨rfl, rfl⟩
   | _ + 1, x, u, state => storeAll_known (Fin.tail x) (Fin.tail u) (state.store (x 0) (u 0))
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 /-- An input outside the family keeps its cache entry. -/
 theorem storeAll_cache_other : ∀ {n : ℕ} (x : Fin n → D) (u : Fin n → R) (state : DebtState D R ι) (y : D),
     (∀ i, x i ≠ y) → (storeAll x u state).cache y = state.cache y
@@ -368,7 +368,7 @@ theorem storeAll_cache_other : ∀ {n : ℕ} (x : Fin n → D) (u : Fin n → R)
       rw [storeAll_succ, storeAll_cache_other (Fin.tail x) (Fin.tail u) _ y fun i => h i.succ]
       simp only [DebtState.store, QueryCache.cacheQuery_of_ne _ _ hne]
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 /-- An input of an injective family holds its answer. -/
 theorem storeAll_cache_self : ∀ {n : ℕ} (x : Fin n → D), Function.Injective x → ∀ (u : Fin n → R)
     (state : DebtState D R ι) (i : Fin n), (storeAll x u state).cache (x i) = some (u i)
@@ -382,7 +382,7 @@ theorem storeAll_cache_self : ∀ {n : ℕ} (x : Fin n → D), Function.Injectiv
       | succ j =>
           exact storeAll_cache_self (Fin.tail x) (fun a b e => Fin.succ_injective _ (hx e)) (Fin.tail u) _ j
 
-omit [Params] [Fintype ι] [SampleableType R] in
+omit [Fintype ι] [SampleableType R] in
 /-- **The order of the stores does not matter.** -/
 theorem storeAll_perm {n : ℕ} (x : Fin n → D) (hx : Function.Injective x) (u : Fin n → R)
     (σ : Equiv.Perm (Fin n)) (state : DebtState D R ι) :

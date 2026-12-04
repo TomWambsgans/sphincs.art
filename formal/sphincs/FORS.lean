@@ -151,6 +151,7 @@ import FORS.SmallBudget.Linear.Start
 import FORS.SmallBudget.Linear.Step
 import FORS.SmallBudget.SampleBound
 import FORS.SmallBudget.SampleEvents
+import FORS.SmallBudget.Slack
 import FORS.LargeBudget.Covers
 import FORS.LargeBudget.HeavyPotential
 import FORS.LargeBudget.HeavyRoute
@@ -166,9 +167,11 @@ import FORS.Certificates.Bits100.H26
 import FORS.Certificates.Bits100.H28
 import FORS.Checkers.Basic
 import FORS.Checkers.Covers
+import FORS.Checkers.Levels
 import FORS.Checkers.Options
 import FORS.Checkers.SWRoute
 import FORS.Certificates.Build
+import FORS.Certificates.BuildLevels
 import FORS.Certificates.Closing
 import FORS.Certificates.ClosingBits
 import FORS.Certificates.Compact
@@ -177,6 +180,10 @@ import FORS.Certificates.H22
 import FORS.Certificates.H24
 import FORS.Certificates.H26
 import FORS.Certificates.H28
+import FORS.Certificates.L159
+import FORS.Certificates.L159.Compact
+import FORS.Certificates.L191
+import FORS.Certificates.L191.Compact
 import FORS.LazyRun.SaturationE
 import FORS.CoverBound.NearOptionB
 import FORS.SWRoute.ArmAccount
@@ -242,6 +249,14 @@ import FORS.Lifetimes
 import FORS.Lifetimes100
 import FORS.LifetimesCompact
 import FORS.LifetimesCompact100
+import FORS.Lifetimes159
+import FORS.Lifetimes159_127
+import FORS.LifetimesCompact159
+import FORS.LifetimesCompact159_127
+import FORS.Lifetimes191
+import FORS.Lifetimes191_159
+import FORS.LifetimesCompact191
+import FORS.LifetimesCompact191_159
 import FORS.Configurations
 import FORS.Main
 import FORS.SeedGame.Statement

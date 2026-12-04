@@ -6,13 +6,14 @@ contact payments `cU · WC` and the final weight times the pending credit are at
 weight, the initial weight times the pending credit, the arming costs `δ · WA` and the kills `WK`.
 From the start state (weight one, exponent `ρ`, no pending credit):
 
-  `budgetE ρ 0 q' + β/2^128 · WF + cU/2^128 · WC ≤ E[w_end] + δ · WA + WK`. -/
+  `budgetE ρ 0 q' + β/2^D · WF + cU/2^D · WC ≤ E[w_end] + δ · WA + WK`. -/
 
 open OracleComp OracleSpec ENNReal
 
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -39,12 +40,12 @@ theorem tsum_add_const_left {γ : Type} (μ : ProbComp γ) (hμ : ∑' x, Pr[= x
   simp only [mul_add, ENNReal.tsum_add, ENNReal.tsum_mul_right, hμ, one_mul]
 
 /-- **The S-part over any interpreted run.** -/
-theorem sPart_run {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem sPart_run {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     {α : Type} (comp : OracleComp CostSpec α) :
     ∀ (remaining : ℕ) (s : St) (probes : ℕ) (flag : Bool), InvS K s probes → probes + remaining ≤ total →
       budgetE (expo K ρ flag s) probes remaining * weightA K root s +
-          (ENNReal.ofReal (β / 2 ^ 128) * WF model K root comp remaining s +
-            ENNReal.ofReal (cU / 2 ^ 128) * WC model K root comp remaining s) +
+          (ENNReal.ofReal (β / 2 ^ digestBits) * WF model K root comp remaining s +
+            ENNReal.ofReal (cU / 2 ^ digestBits) * WC model K root comp remaining s) +
           endWP K root model comp remaining s ≤
         endW model K root comp remaining s +
           (weightA K root s * pendA K s + ENNReal.ofReal δ * WA model K root comp remaining s flag +
@@ -125,8 +126,8 @@ theorem sPart_run {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 12
       rw [hWF, hWC, hWA, hWK, hEW, hEWP]
       have hrest : ∀ r ∈ support step,
           budgetE (expo K ρ fl' r.2) probes' R * weightA K root r.2 +
-              (ENNReal.ofReal (β / 2 ^ 128) * WF model K root (next r.1) R r.2 +
-                ENNReal.ofReal (cU / 2 ^ 128) * WC model K root (next r.1) R r.2) +
+              (ENNReal.ofReal (β / 2 ^ digestBits) * WF model K root (next r.1) R r.2 +
+                ENNReal.ofReal (cU / 2 ^ digestBits) * WC model K root (next r.1) R r.2) +
               endWP K root model (next r.1) R r.2 ≤
             endW model K root (next r.1) R r.2 + weightA K root r.2 * pendA K r.2 +
               (ENNReal.ofReal δ * WA model K root (next r.1) R r.2 fl' + WK model K root (next r.1) R r.2) := by
@@ -145,13 +146,13 @@ theorem sPart_run {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 12
             exact_mod_cast (hinv' r hr).ua
           · rw [probOutput_eq_zero_of_not_mem_support hr, zero_mul, zero_mul]
       have hc := combineS step (budgetE (expo K ρ flag s) probes remaining * weightA K root s)
-        (ENNReal.ofReal (β / 2 ^ 128) * payF K root s input + ENNReal.ofReal (cU / 2 ^ 128) * payC K root s input)
+        (ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s input + ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s input)
         (weightA K root s * pendA K s + ENNReal.ofReal δ * payA K root flag s input +
           ∑' r, Pr[= r | step] * payK K root s input r.2)
         (fun r => weightA K root r.2 * pendA K r.2)
         (fun r => budgetE (expo K ρ fl' r.2) probes' R * weightA K root r.2)
-        (fun r => ENNReal.ofReal (β / 2 ^ 128) * WF model K root (next r.1) R r.2 +
-          ENNReal.ofReal (cU / 2 ^ 128) * WC model K root (next r.1) R r.2)
+        (fun r => ENNReal.ofReal (β / 2 ^ digestBits) * WF model K root (next r.1) R r.2 +
+          ENNReal.ofReal (cU / 2 ^ digestBits) * WC model K root (next r.1) R r.2)
         (fun r => endWP K root model (next r.1) R r.2)
         (fun r => endW model K root (next r.1) R r.2)
         (fun r => ENNReal.ofReal δ * WA model K root (next r.1) R r.2 fl' + WK model K root (next r.1) R r.2)

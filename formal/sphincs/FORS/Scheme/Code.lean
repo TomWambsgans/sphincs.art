@@ -4,13 +4,15 @@ import FORS.Scheme
 # How many digests the target-sum code accepts
 
 The signer's counter search succeeds on a digest whose `v` digits of `w` bits sum to `T` with no
-padding bits, so the search's failure probability is governed by how many of the `2^128` digests that
-is. The count is the coefficient of `z^T` in `(1 + z + ... + z^(2^w - 1))^v`: of `z^128` in
+padding bits, so the search's failure probability is governed by how many of the `2^D` digests that
+is (`D = digestBits`). The count is the coefficient of `z^T` in `(1 + z + ... + z^(2^w - 1))^v`: of `z^128` in
 `(1 + z + z^2 + z^3)^64`, about `2^114.2`, and of `z^301` in `(1 + z + ... + z^15)^32` for the compact
-code, about `2^118.0`. Both are at least `2^114`.
+code, about `2^118.0`, at 16 bytes; `2^145.9` (80 chains, sum 156) and `2^150.0` (40 chains, sum 367) at
+20 bytes; `2^178.0` (96 chains, sum 183) and `2^182.0` (48 chains, sum 432) at 24 bytes. Each is at
+least `2^(D - 15)` (the code of 80 chains is below `2^(D - 14)`).
 
 Counting it is one identity and one division. Packing the polynomial into a single natural number
-in base `2^129`, which is above every coefficient, turns the product of the `v` factors into a
+in base `2^193`, which is above every coefficient, turns the product of the `v` factors into a
 `Nat` power and the coefficient into one of its digits, so the kernel evaluates the whole count as
 ordinary arithmetic on one large numeral.
 -/
@@ -26,7 +28,7 @@ variable [Params]
 open TargetSum
 
 /-- A base above every coefficient, so the coefficients are the digits. -/
-def base : Nat := 2 ^ 129
+def base : Nat := 2 ^ 193
 
 theorem digit_of_sum (B : Nat) (hB : 0 < B) (c : Nat → Nat) (hc : ∀ s, c s < B) :
     ∀ (n k : Nat), k < n → (∑ s ∈ range n, c s * B ^ s) / B ^ k % B = c k := by
@@ -76,42 +78,45 @@ theorem sum_le (x : Encoding) : TargetSum.sum x ≤ numChains * (chainLength - 1
     Finset.sum_le_sum (fun i _ => Nat.le_sub_one_of_lt (x i).isLt)
   simpa only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul] using h
 
-theorem sum_lt_481 (x : Encoding) : TargetSum.sum x < 481 := by
+theorem sum_lt_721 (x : Encoding) : TargetSum.sum x < 721 := by
   have h := sum_le x
-  rcases Params.code_cases with ⟨-, hc, hv, -⟩ | ⟨-, hc, hv, -⟩ <;> rw [hc, hv] at h <;> omega
+  rcases Params.code_cases with h' | h' | h' | h' | h' | h' <;>
+    (obtain ⟨-, -, hc, hv, -⟩ := h'; rw [hc, hv] at h; omega)
 
 theorem sum_encoding_pow (B : Nat) :
-    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 481, codeCount s * B ^ s := by
-  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 481)
-    (fun x _ => Finset.mem_range.mpr (sum_lt_481 x)) (fun x => B ^ (TargetSum.sum x))]
+    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 721, codeCount s * B ^ s := by
+  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 721)
+    (fun x _ => Finset.mem_range.mpr (sum_lt_721 x)) (fun x => B ^ (TargetSum.sum x))]
   apply Finset.sum_congr rfl
   intro s _
   rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
     Finset.sum_const, codeCount, smul_eq_mul]
 
-/-- The digits cover the digest: `(2^w)^v = 2^128` words. -/
-theorem chainLength_pow_numChains : chainLength ^ numChains = 2 ^ 128 := by
+/-- The digits cover the digest: `(2^w)^v = 2^D` words. -/
+theorem chainLength_pow_numChains : chainLength ^ numChains = 2 ^ digestBits := by
   rw [chainLength, ← pow_mul, Nat.mul_comm, numChains_mul_winternitzBits]
 
 theorem codeCount_lt_base (s : Nat) : codeCount s < base := by
   have h : codeCount s ≤ Fintype.card Encoding := Finset.card_filter_le _ _
-  have hcard : Fintype.card Encoding = 2 ^ 128 := by
+  have hcard : Fintype.card Encoding = 2 ^ digestBits := by
     rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_fin, chainLength_pow_numChains]
   rw [hcard] at h
-  exact Nat.lt_of_le_of_lt h (by decide)
+  exact Nat.lt_of_le_of_lt h (Nat.pow_lt_pow_right (by decide)
+    (Nat.lt_of_le_of_lt digestBits_le (by decide)))
 
 theorem codeCount_target :
     codeCount targetSum
       = (∑ j ∈ range chainLength, base ^ j) ^ numChains / base ^ targetSum % base := by
   rw [← Fin.sum_univ_eq_sum_range (fun j => base ^ j) chainLength, weight_pow, sum_encoding_pow]
-  refine (digit_of_sum base (by decide) codeCount codeCount_lt_base 481 targetSum ?_).symm
-  rcases Params.code with ⟨-, -, hT⟩ | ⟨-, -, hT⟩ <;> omega
+  refine (digit_of_sum base (by decide) codeCount codeCount_lt_base 721 targetSum ?_).symm
+  rcases Params.code_cases with h | h | h | h | h | h <;> omega
 
 set_option exponentiation.threshold 512 in
-/-- Either code has at least `2^114` words. -/
-theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount targetSum := by
+/-- Each of the six codes has at least `2^(D - 15)` words. -/
+theorem two_pow_le_codeCount : 2 ^ (digestBits - 15) ≤ codeCount targetSum := by
   rw [codeCount_target, Nat.geomSum_eq (by decide)]
-  rcases Params.code_cases with ⟨-, hc, hv, hT⟩ | ⟨-, hc, hv, hT⟩ <;> rw [hc, hv, hT] <;> decide
+  rcases Params.code_cases with h | h | h | h | h | h <;>
+    (obtain ⟨hD, -, hc, hv, hT⟩ := h; rw [hD, hc, hv, hT]; decide)
 
 /-- A bounded-digit sum stays below the next power. -/
 theorem sum_digits_lt (B : Nat) (hB : 0 < B) (v : Nat → Nat) (hv : ∀ j, v j < B) :
@@ -147,15 +152,16 @@ def digitSlot (i : Nat) : Nat :=
 
 theorem digitSlot_digitSlot (i : Nat) : digitSlot (digitSlot i) = i := by
   unfold digitSlot
-  rcases Params.code with ⟨hw, -, -⟩ | ⟨hw, -, -⟩ <;> rw [hw] <;> omega
+  rcases Params.width_cases with ⟨hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] <;> omega
 
 theorem digitOffset_eq (i : ChainIndex) : digitOffset i = winternitzBits * digitSlot i.val := by
   unfold digitOffset digitSlot
-  rcases Params.code with ⟨hw, -, -⟩ | ⟨hw, -, -⟩ <;> rw [hw] <;> omega
+  rcases Params.width_cases with ⟨hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] <;> omega
 
 theorem digitSlot_lt {i : Nat} (hi : i < numChains) : digitSlot i < numChains := by
   unfold digitSlot
-  rcases Params.code with ⟨hw, hv, -⟩ | ⟨hw, hv, -⟩ <;> rw [hw] <;> omega
+  rcases Params.code_cases with h | h | h | h | h | h <;>
+    (obtain ⟨-, hw, -, hv, -⟩ := h; rw [hw]; omega)
 
 /-! ### The digit order, pinned on values
 
@@ -196,13 +202,13 @@ def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlo
 
 def pack (x : Encoding) : Digest := BitVec.ofNat digestBits (packNat x)
 
-theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 := by
+theorem packNat_lt (x : Encoding) : packNat x < 2 ^ digestBits := by
   rw [← chainLength_pow_numChains]
   exact sum_digits_lt chainLength (Nat.two_pow_pos _) (fun j => digit x (digitSlot j))
     (fun j => digit_lt x _) numChains
 
 theorem toNat_pack (x : Encoding) : (pack x).toNat = packNat x := by
-  rw [pack, BitVec.toNat_ofNat, digestBits, Nat.mod_eq_of_lt (packNat_lt x)]
+  rw [pack, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (packNat_lt x)]
 
 theorem encoding_val (d : Digest) (i : ChainIndex) :
     (digestEncoding d i).val = d.toNat / 2 ^ (digitOffset i) % chainLength := by
@@ -222,9 +228,9 @@ theorem digestEncoding_pack (x : Encoding) : digestEncoding (pack x) = x := by
 theorem decodeDigest_pack (x : Encoding) (hx : Valid x) : decodeDigest (pack x) = some x := by
   rw [decodeDigest, digestEncoding_pack, if_pos hx]
 
-/-- At least one in 16384 uniformly sampled 128-bit digests is an admissible WOTS+C codeword. -/
+/-- At least one in 32768 uniformly sampled digests is an admissible WOTS+C codeword. -/
 theorem two_pow_le_card_accepting :
-    2 ^ 114 ≤ (Finset.univ.filter fun d : Digest => (decodeDigest d).isSome).card := by
+    2 ^ (digestBits - 15) ≤ (Finset.univ.filter fun d : Digest => (decodeDigest d).isSome).card := by
   refine le_trans two_pow_le_codeCount ?_
   rw [codeCount]
   apply Finset.card_le_card_of_injOn pack

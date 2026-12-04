@@ -14,10 +14,11 @@ For each seed `y`, whether the run touches `SeedSet P y` does not depend on the 
 (`probEvent_hits_congr`), while whether `Gen(y)` is the public key does, and only through
 `P`'s derivation `tag || y || 0` and the secrets `P || ADRS || y`. Resampling these entries
 (`Resample.evalDist_overwrite`) makes them independent uniform values: `y` is a seed of the public
-key with probability `2^-128` (its parameter) times the probability that uniform secrets give the
+key with probability `2^-D` (its parameter) times the probability that uniform secrets give the
 public root (`touched_good_eq`). A run touches at most `q` seeds, so a win has probability at most
-`q · 2^-128` times that root probability (`probEvent_win_le`).
--/
+`q · 2^-D` times that root probability (`probEvent_win_le`).
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -258,12 +259,12 @@ end Fixed
 
 /-- `tag || y || 0` as a short input. -/
 def dpt (seed : MasterSeed) : ShortIn :=
-  ⟨seedHashInput seed 0, by have := bound_ge; simp only [IsShort, seedHashInput_length]; omega⟩
+  ⟨seedHashInput seed 0, by have := bound_ge; have := hashBytes_le; simp only [IsShort, seedHashInput_length]; omega⟩
 
 /-- `P || ADRS || y` as a short input. -/
 def kpt (parameter : PublicParameter) (seed : MasterSeed) (domain : KeygenDomain) : ShortIn :=
   ⟨keygenHashInput parameter domain seed, by
-    have := bound_ge; simp only [IsShort, keygenHashInput_length']; omega⟩
+    have := bound_ge; have := hashBytes_le; simp only [IsShort, keygenHashInput_length']; omega⟩
 
 theorem kpt_injective (parameter : PublicParameter) (seed : MasterSeed) :
     Function.Injective (kpt parameter seed) := by
@@ -321,6 +322,7 @@ theorem graphFn_resample_tweak (parameter' : PublicParameter) (domain : HashDoma
   · intro h
     have := congrArg (fun i : ShortIn => i.val.length) h
     simp only [dpt, tweakableHashInput_length', seedHashInput_length] at this
+    have := hashBytes_ge
     omega
   · intro d h
     exact keygenInput_ne_hashInput _ _ _ _ _ _ (congrArg Subtype.val h).symm
@@ -345,6 +347,7 @@ theorem good_resample (root : Digest) :
     rw [graphFn_seed material answers _ (seedHashInput seed 0) (dpt seed).2 (fun p d payload h => by
       have := congrArg List.length h
       rw [seedHashInput_length, tweakableHashInput_length'] at this
+      have := hashBytes_ge
       omega)]
     exact resample_dpt parameter seed table u1 u2
   have hk : ∀ domain, graphFn material answers (resample parameter seed table u1 u2)
@@ -414,7 +417,7 @@ theorem tsum_indicator (mx : ProbComp (Unit → HashOutput)) (event : (Unit → 
   by_cases h : event u <;> simp [h]
 
 /-- **One seed.** Weighting a quantity that does not see a seed's derivations by whether the
-seed gives the public key is weighting it by `2^-128` times the root probability. -/
+seed gives the public key is weighting it by `2^-D` times the root probability. -/
 theorem touched_good_eq (material : Material) (answers : CanonicalGraphLabels)
     (parameter : PublicParameter) (root : Digest) (seed : MasterSeed)
     (H : Eager.Table → ℝ≥0∞)
@@ -516,7 +519,7 @@ theorem tsum_probEvent_hits_le (adversary : Adversary) (q : Nat) (material : Mat
       exact mul_le_of_le_one_left bot_le tsum_probOutput_le_one
 
 /-- **The seed-free win.** For fixed material, labels and randomizers, a win has probability at
-most `q · 2^-128` times the probability that uniform secrets give the public root. -/
+most `q · 2^-D` times the probability that uniform secrets give the public root. -/
 theorem probEvent_win_le (adversary : Adversary) (q : Nat) (material : Material)
     (answers : CanonicalGraphLabels) (rnd : RTable) :
     Pr[Win | ($ᵗ Eager.Table : ProbComp Eager.Table) >>= fun table =>

@@ -6,15 +6,18 @@ import FORS.Scheme.Uniform
 Seed-independent prepared key material and its exact full-output oracle programming interface.
 
 A *secret* is the start of one WOTS+C chain, the secret of one FORS leaf or a surrogate; a
-*derivation* is one hash of the seed (FIPS 205's `PRF`). A surrogate is one derivation (its first 16
-bytes); the starts of chains `2t` and `2t + 1` of a one-time key, and the secrets of the sibling
-leaves `2u` and `2u + 1` of a FORS tree, are the two 16-byte halves of one derivation.
+*derivation* is one hash of the seed (FIPS 205's `PRF`). A surrogate is one derivation (its first `n`
+bytes, `n = hashBytes`). At 16 bytes the starts of chains `2t` and `2t + 1` of a one-time key, and the
+secrets of the sibling leaves `2u` and `2u + 1` of a FORS tree, are the two 16-byte halves of one
+derivation; at 20 and 24 bytes every chain start and every FORS secret is the first `n` bytes of its
+own derivation.
 
 The material holds the 256-bit answer of the parameter derivation `tag || S || 0` (the public
-parameter is its first 16 bytes) and one 256-bit value per secret; the secret is its first 16 bytes
+parameter is its first `n` bytes) and one 256-bit value per secret; the secret is its first `n` bytes
 (`truncateHash`), as for a scheme with one derivation per secret. The programmed answer of a
-derivation under the parameter (`derivedOutput`) is the value of its surrogate, or the two secrets
-of its pair of chains or of FORS leaves side by side. `SK.prf`, the answer of `tag || S || 1`, is programmed beside them,
+derivation under the parameter (`derivedOutput`) is the value of its surrogate, or at 16 bytes the two
+secrets of its pair of chains or of FORS leaves side by side, or at 20 and 24 bytes the value of its
+one secret. `SK.prf`, the answer of `tag || S || 1`, is programmed beside them,
 as a separate value (`programCache`): the seed-free game never reads it. Uniform material gives
 independent uniform answers (`SeedCoupling.evalDist_derivedOutput_uniform`,
 `SeedCoupling.evalDist_prepareTable`). This module defines and verifies
@@ -57,8 +60,8 @@ noncomputable instance derivedOutputsFintype : Fintype DerivedOutputs := Pi.inst
 
 attribute [local instance] Classical.propDecidable
 
-/-- Full 256-bit responses are retained, including the high 128 bits that honest derivation
-discards: the parameter derivation's and every secret's. -/
+/-- Full 256-bit responses are retained, including the high `256 - digestBits` bits that honest
+derivation discards: the parameter derivation's and every secret's. -/
 abbrev Material := HashOutput × SecretOutputs
 
 def parameter (material : Material) : PublicParameter := truncateHash material.1
@@ -123,45 +126,74 @@ def secretHalf : SecretPosition → HashOutput → Digest
 def secretDomain (position : SecretPosition) : KeygenDomain :=
   derivationDomain (secretDerivation position)
 
-/-- Chain `2t` of a one-time key. -/
+/-- The chains of a derivation `t`: `2t` and `2t + 1` at 16 bytes, the chain `t` above. -/
+theorem group_lt {total : Nat} (htotal : total = secretsPerHash * (total / secretsPerHash))
+    {t : Nat} (ht : t < total / secretsPerHash) :
+    secretsPerHash * t + (secretsPerHash - 1) < total := by
+  have hs := secretsPerHash_pos
+  calc secretsPerHash * t + (secretsPerHash - 1) < secretsPerHash * t + secretsPerHash := by omega
+    _ = secretsPerHash * (t + 1) := by ring
+    _ ≤ secretsPerHash * (total / secretsPerHash) := Nat.mul_le_mul_left _ ht
+    _ = total := htotal.symm
+
+/-- The first chain of a derivation: chain `2t` of a one-time key at 16 bytes, chain `t` above. -/
 def evenChain (pair : ChainPair) : ChainIndex :=
-  ⟨2 * pair.val, by have := pair.isLt; have := numChains_even; omega⟩
-/-- Chain `2t + 1` of a one-time key. -/
+  ⟨secretsPerHash * pair.val, lt_of_le_of_lt (Nat.le_add_right _ _) (group_lt numChains_groups pair.isLt)⟩
+/-- The last chain of a derivation: chain `2t + 1` of a one-time key at 16 bytes, chain `t` above
+(where it is the first one). -/
 def oddChain (pair : ChainPair) : ChainIndex :=
-  ⟨2 * pair.val + 1, by have := pair.isLt; have := numChains_even; omega⟩
+  ⟨secretsPerHash * pair.val + (secretsPerHash - 1), group_lt numChains_groups pair.isLt⟩
 
-theorem chainPair_evenChain (pair : ChainPair) : chainPair (evenChain pair) = pair := by
-  apply Fin.ext; simp only [chainPair, evenChain]; omega
+theorem group_first_div (t : Nat) : secretsPerHash * t / secretsPerHash = t :=
+  Nat.mul_div_cancel_left _ secretsPerHash_pos
 
-theorem chainPair_oddChain (pair : ChainPair) : chainPair (oddChain pair) = pair := by
-  apply Fin.ext; simp only [chainPair, oddChain]; omega
+theorem group_last_div (t : Nat) :
+    (secretsPerHash * t + (secretsPerHash - 1)) / secretsPerHash = t := by
+  rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩ <;> rw [hs] <;> omega
 
-theorem chain_eq_of_even (chain : ChainIndex) (h : chain.val % 2 = 0) :
-    evenChain (chainPair chain) = chain := by
-  apply Fin.ext; simp only [chainPair, evenChain]; omega
+theorem group_first_eq {c : Nat} (h : c % secretsPerHash = 0) :
+    secretsPerHash * (c / secretsPerHash) = c :=
+  Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero h)
 
-theorem chain_eq_of_odd (chain : ChainIndex) (h : ¬chain.val % 2 = 0) :
-    oddChain (chainPair chain) = chain := by
-  apply Fin.ext; simp only [chainPair, oddChain]; omega
+theorem group_last_eq {c : Nat} (h : ¬c % secretsPerHash = 0) :
+    secretsPerHash * (c / secretsPerHash) + (secretsPerHash - 1) = c := by
+  rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩ <;> rw [hs] at h ⊢ <;> omega
 
-/-- Leaf `2u` of a FORS tree. -/
+theorem chainPair_evenChain (pair : ChainPair) : chainPair (evenChain pair) = pair :=
+  Fin.ext (group_first_div pair.val)
+
+theorem chainPair_oddChain (pair : ChainPair) : chainPair (oddChain pair) = pair :=
+  Fin.ext (group_last_div pair.val)
+
+theorem chain_eq_of_even (chain : ChainIndex) (h : chain.val % secretsPerHash = 0) :
+    evenChain (chainPair chain) = chain :=
+  Fin.ext (group_first_eq h)
+
+theorem chain_eq_of_odd (chain : ChainIndex) (h : ¬chain.val % secretsPerHash = 0) :
+    oddChain (chainPair chain) = chain :=
+  Fin.ext (group_last_eq h)
+
+/-- The first leaf of a derivation: leaf `2u` of a FORS tree at 16 bytes, leaf `u` above. -/
 def evenLeaf (pair : FPair) : FLeaf :=
-  ⟨2 * pair.val, by have := pair.isLt; have := two_pow_forsHeight; omega⟩
-/-- Leaf `2u + 1` of a FORS tree. -/
+  ⟨secretsPerHash * pair.val, lt_of_le_of_lt (Nat.le_add_right _ _) (group_lt forsLeaves_groups pair.isLt)⟩
+/-- The last leaf of a derivation: leaf `2u + 1` of a FORS tree at 16 bytes, leaf `u` above (where
+it is the first one). -/
 def oddLeaf (pair : FPair) : FLeaf :=
-  ⟨2 * pair.val + 1, by have := pair.isLt; have := two_pow_forsHeight; omega⟩
+  ⟨secretsPerHash * pair.val + (secretsPerHash - 1), group_lt forsLeaves_groups pair.isLt⟩
 
-theorem leafPair_evenLeaf (pair : FPair) : leafPair (evenLeaf pair) = pair := by
-  apply Fin.ext; simp only [leafPair, evenLeaf]; omega
+theorem leafPair_evenLeaf (pair : FPair) : leafPair (evenLeaf pair) = pair :=
+  Fin.ext (group_first_div pair.val)
 
-theorem leafPair_oddLeaf (pair : FPair) : leafPair (oddLeaf pair) = pair := by
-  apply Fin.ext; simp only [leafPair, oddLeaf]; omega
+theorem leafPair_oddLeaf (pair : FPair) : leafPair (oddLeaf pair) = pair :=
+  Fin.ext (group_last_div pair.val)
 
-theorem leaf_eq_of_even (leaf : FLeaf) (h : leaf.val % 2 = 0) : evenLeaf (leafPair leaf) = leaf := by
-  apply Fin.ext; simp only [leafPair, evenLeaf]; omega
+theorem leaf_eq_of_even (leaf : FLeaf) (h : leaf.val % secretsPerHash = 0) :
+    evenLeaf (leafPair leaf) = leaf :=
+  Fin.ext (group_first_eq h)
 
-theorem leaf_eq_of_odd (leaf : FLeaf) (h : ¬leaf.val % 2 = 0) : oddLeaf (leafPair leaf) = leaf := by
-  apply Fin.ext; simp only [leafPair, oddLeaf]; omega
+theorem leaf_eq_of_odd (leaf : FLeaf) (h : ¬leaf.val % secretsPerHash = 0) :
+    oddLeaf (leafPair leaf) = leaf :=
+  Fin.ext (group_last_eq h)
 
 /-- Every derivation gives a secret. -/
 theorem secretDerivation_surjective : Function.Surjective secretDerivation := by
@@ -174,44 +206,95 @@ theorem secretDerivation_surjective : Function.Surjective secretDerivation := by
 
 /-! ### The two halves of a hash output -/
 
-/-- The hash output with the given first and second 16 bytes. -/
-noncomputable def joinHalves (low high : Digest) : HashOutput :=
-  (splitHashOutputEquiv digestBits (by decide)).symm (low, high)
+/-- The hash output with the given first `n` bytes, followed by the bytes of `high` (cut at 32
+bytes): at 16 bytes, the output with the given first and second halves. -/
+def joinHalves (low high : Digest) : HashOutput :=
+  BitVec.ofNat hashOutputBits (low.toNat + high.toNat * 2 ^ digestBits)
 
-theorem split_joinHalves (low high : Digest) :
-    splitHashOutput digestBits (joinHalves low high) = (low, high) :=
-  (splitHashOutputEquiv digestBits (by decide)).apply_symm_apply (low, high)
+theorem truncateHash_toNat (output : HashOutput) :
+    (truncateHash output).toNat = output.toNat % 2 ^ digestBits := by
+  rw [truncateHash, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
 
-@[simp] theorem truncateHash_joinHalves (low high : Digest) : truncateHash (joinHalves low high) = low :=
-  congrArg Prod.fst (split_joinHalves low high)
+theorem upperHash_toNat (output : HashOutput) :
+    (upperHash output).toNat = output.toNat / 2 ^ digestBits % 2 ^ digestBits := by
+  rw [upperHash, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
 
-@[simp] theorem upperHash_joinHalves (low high : Digest) : upperHash (joinHalves low high) = high :=
-  congrArg Prod.snd (split_joinHalves low high)
+theorem joinHalves_toNat (low high : Digest) :
+    (joinHalves low high).toNat = (low.toNat + high.toNat * 2 ^ digestBits) % 2 ^ 256 := by
+  rw [joinHalves, BitVec.toNat_ofNat]
+  rfl
 
+private theorem low_of_join {D l h : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) (hl : l < 2 ^ D) :
+    (l + h * 2 ^ D) % 2 ^ 256 % 2 ^ D = l := by
+  rcases hc with rfl | rfl | rfl <;> omega
+
+private theorem high_of_join {D l h : Nat} (hD : D = 128) (hl : l < 2 ^ D) (hh : h < 2 ^ D) :
+    (l + h * 2 ^ D) % 2 ^ 256 / 2 ^ D % 2 ^ D = h := by
+  subst hD
+  omega
+
+private theorem join_of_halves {D x : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) (hx : x < 2 ^ 256) :
+    (x % 2 ^ D + x / 2 ^ D % 2 ^ D * 2 ^ D) % 2 ^ 256 = x := by
+  rcases hc with rfl | rfl | rfl <;> omega
+
+@[simp] theorem truncateHash_joinHalves (low high : Digest) :
+    truncateHash (joinHalves low high) = low := by
+  apply BitVec.eq_of_toNat_eq
+  rw [truncateHash_toNat, joinHalves_toNat]
+  exact low_of_join digestBits_cases low.isLt
+
+/-- At 16 bytes the second half is read back. -/
+theorem upperHash_joinHalves (hD : digestBits = 128) (low high : Digest) :
+    upperHash (joinHalves low high) = high := by
+  apply BitVec.eq_of_toNat_eq
+  rw [upperHash_toNat, joinHalves_toNat]
+  exact high_of_join hD low.isLt high.isLt
+
+/-- A hash output is its first `n` bytes and the bytes after them (`2 D ≥ 256`). -/
 @[simp] theorem joinHalves_halves (output : HashOutput) :
-    joinHalves (truncateHash output) (upperHash output) = output :=
-  (splitHashOutputEquiv digestBits (by decide)).symm_apply_apply output
+    joinHalves (truncateHash output) (upperHash output) = output := by
+  apply BitVec.eq_of_toNat_eq
+  rw [joinHalves_toNat, truncateHash_toNat, upperHash_toNat]
+  exact join_of_halves digestBits_cases output.isLt
 
-theorem hashHalf_even {n : Nat} (h : n % 2 = 0) (output : HashOutput) :
+theorem hashHalf_even {n : Nat} (h : n % secretsPerHash = 0) (output : HashOutput) :
     hashHalf n output = truncateHash output := by
   simp only [hashHalf, h, ↓reduceIte]
 
-theorem hashHalf_odd {n : Nat} (h : ¬n % 2 = 0) (output : HashOutput) :
+theorem hashHalf_odd {n : Nat} (h : ¬n % secretsPerHash = 0) (output : HashOutput) :
     hashHalf n output = upperHash output := by
   simp only [hashHalf, h, ↓reduceIte]
 
 /-! ### The answers of the derivations -/
 
-/-- The answer of each derivation: the two secrets of a pair of chains or of sibling FORS leaves side
-by side, the full value of a surrogate. -/
+/-- The answer of each derivation. At 16 bytes: the two secrets of a pair of chains or of sibling
+FORS leaves side by side. At 20 and 24 bytes: the full value of its one secret. The full value of a
+surrogate. -/
 noncomputable def derivedOutput (outputs : SecretOutputs) : Derivation → HashOutput
   | .inl (lay, tree, leaf, pair) =>
-      joinHalves (truncateHash (outputs (.inl (lay, tree, leaf, evenChain pair))))
-        (truncateHash (outputs (.inl (lay, tree, leaf, oddChain pair))))
+      if secretsPerHash = 2 then
+        joinHalves (truncateHash (outputs (.inl (lay, tree, leaf, evenChain pair))))
+          (truncateHash (outputs (.inl (lay, tree, leaf, oddChain pair))))
+      else outputs (.inl (lay, tree, leaf, evenChain pair))
   | .inr (.inl (index, κ, pair)) =>
-      joinHalves (truncateHash (outputs (.inr (.inl (index, κ, evenLeaf pair)))))
-        (truncateHash (outputs (.inr (.inl (index, κ, oddLeaf pair)))))
+      if secretsPerHash = 2 then
+        joinHalves (truncateHash (outputs (.inr (.inl (index, κ, evenLeaf pair)))))
+          (truncateHash (outputs (.inr (.inl (index, κ, oddLeaf pair)))))
+      else outputs (.inr (.inl (index, κ, evenLeaf pair)))
   | .inr (.inr level) => outputs (.inr (.inr level))
+
+theorem group_first_mod (t : Nat) : secretsPerHash * t % secretsPerHash = 0 :=
+  Nat.mul_mod_right _ _
+
+/-- At 16 bytes the last chain of a pair is the odd one. -/
+theorem group_last_mod (hs : secretsPerHash = 2) (t : Nat) :
+    ¬(secretsPerHash * t + (secretsPerHash - 1)) % secretsPerHash = 0 := by
+  rw [hs]
+  omega
+
+theorem mod_secretsPerHash_of_one (hs : secretsPerHash = 1) (n : Nat) : n % secretsPerHash = 0 := by
+  rw [hs]
+  exact Nat.mod_one n
 
 /-- **Every secret is read back from the answer of its derivation.** -/
 theorem secretHalf_derivedOutput (outputs : SecretOutputs) (position : SecretPosition) :
@@ -219,52 +302,102 @@ theorem secretHalf_derivedOutput (outputs : SecretOutputs) (position : SecretPos
       truncateHash (outputs position) := by
   rcases position with ⟨lay, tree, leaf, chain⟩ | p | level
   · simp only [secretHalf, secretDerivation, derivedOutput]
-    by_cases h : chain.val % 2 = 0
-    · rw [hashHalf_even h, truncateHash_joinHalves, chain_eq_of_even chain h]
-    · rw [hashHalf_odd h, upperHash_joinHalves, chain_eq_of_odd chain h]
+    rcases secretsPerHash_cases with ⟨-, hD, hs⟩ | ⟨-, -, hs⟩
+    · rw [if_pos hs]
+      by_cases h : chain.val % secretsPerHash = 0
+      · rw [hashHalf_even h, truncateHash_joinHalves, chain_eq_of_even chain h]
+      · rw [hashHalf_odd h, upperHash_joinHalves hD, chain_eq_of_odd chain h]
+    · have h := mod_secretsPerHash_of_one hs chain.val
+      rw [if_neg (by omega), hashHalf_even h, chain_eq_of_even chain h]
   · obtain ⟨index, κ, leaf⟩ := p
     simp only [secretHalf, secretDerivation, derivedOutput]
-    by_cases h : leaf.val % 2 = 0
-    · rw [hashHalf_even h, truncateHash_joinHalves, leaf_eq_of_even leaf h]
-    · rw [hashHalf_odd h, upperHash_joinHalves, leaf_eq_of_odd leaf h]
+    rcases secretsPerHash_cases with ⟨-, hD, hs⟩ | ⟨-, -, hs⟩
+    · rw [if_pos hs]
+      by_cases h : leaf.val % secretsPerHash = 0
+      · rw [hashHalf_even h, truncateHash_joinHalves, leaf_eq_of_even leaf h]
+      · rw [hashHalf_odd h, upperHash_joinHalves hD, leaf_eq_of_odd leaf h]
+    · have h := mod_secretsPerHash_of_one hs leaf.val
+      rw [if_neg (by omega), hashHalf_even h, leaf_eq_of_even leaf h]
   · rfl
 
-/-- What a table of answers requires of the value at one secret position: for a chain start or a
-FORS secret, its first half is the half of the answer of its pair; for a surrogate, it is the
-answer. -/
+/-- At 20 and 24 bytes the answer of a derivation is the value of its secret. -/
+theorem derivedOutput_secretDerivation (hs : secretsPerHash = 1) (outputs : SecretOutputs)
+    (position : SecretPosition) :
+    derivedOutput outputs (secretDerivation position) = outputs position := by
+  have hne : ¬secretsPerHash = 2 := by omega
+  rcases position with ⟨lay, tree, leaf, chain⟩ | p | level
+  · simp only [secretDerivation, derivedOutput, if_neg hne,
+      chain_eq_of_even chain (mod_secretsPerHash_of_one hs chain.val)]
+  · obtain ⟨index, κ, leaf⟩ := p
+    simp only [secretDerivation, derivedOutput, if_neg hne,
+      leaf_eq_of_even leaf (mod_secretsPerHash_of_one hs leaf.val)]
+  · rfl
+
+/-- What a table of answers requires of the value at one secret position. For a chain start or a
+FORS secret at 16 bytes, its first half is the half of the answer of its pair; at 20 and 24 bytes it
+is the answer of its derivation. For a surrogate, it is the answer. -/
 def Compatible (table : DerivedOutputs) : SecretPosition → HashOutput → Prop
-  | .inl p, value => truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))
+  | .inl p, value =>
+      if secretsPerHash = 2 then
+        truncateHash value = secretHalf (.inl p) (table (secretDerivation (.inl p)))
+      else value = table (secretDerivation (.inl p))
   | .inr (.inl p), value =>
-      truncateHash value = secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p))))
+      if secretsPerHash = 2 then
+        truncateHash value = secretHalf (.inr (.inl p)) (table (secretDerivation (.inr (.inl p))))
+      else value = table (secretDerivation (.inr (.inl p)))
   | .inr (.inr level), value => value = table (.inr (.inr level))
 
 /-- The material that gives a table of answers is described position by position. -/
 theorem derivedOutput_eq_iff (outputs : SecretOutputs) (table : DerivedOutputs) :
     derivedOutput outputs = table ↔ ∀ position, Compatible table position (outputs position) := by
-  constructor
-  · rintro rfl position
-    rcases position with p | p | level
-    · exact (secretHalf_derivedOutput outputs (.inl p)).symm
-    · exact (secretHalf_derivedOutput outputs (.inr (.inl p))).symm
-    · rfl
-  · intro h
-    funext derivation
-    rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
-    · have he := h (.inl (lay, tree, leaf, evenChain pair))
-      have ho := h (.inl (lay, tree, leaf, oddChain pair))
-      simp only [Compatible, secretHalf, secretDerivation, chainPair_evenChain,
-        chainPair_oddChain] at he ho
-      rw [hashHalf_even (by simp only [evenChain]; omega)] at he
-      rw [hashHalf_odd (by simp only [oddChain]; omega)] at ho
-      simp only [derivedOutput, he, ho, joinHalves_halves]
-    · obtain ⟨index, κ, pair⟩ := p
-      have he := h (.inr (.inl (index, κ, evenLeaf pair)))
-      have ho := h (.inr (.inl (index, κ, oddLeaf pair)))
-      simp only [Compatible, secretHalf, secretDerivation, leafPair_evenLeaf, leafPair_oddLeaf] at he ho
-      rw [hashHalf_even (by simp only [evenLeaf]; omega)] at he
-      rw [hashHalf_odd (by simp only [oddLeaf]; omega)] at ho
-      simp only [derivedOutput, he, ho, joinHalves_halves]
-    · exact h (.inr (.inr level))
+  rcases secretsPerHash_cases with ⟨-, -, hs⟩ | ⟨-, -, hs⟩
+  · constructor
+    · rintro rfl position
+      rcases position with p | p | level
+      · simp only [Compatible, if_pos hs]
+        exact (secretHalf_derivedOutput outputs (.inl p)).symm
+      · simp only [Compatible, if_pos hs]
+        exact (secretHalf_derivedOutput outputs (.inr (.inl p))).symm
+      · rfl
+    · intro h
+      funext derivation
+      rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
+      · have he := h (.inl (lay, tree, leaf, evenChain pair))
+        have ho := h (.inl (lay, tree, leaf, oddChain pair))
+        simp only [Compatible, if_pos hs, secretHalf, secretDerivation, chainPair_evenChain,
+          chainPair_oddChain] at he ho
+        rw [hashHalf_even (show (evenChain pair).val % secretsPerHash = 0 from group_first_mod _)] at he
+        rw [hashHalf_odd (show ¬(oddChain pair).val % secretsPerHash = 0 from group_last_mod hs _)] at ho
+        simp only [derivedOutput, if_pos hs, he, ho, joinHalves_halves]
+      · obtain ⟨index, κ, pair⟩ := p
+        have he := h (.inr (.inl (index, κ, evenLeaf pair)))
+        have ho := h (.inr (.inl (index, κ, oddLeaf pair)))
+        simp only [Compatible, if_pos hs, secretHalf, secretDerivation, leafPair_evenLeaf,
+          leafPair_oddLeaf] at he ho
+        rw [hashHalf_even (show (evenLeaf pair).val % secretsPerHash = 0 from group_first_mod _)] at he
+        rw [hashHalf_odd (show ¬(oddLeaf pair).val % secretsPerHash = 0 from group_last_mod hs _)] at ho
+        simp only [derivedOutput, if_pos hs, he, ho, joinHalves_halves]
+      · exact h (.inr (.inr level))
+  · have hne : ¬secretsPerHash = 2 := by omega
+    constructor
+    · rintro rfl position
+      rcases position with p | p | level
+      · simp only [Compatible, if_neg hne]
+        exact (derivedOutput_secretDerivation hs outputs (.inl p)).symm
+      · simp only [Compatible, if_neg hne]
+        exact (derivedOutput_secretDerivation hs outputs (.inr (.inl p))).symm
+      · rfl
+    · intro h
+      funext derivation
+      rcases derivation with ⟨lay, tree, leaf, pair⟩ | p | level
+      · have he := h (.inl (lay, tree, leaf, evenChain pair))
+        simp only [Compatible, if_neg hne, secretDerivation, chainPair_evenChain] at he
+        simp only [derivedOutput, if_neg hne, he]
+      · obtain ⟨index, κ, pair⟩ := p
+        have he := h (.inr (.inl (index, κ, evenLeaf pair)))
+        simp only [Compatible, if_neg hne, secretDerivation, leafPair_evenLeaf] at he
+        simp only [derivedOutput, if_neg hne, he]
+      · exact h (.inr (.inr level))
 
 /-! ### Programming the cache -/
 
@@ -376,6 +509,7 @@ theorem programCache_verifier (base : QueryCache HashSpec) (seed : MasterSeed) (
   · exact keygenInput_ne_hashInput p' p domain' domain seed payload heq
   · have := congrArg List.length heq
     rw [seedHashInput_length, tweakableHashInput_length'] at this
+    have := hashBytes_ge
     omega
 
 /-- An answer function extends the prepared parameter and derivation table. -/

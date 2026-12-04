@@ -3,7 +3,9 @@ import FORS.SmallBudget.Contact.RunFacts
 /-! **Recorded contact weights with coefficients.** The sum `Σ_f [recorded] g(f) cw(f)` over FORS
 leaf queries, for any coefficients `g`, keeps its mean through an exposure and through every
 ordinary query, except that a fresh FORS leaf query at an unexposed read coordinate adds at most
-`2^-128` times its coefficient. -/
+`2^-D` times its coefficient.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -209,7 +211,7 @@ theorem not_recd_of_fresh {s : St} (hgc : ForsPotential.GuessCached M s) {f : FI
 
 include hMp hMi in
 /-- **One ordinary query.** The recorded contact weights keep their mean, except that a fresh FORS
-leaf query at an unexposed read coordinate adds `2^-128` times its coefficient. -/
+leaf query at an unexposed read coordinate adds `2^-D` times its coefficient. -/
 theorem wsum_ordinary {s : St} (hinv : K.Inv s) (hgc : ForsPotential.GuessCached M s) (x : HashInput)
     (g : FIn → ℝ≥0∞) (C : ℝ≥0∞) (hC : ∀ f : FIn, x = f.input K.p → s.known f.inC = none → g f ≤ C) :
     ∑' r, Pr[= r | ordinaryStep M x s.known s] * K.wsum g r.2 ≤

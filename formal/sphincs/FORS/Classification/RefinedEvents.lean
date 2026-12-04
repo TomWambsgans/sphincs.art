@@ -29,17 +29,17 @@ variable (parameter : PublicParameter) (results : OtsKey → Option (Counter × 
 
 /-- A chain input of a key. -/
 def chainInput (key : OtsKey) (chain : ChainIndex) (step : ChainStep) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (bytesLE 16 payload)
+  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (bytesLE hashBytes payload)
 
 /-- A FORS leaf input: the hash of a selected secret. -/
 def fleafInput (index : Index) (κ : FTree) (leaf : FLeaf) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.forsLeaf index κ leaf) (bytesLE 16 payload)
+  tweakableHashInput parameter (.forsLeaf index κ leaf) (bytesLE hashBytes payload)
 
 /-- Inputs whose single hit is not a forgery event by itself: a chain step other than a step of a
 retained key at or above its prepared word, and a FORS leaf. -/
 def SecondOrderInput (input : HashInput) : Prop :=
   (∃ (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex) (step : ChainStep) (payload : Digest),
-    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (bytesLE 16 payload) ∧
+    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (bytesLE hashBytes payload) ∧
     ¬(PrunedGraph.KeyActive parameter lay tree leaf ∧
       (preparedWord results (lay, tree, leaf) chain).val ≤ step.val)) ∨
   ∃ index κ leaf payload, input = fleafInput parameter index κ leaf payload
@@ -72,10 +72,10 @@ def TwoEdgeAt (key : OtsKey) (chain : ChainIndex) : Prop :=
     cache (chainInput parameter key chain second (truncateHash answer)) = some answer' ∧
     truncateHash answer' = frontierValue results table key chain
 
-/-- A cached encoding answer of the key, at a 16-byte message, decodes to a unit neighbour lowering the chain. -/
+/-- A cached encoding answer of the key, at a message of `hashBytes` bytes, decodes to a unit neighbour lowering the chain. -/
 def MarkerAt (key : OtsKey) (chain : ChainIndex) : Prop :=
   ∃ (message : HashInput) (counter : Counter) (answer : HashOutput) (candidate : Encoding),
-    message.length = 16 ∧ cache (Wots.encodingInput parameter key.1 key.2.1 key.2.2 message counter) = some answer ∧
+    message.length = hashBytes ∧ cache (Wots.encodingInput parameter key.1 key.2.1 key.2.2 message counter) = some answer ∧
     TargetSum.decodeDigest (truncateHash answer) = some candidate ∧
     EncodingCode.UnitNeighborAt (preparedWord results key) candidate chain
 

@@ -5,13 +5,14 @@ import FORS.SWRoute.ForecastDomD
 * `grpAll_cov_vE`: with at most `patCapN(|B|)` selectable pairs matching the leaves on every
   nonempty `B`, the groups cover `S` with chance at most `coinV(|S \ covered|)`;
 * `grpAll_count_le`: the groups add to the count at one index at most a Poisson count of rate
-  `(number of selectable pairs at the index) / 2^128`, for good one-index functions. -/
+  `(number of selectable pairs at the index) / 2^D`, for good one-index functions. -/
 
 open ENNReal NNReal
 
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base FORS.Base.Domination FORS.Base.H0 FORS.Security.H0Avg ForsPrice Concrete GraphView
   ForsPotential FORS.LoopWalk
@@ -158,14 +159,14 @@ theorem countAt_single (x : View) (l : Fin (2 ^ subtreeHeight)) :
 theorem countAt_zero' (l : Fin (2 ^ subtreeHeight)) : countAt (0 : Multiset View) l = 0 := by
   simp [countAt]
 
-theorem card_randomnessE :(Fintype.card Randomness : ℝ≥0∞) = (2 : ℝ≥0∞) ^ 128 := by
+theorem card_randomnessE :(Fintype.card Randomness : ℝ≥0∞) = (2 : ℝ≥0∞) ^ digestBits := by
   rw [card_randomness, Nat.cast_pow, Nat.cast_ofNat]
 
-/-- **The groups at one index**: a Poisson count of rate `|hits at I| / 2^128`. -/
+/-- **The groups at one index**: a Poisson count of rate `|hits at I| / 2^D`. -/
 theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0∞} (hG : Good1 G) :
     ∀ (Ms : List Message), Ms.Nodup → ∀ e,
       grpAll parameter data s excl Ms (fun e => G (countAt e I)) e ≤
-        pois1 (((hitsAt parameter data s excl I Ms).card : ℝ≥0) / 2 ^ 128) G (countAt e I)
+        pois1 (((hitsAt parameter data s excl I Ms).card : ℝ≥0) / 2 ^ digestBits) G (countAt e I)
   | [], _, e => by
       simp only [grpAll]
       have : hitsAt parameter data s excl I [] = ∅ := by simp [hitsAt]
@@ -173,13 +174,13 @@ theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0�
       exact le_pois1 hG.mono 0 _
   | m :: Ms, hnd, e => by
       rw [List.nodup_cons] at hnd
-      set rM : ℝ≥0 := ((hitsAt parameter data s excl I Ms).card : ℝ≥0) / 2 ^ 128 with hrM
+      set rM : ℝ≥0 := ((hitsAt parameter data s excl I Ms).card : ℝ≥0) / 2 ^ digestBits with hrM
       set P := pois1 rM G with hP
       have hPg : Good1 P := hG.pois1 rM
       set A := (Finset.univ : Finset Randomness).filter fun ρ =>
         HitP parameter data s excl (m, ρ) ∧ (pview parameter data s (m, ρ)).1 = I with hA
-      set pa : ℝ≥0 := (A.card : ℝ≥0) / 2 ^ 128 with hpa
-      have hAle : A.card ≤ 2 ^ 128 := by
+      set pa : ℝ≥0 := (A.card : ℝ≥0) / 2 ^ digestBits with hpa
+      have hAle : A.card ≤ 2 ^ digestBits := by
         rw [← card_randomness]; exact Finset.card_le_univ _
       have hpa1 : pa ≤ 1 := by
         rw [hpa, div_le_one (by positivity)]; exact_mod_cast hAle
@@ -198,7 +199,7 @@ theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0�
           · rw [if_neg h1, if_neg (fun h => h1 (Finset.mem_filter.1 h).2.1), countAt_zero']
         rw [hx]
       have hsum : ∑ ρ, P (countAt e I + if ρ ∈ A then 1 else 0) =
-          (A.card : ℝ≥0∞) * P (countAt e I + 1) + ((2 ^ 128 - A.card : ℕ) : ℝ≥0∞) * P (countAt e I) := by
+          (A.card : ℝ≥0∞) * P (countAt e I + 1) + ((2 ^ digestBits - A.card : ℕ) : ℝ≥0∞) * P (countAt e I) := by
         have hs1 : ∑ ρ ∈ Finset.univ.filter (fun ρ => ρ ∈ A), P (countAt e I + if ρ ∈ A then 1 else 0) =
             ∑ ρ ∈ Finset.univ.filter (fun ρ => ρ ∈ A), P (countAt e I + 1) :=
           Finset.sum_congr rfl fun ρ hρ => by rw [if_pos (Finset.mem_filter.1 hρ).2]
@@ -207,7 +208,7 @@ theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0�
           Finset.sum_congr rfl fun ρ hρ => by rw [if_neg (Finset.mem_filter.1 hρ).2, add_zero]
         have h1 : (Finset.univ.filter fun ρ => ρ ∈ A) = A := by
           ext ρ; rw [Finset.mem_filter]; exact ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
-        have h2 : (Finset.univ.filter fun ρ => ρ ∉ A).card = 2 ^ 128 - A.card := by
+        have h2 : (Finset.univ.filter fun ρ => ρ ∉ A).card = 2 ^ digestBits - A.card := by
           rw [Finset.filter_not, Finset.card_sdiff_of_subset (Finset.filter_subset _ _), h1, Finset.card_univ,
             card_randomness]
         rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun ρ => ρ ∈ A), hs1, hs2,
@@ -216,7 +217,7 @@ theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0�
         rw [hpa, ENNReal.coe_div (by positivity), ENNReal.coe_natCast, ENNReal.coe_pow, ENNReal.coe_ofNat,
           card_randomnessE, div_eq_mul_inv]
       have h1pa : 1 - ((pa : ℝ≥0) : ℝ≥0∞) =
-          ((2 ^ 128 - A.card : ℕ) : ℝ≥0∞) * (Fintype.card Randomness : ℝ≥0∞)⁻¹ := by
+          ((2 ^ digestBits - A.card : ℕ) : ℝ≥0∞) * (Fintype.card Randomness : ℝ≥0∞)⁻¹ := by
         rw [hpaE, ENNReal.natCast_sub, card_randomnessE,
           ENNReal.sub_mul (fun _ _ => ENNReal.inv_ne_top.2 (pow_ne_zero _ two_ne_zero)),
           Nat.cast_pow, Nat.cast_ofNat, ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (pow_ne_top ofNat_ne_top)]
@@ -263,7 +264,7 @@ theorem grpAll_count_le (hH : totalHeight = subtreeHeight) {G : ℕ → ℝ≥0�
                   obtain ⟨hm, -⟩ := Finset.mem_product.1 hgX
                   exact Finset.mem_filter.2 ⟨Finset.mem_product.2 ⟨List.mem_toFinset.2
                     (List.mem_cons_of_mem _ (List.mem_toFinset.1 hm)), Finset.mem_univ _⟩, h1, h2⟩
-            have hrate : pa + rM = ((hitsAt parameter data s excl I (m :: Ms)).card : ℝ≥0) / 2 ^ 128 := by
+            have hrate : pa + rM = ((hitsAt parameter data s excl I (m :: Ms)).card : ℝ≥0) / 2 ^ digestBits := by
               rw [hun, Finset.card_union_of_disjoint hdisj,
                 Finset.card_image_of_injective _ (fun ρ ρ' h => (Prod.mk.inj h).2), hpa, hrM, Nat.cast_add,
                 add_div]

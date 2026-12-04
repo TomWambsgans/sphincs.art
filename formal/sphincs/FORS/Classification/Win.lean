@@ -518,7 +518,7 @@ theorem not_canonicalRow_of_target (results : OtsKey → Option (Counter × Enco
           (answersT parameterOutput fixed highs remaining table))),
       truncateHash (labelsOf (materialT parameterOutput fixed highs remaining table)
         (answersT parameterOutput fixed highs remaining table) address.position)⟩
-      ⟨_, by simp [bytesLE_length], rfl⟩ ?_ ?_
+      ⟨_, by rw [bytesLE_length]; omega, rfl⟩ ?_ ?_
   · simp only [compTable, (positionAt_some_iff _ address.position).2 rfl]
     exact referenceTable_active _ _ _ _ _ _ address.position hactive
   · exact congrArg some hcanonical.symm
@@ -575,6 +575,7 @@ theorem tweakable_not_seedHit (parameter : PublicParameter) (domain : HashDomain
   · exact keygenInput_ne_hashInput parameter' parameter derive domain seed payload heq
   · have := congrArg List.length heq
     rw [seedHashInput_length, tweakableHashInput_length'] at this
+    have := hashBytes_ge
     omega
 
 /-- The consistent preparation's targets are the sample's fixed targets. -/
@@ -660,11 +661,11 @@ theorem queried_fleaf_revealed (parameterOutput : HashOutput) (highs : Coordinat
       (knownOf (truncateHash parameterOutput) fixed) reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 16 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (bytesLE hashBytes (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 16 (table (.fors index κ leaf 0)))) =
+        (bytesLE hashBytes (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -682,12 +683,12 @@ theorem queried_chain_reach (parameterOutput : HashOutput) (highs : CoordinateHi
       Coordinate.chain lay tree leaf chain position ∈ reveals → (word chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-      (bytesLE 16 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (bytesLE hashBytes (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (word chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-        (bytesLE 16 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (bytesLE hashBytes (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain lay tree leaf chain step,
         table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -998,7 +999,8 @@ theorem encodingInput_short (parameter : PublicParameter) (lay : Layer) (tree : 
     (message : HashInput) (hmessage : Short.ShortMessage message) (counter : Counter) :
     Short.IsShort (Wots.encodingInput parameter lay tree leaf message counter) := by
   unfold Short.ShortMessage at hmessage
-  have := numChains_ge
+  have := two_hashBytes_le
+  have := hashBytes_ge
   simp only [Wots.encodingInput, Short.IsShort, Short.bound, Short.tweakableHashInput_length,
     List.length_append, bytesBE_length]
   omega

@@ -24,51 +24,105 @@ abbrev RTable := Message → HashOutput
 halves. -/
 abbrev LTable := Message → Randomness
 
-/-- The hash output whose low half is `low` and whose high half is `high`. -/
+/-- The hash output whose first `n` bytes are `low`, followed by the first `32 - n` bytes of `high`
+(the bits of `high` past the output are dropped): at 16 bytes, the output whose low half is `low` and
+whose high half is `high`. -/
 def joinHalves (low high : Digest) : HashOutput :=
   BitVec.ofNat hashOutputBits (high.toNat * 2 ^ digestBits + low.toNat)
 
+/-- The part of a step half that a hash output holds after its first `n` bytes: its low `256 - D`
+bits, zero-extended. At 16 bytes it is the whole half. -/
+def clipHigh (high : Randomness) : Randomness := upperHash (joinHalves 0 high)
+
 theorem joinHalves_toNat (low high : Digest) :
-    (joinHalves low high).toNat = high.toNat * 2 ^ 128 + low.toNat := by
-  have hl : low.toNat < 2 ^ 128 := low.isLt
-  have hh : high.toNat < 2 ^ 128 := high.isLt
+    (joinHalves low high).toNat = (high.toNat * 2 ^ digestBits + low.toNat) % 2 ^ 256 := by
   rw [joinHalves, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (by simp only [hashOutputBits, digestBits]; omega)
+  rfl
+
+private theorem low_of_join {D l h : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) (hl : l < 2 ^ D) :
+    (h * 2 ^ D + l) % 2 ^ 256 % 2 ^ D = l := by
+  rcases hc with rfl | rfl | rfl <;> omega
+
+private theorem high_of_join {D l h : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) (hl : l < 2 ^ D) :
+    (h * 2 ^ D + l) % 2 ^ 256 / 2 ^ D % 2 ^ D = h % 2 ^ (256 - D) := by
+  rcases hc with rfl | rfl | rfl <;> simp only [Nat.reduceSub] <;> omega
+
+private theorem join_of_halves {D x : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) (hx : x < 2 ^ 256) :
+    (x / 2 ^ D % 2 ^ D * 2 ^ D + x % 2 ^ D) % 2 ^ 256 = x := by
+  rcases hc with rfl | rfl | rfl <;> omega
+
+private theorem join_of_clip {D l h : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) :
+    (h % 2 ^ (256 - D) * 2 ^ D + l) % 2 ^ 256 = (h * 2 ^ D + l) % 2 ^ 256 := by
+  rcases hc with rfl | rfl | rfl <;> simp only [Nat.reduceSub] <;> omega
+
+private theorem clip_add {D h u : Nat} (hc : D = 128 ∨ D = 160 ∨ D = 192) :
+    (h + u) % 2 ^ D % 2 ^ (256 - D) = u % 2 ^ (256 - D) ↔ h % 2 ^ (256 - D) = 0 := by
+  rcases hc with rfl | rfl | rfl <;> simp only [Nat.reduceSub] <;> omega
+
+/-- The kept part of a step half is its low `256 - D` bits. -/
+theorem clipHigh_toNat (high : Randomness) :
+    (clipHigh high).toNat = high.toNat % 2 ^ (256 - digestBits) := by
+  rw [clipHigh, SeedModel.upperHash_toNat, joinHalves_toNat]
+  exact high_of_join digestBits_cases (0 : Digest).isLt
 
 theorem truncateHash_joinHalves (low high : Digest) : truncateHash (joinHalves low high) = low := by
   apply BitVec.eq_of_toNat_eq
-  rw [truncateHash, BitVec.extractLsb'_toNat, joinHalves_toNat, Nat.shiftRight_zero]
-  show (high.toNat * 2 ^ 128 + low.toNat) % 2 ^ 128 = low.toNat
-  have hl : low.toNat < 2 ^ 128 := low.isLt
-  omega
+  rw [SeedModel.truncateHash_toNat, joinHalves_toNat]
+  exact low_of_join digestBits_cases low.isLt
 
-theorem upperHash_joinHalves (low high : Digest) : upperHash (joinHalves low high) = high := by
+theorem upperHash_joinHalves (low high : Digest) :
+    upperHash (joinHalves low high) = clipHigh high := by
   apply BitVec.eq_of_toNat_eq
-  rw [upperHash, BitVec.extractLsb'_toNat, joinHalves_toNat, Nat.shiftRight_eq_div_pow]
-  show (high.toNat * 2 ^ 128 + low.toNat) / 2 ^ 128 % 2 ^ 128 = high.toNat
-  have hl : low.toNat < 2 ^ 128 := low.isLt
-  have hh : high.toNat < 2 ^ 128 := high.isLt
-  omega
+  rw [clipHigh_toNat, SeedModel.upperHash_toNat, joinHalves_toNat]
+  exact high_of_join digestBits_cases low.isLt
+
+/-- At 16 bytes the whole step half is kept. -/
+theorem clipHigh_eq (hD : digestBits = 128) (high : Randomness) : clipHigh high = high := by
+  apply BitVec.eq_of_toNat_eq
+  rw [clipHigh_toNat]
+  exact Nat.mod_eq_of_lt (lt_of_lt_of_le high.isLt (Nat.pow_le_pow_right (by decide) (by omega)))
 
 theorem joinHalves_truncate (x : HashOutput) : joinHalves (truncateHash x) (upperHash x) = x := by
   apply BitVec.eq_of_toNat_eq
-  rw [joinHalves_toNat, truncateHash, upperHash, BitVec.extractLsb'_toNat, BitVec.extractLsb'_toNat,
-    Nat.shiftRight_zero, Nat.shiftRight_eq_div_pow]
-  have hx : x.toNat < 2 ^ 256 := x.isLt
-  show x.toNat / 2 ^ 128 % 2 ^ 128 * 2 ^ 128 + x.toNat % 2 ^ 128 = x.toNat
-  omega
+  rw [joinHalves_toNat, SeedModel.truncateHash_toNat, SeedModel.upperHash_toNat]
+  exact join_of_halves digestBits_cases x.isLt
+
+/-- Only the kept part of the step half matters. -/
+theorem joinHalves_clipHigh (low high : Digest) :
+    joinHalves low (clipHigh high) = joinHalves low high := by
+  apply BitVec.eq_of_toNat_eq
+  rw [joinHalves_toNat, joinHalves_toNat, clipHigh_toNat]
+  exact join_of_clip digestBits_cases
+
+/-- Adding a step half changes the kept part of another one exactly when its own kept part is not
+zero. -/
+theorem clipHigh_add_eq_iff (high other : Randomness) :
+    clipHigh (high + other) = clipHigh other ↔ clipHigh high = 0 := by
+  rw [← BitVec.toNat_inj, ← BitVec.toNat_inj, clipHigh_toNat, clipHigh_toNat, clipHigh_toNat,
+    BitVec.toNat_add, show (0 : Randomness).toNat = 0 from by simp]
+  exact clip_add digestBits_cases
+
+theorem clipHigh_upperHash (x : HashOutput) : clipHigh (upperHash x) = upperHash x := by
+  have h := upperHash_joinHalves (truncateHash x) (upperHash x)
+  rw [joinHalves_truncate] at h
+  exact h.symm
+
+theorem clipHigh_clipHigh (high : Randomness) : clipHigh (clipHigh high) = clipHigh high :=
+  clipHigh_upperHash _
 
 /-- The randomizer table with base randomizers `lows` and step halves `highs`. -/
 def joinTable (lows highs : LTable) : RTable := fun message => joinHalves (lows message) (highs message)
 
-theorem joinTable_bijective : Function.Bijective (fun pair : LTable × LTable => joinTable pair.1 pair.2) := by
+/-- At 16 bytes a randomizer table is a table of base randomizers and a table of step halves. -/
+theorem joinTable_bijective (hD : digestBits = 128) :
+    Function.Bijective (fun pair : LTable × LTable => joinTable pair.1 pair.2) := by
   refine ⟨fun a b h => ?_, fun rnd => ⟨(fun m => truncateHash (rnd m), fun m => upperHash (rnd m)), ?_⟩⟩
   · have hl : ∀ m, a.1 m = b.1 m := fun m => by
       have := congrArg (fun t : RTable => truncateHash (t m)) h
       simpa only [joinTable, truncateHash_joinHalves] using this
     have hh : ∀ m, a.2 m = b.2 m := fun m => by
       have := congrArg (fun t : RTable => upperHash (t m)) h
-      simpa only [joinTable, upperHash_joinHalves] using this
+      simpa only [joinTable, upperHash_joinHalves, clipHigh_eq hD] using this
     exact Prod.ext (funext hl) (funext hh)
   · funext m
     exact joinHalves_truncate (rnd m)

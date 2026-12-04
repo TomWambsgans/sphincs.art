@@ -19,7 +19,7 @@ attribute [local instance] Classical.propDecidable
 theorem randomizerHashInput_short (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) :
     IsShort (randomizerHashInput prf parameter message) := by
-  have := bound_ge
+  have := bound_ge; have := hashBytes_le
   simp only [IsShort, randomizerHashInput_length]
   omega
 

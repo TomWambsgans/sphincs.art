@@ -15,7 +15,7 @@ LIBS = ['FORS']
 # Code spans that are not Lean names: axioms, tactics, script commands, the leanVM commit, symbols.
 PROSE = {'propext', 'Classical.choice', 'Quot.sound', 'sorry', 'native_decide', 'check', 'write',
          'b7a107256', 'SphincsSecurity', 'LAYERED', 'PARAMS', 'idx', 'wbar', "extractLsb'",
-         'fors_log2_lifetime', 'requestedSecurity', 'PARAMS_BITS',
+         'fors_log2_lifetime', 'requestedSecurity', 'PARAMS_BITS', 'LEVEL_PARAMS', 'LEVEL_BITS',
          # FIPS 205's address types, and symbols of the address tables
          'ADRS', 'WOTS_HASH', 'WOTS_PK', 'TREE', 'FORS_TREE', 'FORS_ROOTS', 'WOTS_PRF', 'FORS_PRF',
          'WOTS_ENC', 'e_0', 'h_bottom'}

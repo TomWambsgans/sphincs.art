@@ -5,9 +5,11 @@ import FORS.SmallBudget.Linear.Invariant
 /-! **The linear potential on the small-budget route: the sample's setting.** The targeting,
 context and payoff of the linear potential for the sample's comparison, started from the prepared
 cache and the above-word exposure, and the start: the invariant holds and the potential with total
-budget `q` is `ρ q / 2^128`. The payoff counts a hit of the first-order targeting (a correct guess,
+budget `q` is `ρ q / 2^D`. The payoff counts a hit of the first-order targeting (a correct guess,
 a decided first-order hit, or a debt completed by the remaining table), the WOTS events and the
-FORS contact events against the completed table. -/
+FORS contact events against the completed table.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -133,7 +135,7 @@ end Sample
 
 /-- The potential at the start: the plain rate of the whole budget. -/
 theorem pot_start (K : Ctx) (known : Knowledge Coordinate) (_hρ : 0 ≤ K.ρ) (total : ℕ) :
-    K.pot total (DebtState.start K.initial known) = ENNReal.ofReal (K.ρ * total / 2 ^ 128) := by
+    K.pot total (DebtState.start K.initial known) = ENNReal.ofReal (K.ρ * total / 2 ^ digestBits) := by
   have hfr : ∀ x u, ¬K.Fr (DebtState.start K.initial known) x u := fun x u => fr_start K known x u
   have hCB : ∀ l i, K.ContactB (DebtState.start K.initial known) l i = ∅ := fun l i => by
     ext v
@@ -200,6 +202,6 @@ theorem pot_start (K : Ctx) (known : Knowledge Coordinate) (_hρ : 0 ≤ K.ρ) (
     rw [hdone, hpend, hlat, hUA, hrate, Set.encard_empty, ENat.toENNReal_zero, mul_zero, add_zero, zero_add, zero_add,
       zero_add]
   rw [hmain, budget_ofReal, ← ENNReal.ofReal_mul (by positivity),
-    show (total : ℝ) / 2 ^ 128 * K.ρ = K.ρ * total / 2 ^ 128 by ring]
+    show (total : ℝ) / 2 ^ digestBits * K.ρ = K.ρ * total / 2 ^ digestBits by ring]
 
 end FORS.Security.PotentialA

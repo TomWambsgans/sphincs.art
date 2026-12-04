@@ -22,6 +22,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Internalize Short Memo ForsPotential GraphView Reduce DetValue
 

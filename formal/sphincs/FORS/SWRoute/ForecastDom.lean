@@ -22,6 +22,7 @@ open OracleComp OracleSpec ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base FORS.Base.Domination FORS.Base.H0 FORS.Security.H0Avg ForsPrice Concrete GraphView
   ForsPotential FORS.LoopWalk HiddenGraph PotentialA
@@ -270,15 +271,16 @@ theorem PiC_le_m (hH : totalHeight = subtreeHeight) (hw : wbar ≤ 1) (s : State
       exact zero_le
   -- the fresh part
   have hrK : coinRateK subtreeHeight forsHeight capFloor tp.q =
-      (2 : ℝ) ^ forsHeight * (patCapN subtreeHeight forsHeight capFloor tp.q 1 : ℝ) / 2 ^ 128 := rfl
+      (2 : ℝ) ^ forsHeight * (patCapN subtreeHeight forsHeight capFloor tp.q 1 : ℝ) / 2 ^ digestBits := by
+    rw [Digest128.eq]; rfl
   have hrK0 : (0 : ℝ) ≤ coinRateK subtreeHeight forsHeight capFloor tp.q := by rw [hrK]; positivity
   set δ : ℝ≥0 := ⟨coinRateK subtreeHeight forsHeight capFloor tp.q, hrK0⟩ with hδdef
-  have hδ : ((hitsAt K.p data s (fun _ => False) (localIdx (CellOf f).1) (live L Ms)).card : ℝ≥0) / 2 ^ 128 ≤ δ := by
+  have hδ : ((hitsAt K.p data s (fun _ => False) (localIdx (CellOf f).1) (live L Ms)).card : ℝ≥0) / 2 ^ digestBits ≤ δ := by
     have h : (hitsAt K.p data s (fun _ => False) (localIdx (CellOf f).1) (live L Ms)).card ≤
         2 ^ forsHeight * patCapN subtreeHeight forsHeight capFloor tp.q 1 :=
       hitsAt_card_le K.p data s hP hok Ms (fun _ => False) _ f.κ
     rw [← NNReal.coe_le_coe, hδdef]
-    show ((((hitsAt K.p data s (fun _ => False) (localIdx (CellOf f).1) (live L Ms)).card : ℝ≥0) / 2 ^ 128 :
+    show ((((hitsAt K.p data s (fun _ => False) (localIdx (CellOf f).1) (live L Ms)).card : ℝ≥0) / 2 ^ digestBits :
       ℝ≥0) : ℝ) ≤ coinRateK subtreeHeight forsHeight capFloor tp.q
     rw [NNReal.coe_div, NNReal.coe_pow, NNReal.coe_natCast, NNReal.coe_ofNat, hrK]
     gcongr

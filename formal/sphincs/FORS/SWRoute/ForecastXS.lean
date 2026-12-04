@@ -23,6 +23,7 @@ open OracleComp OracleSpec ENNReal NNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
@@ -683,7 +684,7 @@ theorem psiX_start_le (K : Ctx) (data : PublicData) (wbar : ℝ≥0∞) (hw1 : w
         exact ENNReal.inv_le_inv.2 (pow_le_pow_right₀ one_le_two (by norm_num))
 
 /-- **`xs_bound`** (the WP-F contract of `notes/CORE-P.md`): the excess account of an adversary that
-never repeats a message and asks at most `N` signatures is at most `x Pb`, `x = q' / 2^128`, under the
+never repeats a message and asks at most `N` signatures is at most `x Pb`, `x = q' / 2^D`, under the
 tail predicate `ForecastTail m q' Pb`. The hypothesis `hexc` is WP-F-A's `excPay_le_psi`. -/
 theorem xs_bound (K : Ctx) (data : PublicData) {A : Type} (model : HiddenRows.Model HashInput HashOutput A Coordinate)
     (wbar : ℝ≥0∞) (m Pb : ℝ) (q' : ℕ) (hFT : ForecastTail m q' Pb) (hwbar : wbar = wbarOf q')
@@ -708,7 +709,7 @@ theorem xs_bound (K : Ctx) (data : PublicData) {A : Type} (model : HiddenRows.Mo
       excPay K data.root data wbar ∅ (ENNReal.ofReal tp.m) s P Ms L d k x ≤
         ENNReal.ofReal (1 - tp.m) * psi K.p data wbar tp s P Ms L d k) :
     ν * XS K data.root data wbar ∅ model (ENNReal.ofReal m) M [] q' (DebtState.start K.initial known) [] [] 0 ≤
-      ENNReal.ofReal ((q' : ℝ) / 2 ^ 128 * Pb) := by
+      ENNReal.ofReal ((q' : ℝ) / 2 ^ digestBits * Pb) := by
   obtain ⟨n0, μ, θ, hn0, hrate, hθ, hcoin, htail⟩ := hFT
   set tp : TailPar := ⟨n0, μ, θ, m, q'⟩ with htp
   subst hwbar
@@ -727,7 +728,7 @@ theorem xs_bound (K : Ctx) (data : PublicData) {A : Type} (model : HiddenRows.Mo
   have hgood := goodX_advProg K data (wbarOf q') tp Lmax ∅ q' model hcalls hH hparse hkind hout hfair hQ hθ hexc'
     hfail M [] hnr (by simpa using hsb) q' start [] [] 0 [] hI
   have hpot := psiX_start_le K data (wbarOf q') hfair.le_one tp Lmax start hlam0 hrate
-  have hx : ν * (q' : ℝ≥0∞) = ENNReal.ofReal ((q' : ℝ) / 2 ^ 128) := by
+  have hx : ν * (q' : ℝ≥0∞) = ENNReal.ofReal ((q' : ℝ) / 2 ^ digestBits) := by
     rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast, ENNReal.ofReal_pow (by norm_num),
       ENNReal.ofReal_ofNat, ENNReal.div_eq_inv_mul]
     rfl
@@ -737,7 +738,7 @@ theorem xs_bound (K : Ctx) (data : PublicData) {A : Type} (model : HiddenRows.Mo
         mul_le_mul_right (hgood.trans (mul_le_mul_right hpot _)) _
     _ = ν * (q' : ℝ≥0∞) * (ENNReal.ofReal (1 - m) * tailSum subtreeHeight forsTrees forsHeight n0 μ θ m q') := by
         ring
-    _ ≤ ENNReal.ofReal ((q' : ℝ) / 2 ^ 128) * ENNReal.ofReal Pb := by
+    _ ≤ ENNReal.ofReal ((q' : ℝ) / 2 ^ digestBits) * ENNReal.ofReal Pb := by
         rw [hx]; exact mul_le_mul_right htail _
     _ = _ := (ENNReal.ofReal_mul (by positivity)).symm
 

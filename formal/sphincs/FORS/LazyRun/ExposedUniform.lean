@@ -2,9 +2,11 @@ import FORS.LazyRun.InterpreterFacts
 import FORS.SmallBudget.Linear.Payments
 
 /-! **An exposed value is uniform.** In an interpreted run started with coordinate `c` unexposed,
-the final value of `c` equals a given digest `t0` with probability `2^-128` times the probability
+the final value of `c` equals a given digest `t0` with probability `2^-D` times the probability
 that `c` is exposed at all: `c` is exposed by exactly one step, which samples it uniformly, and its
-value never changes afterwards. Nothing is assumed about the computation. -/
+value never changes afterwards. Nothing is assumed about the computation.
+
+In the comments of this file `D` is `digestBits`, the bits of a hash value (128, 160 or 192). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -24,14 +26,13 @@ noncomputable local instance exposeMeanDecEqCoordinate : DecidableEq ι := Class
 variable (tg : Targeting D R ι) (initial : Cache D R) (model : HiddenRows.Model D R A ι)
 
 /-- One digest's share. -/
-noncomputable def shareν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 128)⁻¹
+noncomputable def shareν : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ digestBits)⁻¹
 
 theorem sum_digest_eq (t0 : Digest) :
     ∑' v, Pr[= v | ($ᵗ Digest : ProbComp Digest)] * (if v = t0 then (1 : ℝ≥0∞) else 0) = shareν := by
   have h : ∀ v, Pr[= v | ($ᵗ Digest : ProbComp Digest)] = shareν := fun v => by
     rw [probOutput_uniformSample, card_digest]
     simp [shareν]
-    norm_num
   simp only [h, mul_ite, mul_one, mul_zero]
   rw [tsum_ite_eq]
 

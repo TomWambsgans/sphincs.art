@@ -20,6 +20,7 @@ open ENNReal NNReal
 namespace FORS.Security.H0
 
 variable [Params]
+variable [Digest128]
 
 open Concrete ForsPrice FORS.Base.H0 FORS.Base.Domination H0Avg ForsPotential
 

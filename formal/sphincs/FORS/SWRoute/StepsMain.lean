@@ -10,6 +10,7 @@ open OracleComp OracleSpec ENNReal
 namespace FORS.Security.SWRoute
 
 variable [Params]
+variable [Digest128]
 
 open Concrete HiddenGraph HiddenDebt HiddenBridge HiddenCost PotentialA GraphView ForsPotential
 
@@ -63,7 +64,7 @@ theorem stepBound_or_bad (input : CostSpec.Domain) (s : St) (flag : Bool) (p r p
 
 /-! ### Exposure steps -/
 
-theorem step_canonical {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (s : St) (flag : Bool)
+theorem step_canonical {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (s : St) (flag : Bool)
     (p r0 : ℕ) (_hb : ¬BadP K root s) (x : HashInput) (c : Coordinate) (comb : Digest → HashOutput)
     (hcs : costStep model (.inl (.inr (.inl x))) s = (fun r => (comb r.1, r.2)) <$> sampleCoordinate c s)
     (hQ : IsFLQ K (.inl (.inr (.inl x))) → s.known c ≠ none) (hF : payF K root s (.inl (.inr (.inl x))) = 0)
@@ -103,7 +104,7 @@ theorem step_canonical {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2
           weightA K root s * pendA K s := by rw [hsum]; exact add_le_add hm le_rfl
     _ = _ := by ring
 
-theorem step_reveal {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (s : St) (flag : Bool)
+theorem step_reveal {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (s : St) (flag : Bool)
     (p r : ℕ) (_hb : ¬BadP K root s) (c : Coordinate) (hle : p + r ≤ total) :
     StepBound K root model ρ β δ cU (.inl (.inr (.inr c))) s flag p r p := by
   have hnQ := not_isFLQ_reveal K c
@@ -143,7 +144,7 @@ theorem step_reveal {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 
 
 /-! ### Chain steps below the word, by position -/
 
-theorem step_chain_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem step_chain_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (s : St) (flag : Bool) (p r0 : ℕ) (hinv : InvS K s p) (hb : ¬BadP K root s)
     {l : OtsKey} (hl : Retained K.p l) (chain : ChainIndex) (step : ChainStep) (v : Digest)
     (hlt : step.val < (K.w l chain).val) (hx : s.cache (chainInput K.p l chain step v) = none)
@@ -183,7 +184,7 @@ theorem step_chain_fresh {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) /
 /-! ### The dispatch -/
 
 /-- **One step of the S-part.** -/
-theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) cU) (hH : StepHyp K model)
+theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ digestBits) cU) (hH : StepHyp K model)
     (input : CostSpec.Domain) (s : St) (flag : Bool) (probes remaining : ℕ) (hinv : InvS K s probes)
     (hcost : sourceCost input ≤ remaining) (hsum : probes + remaining ≤ total) :
     ∃ probes', probes' + (remaining - sourceCost input) ≤ total ∧
@@ -266,7 +267,7 @@ theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) c
                 exact ⟨inv_readOutside K.tg K.initial x s probes hinv.sat r hr, (haux r (hcs ▸ hr)).1,
                   (haux r (hcs ▸ hr)).2, encard_le_succ_of_sub (uaSet_readOutside_sub K s x hi r hr) hinv.ua⟩
               · refine stepBound_or_bad K root model ρ β δ cU _ s flag _ _ _ fun hb => ?_
-                by_cases hE : ∃ (l : OtsKey) (msg : HashInput) (ctr : Counter), Retained K.p l ∧ msg.length = 16 ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
+                by_cases hE : ∃ (l : OtsKey) (msg : HashInput) (ctr : Counter), Retained K.p l ∧ msg.length = hashBytes ∧ x = Wots.encodingInput K.p l.1 l.2.1 l.2.2 msg ctr
                 · obtain ⟨l, msg, ctr, hl, hm, rfl⟩ := hE
                   exact step_enc K root model ρ β δ cU hN hH s flag probes r0 hinv hb hl msg ctr hm hcx hcs hle
                 · push Not at hE
@@ -542,8 +543,8 @@ theorem sStep {total : ℕ} (hN : SWNumeric ρ β δ ((total : ℝ) / 2 ^ 128) c
     · unfold StepBound
       have hnQ := not_isFLQ_tick K amount
       change budgetE (expo K ρ flag s) probes remaining * weightA K root s +
-          (ENNReal.ofReal (β / 2 ^ 128) * payF K root s (.inr amount) +
-            ENNReal.ofReal (cU / 2 ^ 128) * payC K root s (.inr amount)) +
+          (ENNReal.ofReal (β / 2 ^ digestBits) * payF K root s (.inr amount) +
+            ENNReal.ofReal (cU / 2 ^ digestBits) * payC K root s (.inr amount)) +
           ∑' r, Pr[= r | (pure ((), s) : ProbComp _)] * (weightA K root r.2 * pendA K r.2) ≤
         ∑' r, Pr[= r | (pure ((), s) : ProbComp _)] *
             (budgetE (expo K ρ (nextFlag K root flag s (.inr amount)) r.2) probes (remaining - amount) *
