@@ -14,8 +14,9 @@ Exploring leanSphincs: a hash-based stateless signature scheme for Post-Quantum 
 
 Two parameter sets. Signer-friendly, for aggregation: WOTS+C chains of length 4, fast key generation and signing,
 lifetimes proved in Lean. Compact, for a signature verified directly on the EVM: chains of length 16 and taller
-FORS trees, smaller signatures, Keccak-256 only; its lifetimes are estimates from the cover attack, not proved
-yet, and it has no Rust implementation yet (`scripts/scheme.py` holds its parameters, `evm/` its verifiers).
+FORS trees, smaller signatures, Keccak-256 only; its lifetimes are those the proofs' certificate generator
+certifies (`scripts/compact_limits.py`), not checked in Lean yet, and it has no Rust implementation yet
+(`scripts/scheme.py` holds its parameters, `evm/` its verifiers).
 
 ## Credits
 

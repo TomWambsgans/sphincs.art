@@ -1037,8 +1037,8 @@ footer .versions a + a { margin-left: 0; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
-  // a compact parameter set: an estimate
-  var EST_TIP = 'Estimate at 127 bits of security: the limit of the cover attack divided by 1.2 (17% less). The lifetimes proved in Lean are 83% to 98% of that limit. Not proved in Lean yet.';
+  // a compact parameter set: the limit of the certificate generator, not checked in Lean
+  var EST_TIP = '127 bits of security (ROM): the limit our certificate generator certifies. Not checked in Lean yet.';
 
   // a cost: two significant digits, rounded up, with K, M, B
   function fmt(x) {
@@ -1183,7 +1183,7 @@ footer .versions a + a { margin-left: 0; }
     set('h', S.shape === 'layered' ? main.h + ' = ' + split(main) : String(main.h));
     set('fors', '<i>k</i>&nbsp;=&nbsp;' + main.k + ', <i>a</i>&nbsp;=&nbsp;' + main.a + info('k trees of height a'));
     document.getElementById('lt-tip').setAttribute('data-tip', 'How many signatures can be made, at \u2265 127 bits of security in the ROM, ' +
-      (main.estimate ? 'estimated from the cover attack (not proved in Lean yet).' :
+      (main.estimate ? 'as our certificate generator certifies (not checked in Lean yet).' :
         '[proven in Lean 4](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs).') + ' Security degrades gracefully beyond that.');
     set('ots', '<i>v</i>&nbsp;=&nbsp;' + main.wots.v + ', <i>w</i>&nbsp;=&nbsp;' + main.wots.len + ', <i>T</i>&nbsp;=&nbsp;' + main.wots.t +
       info('v chains of length w, target sum T: about ' + comma(main.wots.tries) + ' counter tries per signature'));

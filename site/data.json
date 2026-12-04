@@ -4237,7 +4237,7 @@
     "16384": 271572
    },
    "grind": 1,
-   "lifetime": 18629670,
+   "lifetime": 21550000,
    "attack": 22355604,
    "lifetime100": 144000000,
    "estimate": true
@@ -4276,7 +4276,7 @@
     "16384": 268580
    },
    "grind": 1024,
-   "lifetime": 38733,
+   "lifetime": 39830,
    "attack": 46480,
    "lifetime100": 254700,
    "estimate": true
@@ -4315,7 +4315,7 @@
     "16384": 268563
    },
    "grind": 4,
-   "lifetime": 5465434,
+   "lifetime": 6274000,
    "attack": 6558521,
    "lifetime100": 40650000,
    "estimate": true
@@ -4356,7 +4356,7 @@
     "16384": 327550
    },
    "grind": 1,
-   "lifetime": 17528990,
+   "lifetime": 17950000,
    "attack": 21034789,
    "lifetime100": 389100000,
    "estimate": true
@@ -4395,7 +4395,7 @@
     "16384": 283620
    },
    "grind": 1,
-   "lifetime": 74518670,
+   "lifetime": 86380000,
    "attack": 89422404,
    "lifetime100": 576200000,
    "estimate": true
@@ -4434,7 +4434,7 @@
     "16384": 271652
    },
    "grind": 4096,
-   "lifetime": 44540,
+   "lifetime": 47120,
    "attack": 53449,
    "lifetime100": 286000,
    "estimate": true
@@ -4473,7 +4473,7 @@
     "16384": 268575
    },
    "grind": 16,
-   "lifetime": 6382601,
+   "lifetime": 7404000,
    "attack": 7659122,
    "lifetime100": 45830000,
    "estimate": true
@@ -4514,7 +4514,7 @@
     "16384": 327550
    },
    "grind": 1,
-   "lifetime": 70115958,
+   "lifetime": 78380000,
    "attack": 84139150,
    "lifetime100": 1556000000,
    "estimate": true
@@ -4553,7 +4553,7 @@
     "16384": 331812
    },
    "grind": 1,
-   "lifetime": 298074673,
+   "lifetime": 345500000,
    "attack": 357689608,
    "lifetime100": 2305000000,
    "estimate": true
@@ -4592,7 +4592,7 @@
     "16384": 283940
    },
    "grind": 16384,
-   "lifetime": 51063,
+   "lifetime": 55120,
    "attack": 61276,
    "lifetime100": 320800,
    "estimate": true
@@ -4631,7 +4631,7 @@
     "16384": 268623
    },
    "grind": 64,
-   "lifetime": 7420855,
+   "lifetime": 8626000,
    "attack": 8905027,
    "lifetime100": 51600000,
    "estimate": true
@@ -4672,7 +4672,7 @@
     "16384": 337789
    },
    "grind": 1,
-   "lifetime": 470273872,
+   "lifetime": 543300000,
    "attack": 564328647,
    "lifetime100": 3956000000,
    "estimate": true
@@ -4711,7 +4711,7 @@
     "16384": 524580
    },
    "grind": 1,
-   "lifetime": 1192298683,
+   "lifetime": 1382000000,
    "attack": 1430758420,
    "lifetime100": 9220000000,
    "estimate": true
@@ -4750,7 +4750,7 @@
     "16384": 333092
    },
    "grind": 65536,
-   "lifetime": 58380,
+   "lifetime": 64190,
    "attack": 70057,
    "lifetime100": 359600,
    "estimate": true
@@ -4789,7 +4789,7 @@
     "16384": 268815
    },
    "grind": 256,
-   "lifetime": 8593402,
+   "lifetime": 9997000,
    "attack": 10312083,
    "lifetime100": 58040000,
    "estimate": true
@@ -4830,7 +4830,7 @@
     "16384": 348027
    },
    "grind": 1,
-   "lifetime": 1411616513,
+   "lifetime": 1648000000,
    "attack": 1693939816,
    "lifetime100": 7589000000,
    "estimate": true
@@ -4869,7 +4869,7 @@
     "16384": 586018
    },
    "grind": 1,
-   "lifetime": 6063387333,
+   "lifetime": 7116000000,
    "attack": 7276064800,
    "lifetime100": 27180000000,
    "estimate": true
@@ -4908,7 +4908,7 @@
     "16384": 394530
    },
    "grind": 65536,
-   "lifetime": 205632,
+   "lifetime": 179200,
    "attack": 246759,
    "lifetime100": 499400,
    "estimate": true
@@ -4947,7 +4947,7 @@
     "16384": 330253
    },
    "grind": 256,
-   "lifetime": 35598843,
+   "lifetime": 41810000,
    "attack": 42718612,
    "lifetime100": 122700000,
    "estimate": true
@@ -4988,7 +4988,7 @@
     "16384": 368504
    },
    "grind": 1,
-   "lifetime": 5195381138,
+   "lifetime": 6122000000,
    "attack": 6234457366,
    "lifetime100": 18250000000,
    "estimate": true
@@ -7450,7 +7450,7 @@
    "h": 22,
    "shape": "pruned",
    "b": 12,
-   "lifetime": 38733,
+   "lifetime": 39830,
    "lifetime100": 254700,
    "estimate": true,
    "keygen": 1966080,
@@ -7474,7 +7474,7 @@
    "h": 22,
    "shape": "pruned",
    "b": 20,
-   "lifetime": 5465434,
+   "lifetime": 6274000,
    "lifetime100": 40650000,
    "estimate": true,
    "keygen": 503316480,
@@ -7498,7 +7498,7 @@
    "h": 26,
    "shape": "layered",
    "b": 26,
-   "lifetime": 17528990,
+   "lifetime": 17950000,
    "lifetime100": 389100000,
    "estimate": true,
    "keygen": 491520,
@@ -7522,7 +7522,7 @@
    "h": 24,
    "shape": "pruned",
    "b": 12,
-   "lifetime": 44540,
+   "lifetime": 47120,
    "lifetime100": 286000,
    "estimate": true,
    "keygen": 1966080,
@@ -7546,7 +7546,7 @@
    "h": 24,
    "shape": "pruned",
    "b": 20,
-   "lifetime": 6382601,
+   "lifetime": 7404000,
    "lifetime100": 45830000,
    "estimate": true,
    "keygen": 503316480,
@@ -7570,7 +7570,7 @@
    "h": 28,
    "shape": "layered",
    "b": 28,
-   "lifetime": 70115958,
+   "lifetime": 78380000,
    "lifetime100": 1556000000,
    "estimate": true,
    "keygen": 1966080,
@@ -7594,7 +7594,7 @@
    "h": 26,
    "shape": "pruned",
    "b": 12,
-   "lifetime": 51063,
+   "lifetime": 55120,
    "lifetime100": 320800,
    "estimate": true,
    "keygen": 1966080,
@@ -7618,7 +7618,7 @@
    "h": 26,
    "shape": "pruned",
    "b": 20,
-   "lifetime": 7420855,
+   "lifetime": 8626000,
    "lifetime100": 51600000,
    "estimate": true,
    "keygen": 503316480,
@@ -7642,7 +7642,7 @@
    "h": 28,
    "shape": "layered",
    "b": 28,
-   "lifetime": 470273872,
+   "lifetime": 543300000,
    "lifetime100": 3956000000,
    "estimate": true,
    "keygen": 1966080,
@@ -7666,7 +7666,7 @@
    "h": 28,
    "shape": "pruned",
    "b": 12,
-   "lifetime": 58380,
+   "lifetime": 64190,
    "lifetime100": 359600,
    "estimate": true,
    "keygen": 1966080,
@@ -7690,7 +7690,7 @@
    "h": 28,
    "shape": "pruned",
    "b": 20,
-   "lifetime": 8593402,
+   "lifetime": 9997000,
    "lifetime100": 58040000,
    "estimate": true,
    "keygen": 503316480,
@@ -7714,7 +7714,7 @@
    "h": 28,
    "shape": "layered",
    "b": 28,
-   "lifetime": 1411616513,
+   "lifetime": 1648000000,
    "lifetime100": 7589000000,
    "estimate": true,
    "keygen": 1966080,
@@ -7738,7 +7738,7 @@
    "h": 28,
    "shape": "pruned",
    "b": 12,
-   "lifetime": 205632,
+   "lifetime": 179200,
    "lifetime100": 499400,
    "estimate": true,
    "keygen": 1966080,
@@ -7762,7 +7762,7 @@
    "h": 28,
    "shape": "pruned",
    "b": 20,
-   "lifetime": 35598843,
+   "lifetime": 41810000,
    "lifetime100": 122700000,
    "estimate": true,
    "keygen": 503316480,
@@ -7786,7 +7786,7 @@
    "h": 28,
    "shape": "layered",
    "b": 28,
-   "lifetime": 5195381138,
+   "lifetime": 6122000000,
    "lifetime100": 18250000000,
    "estimate": true,
    "keygen": 1966080,

@@ -8,7 +8,8 @@ proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](FO
 pins the main theorems to their axioms and checks that no declaration of the library uses another.
 
 These are the signer-friendly parameters (WOTS+C chains of length 4). The site's compact parameters (chains
-of length 16, other FORS shapes) are not modelled here: their lifetimes are estimates.
+of length 16, other FORS shapes) are not modelled here: their lifetimes come from the certificate generator
+alone (`scripts/compact_limits.py` at the root of the repository).
 
 **Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
 with the public key, signatures and at most q hash queries outputs a seed x with Gen(x) = pk with

@@ -116,8 +116,8 @@ class Variant:
 SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFORM.items()}, lambda L: L - 4,
                  lambda L: (24, 10), ("Keccak-256", "BLAKE2s", "SHA-256"))
 # Compact: sized for the EVM after Glamsterdam (EIP-7976: a transaction pays at least 64 gas per calldata byte),
-# where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, COMPACT_MARGIN;
-# gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
+# where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, then the
+# certificate generator, COMPACT_BITS127; gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
 # signing in a minute (350K hashes) and generating a uniform key in at most 10, with trees at most 28 high as the
 # signer-friendly ones (so that a host can still grind onto a prepared instance), and no proof of work on the
 # digest (FORS+C), which that grinding could not afford. Chains of length 16 are FIPS 205's and fit the 128-bit
@@ -127,7 +127,7 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFO
 # has FORS trees of height 11 under layers of 8. A pruned key is one tree two levels taller than a
 # signer-friendly one (at most 28), with 13 FORS trees of height 13: the smallest whose full key reaches the
 # lifetime with the margin. A shorter tree gives a signer that keeps a small subtree fewer landing bits: a Ledger
-# keeping 2^12 leaves lasts about 38,000 signatures at 2^24 (51,000 at 2^28). At 2^32 the tree stays 28 high, so
+# keeping 2^12 leaves lasts about 39,000 signatures at 2^24 (55,000 at 2^28). At 2^32 the tree stays 28 high, so
 # an instance signs 16 times and the keys take more FORS trees of the same heights: 21 of height 11 for a uniform
 # key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Not proved in Lean.
 COMPACT = Variant("compact", 32, 16, 301,
@@ -136,7 +136,6 @@ COMPACT = Variant("compact", 32, 16, 301,
                   lambda L: min(L - 2, 28), lambda L: (16, 13) if L == 32 else (13, 13),
                   ("Keccak-256",))
 VARIANTS = (SIGNER, COMPACT)
-COMPACT_MARGIN = 1.2
 # The EVM after Glamsterdam. A transaction that sends no ETH has a base of 15,000 gas (EIP-2780) and pays at
 # least 64 gas per calldata byte (the floor of EIP-7976), else 16 gas per non-zero byte, 4 per zero byte, and its
 # execution. The execution of one verification is measured: evm/gas.json, the gas of a call to the verifier of
@@ -418,6 +417,33 @@ def variant_configurations(var):
         yield L, sum(lay), "layered", sum(lay), ka, lay
 
 
+# The limits of the compact keys at 127 bits: (limit, split lx), the largest limit the certificate generator
+# certifies with its two routes at that split, for chains of length 16 (scripts/compact_limits.py, which also
+# checks every entry of these two tables). They are 85 to 98% of the cover attack's limit (73% for the key of 2^32
+# that keeps 2^12 leaves), as the proved limits of the signer-friendly keys. Not checked in Lean.
+COMPACT_BITS127 = {
+    (22, 'pruned', 22, 13, 13): (21550000, -13.0),
+    (22, 'pruned', 12, 13, 13): (39830, -11.0),
+    (22, 'pruned', 20, 13, 13): (6274000, -12.5),
+    (26, 'layered', 26, 13, 11): (17950000, -12.0),
+    (24, 'pruned', 24, 13, 13): (86380000, -13.0),
+    (24, 'pruned', 12, 13, 13): (47120, -11.0),
+    (24, 'pruned', 20, 13, 13): (7404000, -12.5),
+    (28, 'layered', 28, 13, 11): (78380000, -12.5),
+    (26, 'pruned', 26, 13, 13): (345500000, -13.0),
+    (26, 'pruned', 12, 13, 13): (55120, -11.0),
+    (26, 'pruned', 20, 13, 13): (8626000, -12.5),
+    (28, 'layered', 28, 15, 11): (543300000, -12.5),
+    (28, 'pruned', 28, 13, 13): (1382000000, -13.0),
+    (28, 'pruned', 12, 13, 13): (64190, -11.0),
+    (28, 'pruned', 20, 13, 13): (9997000, -13.0),
+    (28, 'layered', 28, 17, 11): (1648000000, -11.0),
+    (28, 'pruned', 28, 16, 13): (7116000000, -12.0),
+    (28, 'pruned', 12, 16, 13): (179200, -7.0),
+    (28, 'pruned', 20, 16, 13): (41810000, -11.0),
+    (28, 'layered', 28, 21, 11): (6122000000, -13.0),
+}
+
 # The limits of the compact keys at 100 bits: the largest the certificate generator certifies with the small
 # route (formal/sphincs/scripts/fors_certificates.py, maxn_bits, which takes any height, shape and FORS shape;
 # key generation does not enter at 100 bits), by (h, shape, b, k, a). They are within 0.05% of the cover attack
@@ -449,13 +475,11 @@ COMPACT_BITS100 = {
 
 
 def estimated(h, shape, b, ka):
-    """(estimated limit, cover attack, limit at 100 bits) of a configuration that is not proved: at 127 bits the
-    cover model's lifetime, less COMPACT_MARGIN; at 100 bits what the certificate generator certifies
-    (COMPACT_BITS100)."""
+    """(limit at 127 bits, cover attack, limit at 100 bits) of a configuration that is not proved in Lean: the
+    limits are what the certificate generator certifies (COMPACT_BITS127, COMPACT_BITS100)."""
     k, a = ka
     x = fors_log2_lifetime(h, h if shape == "layered" else b, a, k)
-    attack = math.floor(2**x)
-    return math.floor(attack / COMPACT_MARGIN), attack, COMPACT_BITS100[(h, shape, b, k, a)]
+    return COMPACT_BITS127[(h, shape, b, k, a)][0], math.floor(2**x), COMPACT_BITS100[(h, shape, b, k, a)]
 
 
 def proved(L, h, shape, b):

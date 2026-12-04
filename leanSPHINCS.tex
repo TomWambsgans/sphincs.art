@@ -173,9 +173,9 @@ that floor (its calldata at 16 and 4 gas per byte and its verification, measured
   \bottomrule
 \end{tabular}
 \end{center}
-These lifetimes are not proved: each is the limit of the cover attack (\cref{sec:fts}) divided by 1.2, where the
-proved lifetimes of the first parameter set are 83 to 98\% of that limit. Everything below is about the first
-parameter set.
+These lifetimes are not proved in Lean: each is the limit that the generator of the proofs' certificates certifies
+(\texttt{scripts/compact\_limits.py}), 85 to 98\% of the cover attack's (\cref{sec:fts}) for the keys of the
+table. Everything below is about the first parameter set.
 
 \section{Lifetimes}
 \label{sec:lifetimes}
