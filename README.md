@@ -10,6 +10,7 @@ Exploring leanSphincs: a hash-based stateless signature scheme for Post-Quantum 
   SHA-256; leanVM's leanSPHINCS with two changes for speed (two secrets per derivation, for WOTS+C chain
   starts and FORS leaves, and a digest whose index comes first and randomizer last, so that a grinding attempt
   is one compression).
+- [EVM verifiers](evm): one per Keccak-256 configuration, with the measured gas behind the site's figures.
 
 ## Credits
 

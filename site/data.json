@@ -1,6 +1,7 @@
 {
  "configs": [
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -11,8 +12,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 244318209,
    "sign": {
     "16": 315868,
@@ -22,9 +37,11 @@
    "grind": 1,
    "lifetime": 17650000,
    "attack": 18798990,
-   "lifetime100": 51330000
+   "lifetime100": 51330000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -35,8 +52,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 59673,
    "sign": {
     "16": 80349,
@@ -46,9 +77,11 @@
    "grind": 4096,
    "lifetime": 6036,
    "attack": 7303,
-   "lifetime100": 18940
+   "lifetime100": 18940,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -59,8 +92,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 238613,
    "sign": {
     "16": 77742,
@@ -70,9 +117,11 @@
    "grind": 1024,
    "lifetime": 22850,
    "attack": 27078,
-   "lifetime100": 70800
+   "lifetime100": 70800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -83,8 +132,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 954385,
    "sign": {
     "16": 78372,
@@ -94,9 +157,11 @@
    "grind": 256,
    "lifetime": 86430,
    "attack": 100380,
-   "lifetime100": 264400
+   "lifetime100": 264400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -107,8 +172,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 1908751,
    "sign": {
     "16": 79267,
@@ -118,9 +197,11 @@
    "grind": 128,
    "lifetime": 168300,
    "attack": 193219,
-   "lifetime100": 511100
+   "lifetime100": 511100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -131,8 +212,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 363,
+   "verify_calls": 353,
+   "gas": {
+    "floor": 381848,
+    "above": 158539,
+    "execution": 52811,
+    "threshold": 223309
+   },
    "keygen": 3817485,
    "sign": {
     "16": 81067,
@@ -142,9 +237,11 @@
    "grind": 64,
    "lifetime": 327400,
    "attack": 371851,
-   "lifetime100": 987800
+   "lifetime100": 987800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 24,
@@ -157,8 +254,22 @@
    ],
    "k": 19,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 6524,
    "verify": 437,
+   "verify_calls": 414,
+   "gas": {
+    "floor": 441240,
+    "above": 186368,
+    "execution": 65840,
+    "threshold": 254872
+   },
    "keygen": 238593,
    "sign": {
     "16": 128909,
@@ -168,9 +279,11 @@
    "grind": 1,
    "lifetime": 16777216,
    "attack": 19630036,
-   "lifetime100": 126800000
+   "lifetime100": 126800000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -181,8 +294,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 977272833,
    "sign": {
     "16": 1031644,
@@ -192,9 +319,11 @@
    "grind": 1,
    "lifetime": 72220000,
    "attack": 75195938,
-   "lifetime100": 205300000
+   "lifetime100": 205300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -205,8 +334,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 59677,
    "sign": {
     "16": 92637,
@@ -216,9 +359,11 @@
    "grind": 16384,
    "lifetime": 6547,
    "attack": 7865,
-   "lifetime100": 20270
+   "lifetime100": 20270,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -229,8 +374,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 238617,
    "sign": {
     "16": 80814,
@@ -240,9 +399,11 @@
    "grind": 4096,
    "lifetime": 24790,
    "attack": 29187,
-   "lifetime100": 75780
+   "lifetime100": 75780,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -253,8 +414,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 954389,
    "sign": {
     "16": 79140,
@@ -264,9 +439,11 @@
    "grind": 1024,
    "lifetime": 93890,
    "attack": 108288,
-   "lifetime100": 283200
+   "lifetime100": 283200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -277,8 +454,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 1908755,
    "sign": {
     "16": 79651,
@@ -288,9 +479,11 @@
    "grind": 512,
    "lifetime": 182800,
    "attack": 208531,
-   "lifetime100": 547400
+   "lifetime100": 547400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -301,8 +494,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 3817489,
    "sign": {
     "16": 81259,
@@ -312,9 +519,11 @@
    "grind": 256,
    "lifetime": 356000,
    "attack": 401494,
-   "lifetime100": 1057000
+   "lifetime100": 1057000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -325,8 +534,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 365,
+   "verify_calls": 355,
+   "gas": {
+    "floor": 383896,
+    "above": 159293,
+    "execution": 53053,
+    "threshold": 224603
+   },
    "keygen": 244318213,
    "sign": {
     "16": 315871,
@@ -336,9 +559,11 @@
    "grind": 4,
    "lifetime": 19240000,
    "attack": 20356598,
-   "lifetime100": 55040000
+   "lifetime100": 55040000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 24,
@@ -351,8 +576,22 @@
    ],
    "k": 23,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7164,
    "verify": 478,
+   "verify_calls": 454,
+   "gas": {
+    "floor": 482200,
+    "above": 201966,
+    "execution": 71222,
+    "threshold": 280234
+   },
    "keygen": 238593,
    "sign": {
     "16": 134026,
@@ -362,9 +601,11 @@
    "grind": 1,
    "lifetime": 73380000,
    "attack": 82781654,
-   "lifetime100": 296100000
+   "lifetime100": 296100000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -375,8 +616,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 3909091329,
    "sign": {
     "16": 3894748,
@@ -386,9 +641,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -399,8 +656,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 59681,
    "sign": {
     "16": 141789,
@@ -410,9 +681,11 @@
    "grind": 65536,
    "lifetime": 7099,
    "attack": 8465,
-   "lifetime100": 21690
+   "lifetime100": 21690,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -423,8 +696,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 238621,
    "sign": {
     "16": 93102,
@@ -434,9 +721,11 @@
    "grind": 16384,
    "lifetime": 26860,
    "attack": 31437,
-   "lifetime100": 81090
+   "lifetime100": 81090,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -447,8 +736,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 954393,
    "sign": {
     "16": 82212,
@@ -458,9 +761,11 @@
    "grind": 4096,
    "lifetime": 101900,
    "attack": 116724,
-   "lifetime100": 303100
+   "lifetime100": 303100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -471,8 +776,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 1908759,
    "sign": {
     "16": 81187,
@@ -482,9 +801,11 @@
    "grind": 2048,
    "lifetime": 198700,
    "attack": 224867,
-   "lifetime100": 586000
+   "lifetime100": 586000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -495,8 +816,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 3817493,
    "sign": {
     "16": 82027,
@@ -506,9 +841,11 @@
    "grind": 1024,
    "lifetime": 387200,
    "attack": 433126,
-   "lifetime100": 1132000
+   "lifetime100": 1132000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -519,8 +856,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 367,
+   "verify_calls": 357,
+   "gas": {
+    "floor": 385944,
+    "above": 160105,
+    "execution": 53365,
+    "threshold": 225839
+   },
    "keygen": 244318217,
    "sign": {
     "16": 315883,
@@ -530,9 +881,11 @@
    "grind": 16,
    "lifetime": 20920000,
    "attack": 22020747,
-   "lifetime100": 59000000
+   "lifetime100": 59000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -545,8 +898,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7708,
    "verify": 513,
+   "verify_calls": 489,
+   "gas": {
+    "floor": 517016,
+    "above": 216898,
+    "execution": 77486,
+    "threshold": 300118
+   },
    "keygen": 238593,
    "sign": {
     "16": 166026,
@@ -556,9 +923,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -569,8 +938,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 15636365313,
    "sign": {
     "16": 15347164,
@@ -580,9 +963,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -593,8 +978,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 59685,
    "sign": {
     "16": 338397,
@@ -604,9 +1003,11 @@
    "grind": 262144,
    "lifetime": 7677,
    "attack": 9104,
-   "lifetime100": 23200
+   "lifetime100": 23200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -617,8 +1018,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 238625,
    "sign": {
     "16": 142254,
@@ -628,9 +1043,11 @@
    "grind": 65536,
    "lifetime": 29130,
    "attack": 33835,
-   "lifetime100": 86760
+   "lifetime100": 86760,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -641,8 +1058,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 954397,
    "sign": {
     "16": 94500,
@@ -652,9 +1083,11 @@
    "grind": 16384,
    "lifetime": 110500,
    "attack": 125721,
-   "lifetime100": 324300
+   "lifetime100": 324300,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -665,8 +1098,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 1908763,
    "sign": {
     "16": 87331,
@@ -676,9 +1123,11 @@
    "grind": 8192,
    "lifetime": 215400,
    "attack": 242292,
-   "lifetime100": 627100
+   "lifetime100": 627100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -689,8 +1138,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 3817497,
    "sign": {
     "16": 85099,
@@ -700,9 +1163,11 @@
    "grind": 4096,
    "lifetime": 419700,
    "attack": 466871,
-   "lifetime100": 1212000
+   "lifetime100": 1212000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -713,8 +1178,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 369,
+   "verify_calls": 359,
+   "gas": {
+    "floor": 387992,
+    "above": 160841,
+    "execution": 53589,
+    "threshold": 227151
+   },
    "keygen": 244318221,
    "sign": {
     "16": 315931,
@@ -724,9 +1203,11 @@
    "grind": 64,
    "lifetime": 22750000,
    "attack": 23797932,
-   "lifetime100": 63210000
+   "lifetime100": 63210000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -739,8 +1220,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7740,
    "verify": 515,
+   "verify_calls": 491,
+   "gas": {
+    "floor": 519064,
+    "above": 217622,
+    "execution": 77698,
+    "threshold": 301442
+   },
    "keygen": 238593,
    "sign": {
     "16": 225674,
@@ -750,9 +1245,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -763,8 +1260,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 62545461249,
    "sign": {
     "16": 61156828,
@@ -774,9 +1285,11 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -787,8 +1300,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 59689,
    "sign": {
     "16": 1124829,
@@ -798,9 +1325,11 @@
    "grind": 1048576,
    "lifetime": 8313,
    "attack": 9786,
-   "lifetime100": 24810
+   "lifetime100": 24810,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -811,8 +1340,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 238629,
    "sign": {
     "16": 338862,
@@ -822,9 +1365,11 @@
    "grind": 262144,
    "lifetime": 31600,
    "attack": 36392,
-   "lifetime100": 92800
+   "lifetime100": 92800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -835,8 +1380,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 954401,
    "sign": {
     "16": 143652,
@@ -846,9 +1405,11 @@
    "grind": 65536,
    "lifetime": 119800,
    "attack": 135314,
-   "lifetime100": 347000
+   "lifetime100": 347000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -859,8 +1420,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 1908767,
    "sign": {
     "16": 111907,
@@ -870,9 +1445,11 @@
    "grind": 32768,
    "lifetime": 233500,
    "attack": 260873,
-   "lifetime100": 671000
+   "lifetime100": 671000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -883,8 +1460,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 3817501,
    "sign": {
     "16": 97387,
@@ -894,9 +1485,11 @@
    "grind": 16384,
    "lifetime": 455600,
    "attack": 502859,
-   "lifetime100": 1297000
+   "lifetime100": 1297000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -907,8 +1500,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 371,
+   "verify_calls": 361,
+   "gas": {
+    "floor": 390040,
+    "above": 161607,
+    "execution": 53843,
+    "threshold": 228433
+   },
    "keygen": 244318225,
    "sign": {
     "16": 316123,
@@ -918,9 +1525,11 @@
    "grind": 256,
    "lifetime": 24710000,
    "attack": 25695072,
-   "lifetime100": 67710000
+   "lifetime100": 67710000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -933,8 +1542,22 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7772,
    "verify": 517,
+   "verify_calls": 493,
+   "gas": {
+    "floor": 521112,
+    "above": 218353,
+    "execution": 77917,
+    "threshold": 302759
+   },
    "keygen": 238593,
    "sign": {
     "16": 344970,
@@ -944,9 +1567,11 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -957,8 +1582,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 253755394,
    "sign": {
     "16": 325089,
@@ -968,9 +1602,11 @@
    "grind": 1,
    "lifetime": 17650000,
    "attack": 18798990,
-   "lifetime100": 51330000
+   "lifetime100": 51330000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -981,8 +1617,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 61978,
    "sign": {
     "16": 80354,
@@ -992,9 +1637,11 @@
    "grind": 4096,
    "lifetime": 6036,
    "attack": 7303,
-   "lifetime100": 18940
+   "lifetime100": 18940,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -1005,8 +1652,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 247830,
    "sign": {
     "16": 77765,
@@ -1016,9 +1672,11 @@
    "grind": 1024,
    "lifetime": 22850,
    "attack": 27078,
-   "lifetime100": 70800
+   "lifetime100": 70800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -1029,8 +1687,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 991250,
    "sign": {
     "16": 78449,
@@ -1040,9 +1707,11 @@
    "grind": 256,
    "lifetime": 86430,
    "attack": 100380,
-   "lifetime100": 264400
+   "lifetime100": 264400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -1053,8 +1722,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 1982480,
    "sign": {
     "16": 79344,
@@ -1064,9 +1742,11 @@
    "grind": 128,
    "lifetime": 168300,
    "attack": 193219,
-   "lifetime100": 511100
+   "lifetime100": 511100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -1077,8 +1757,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 3964942,
    "sign": {
     "16": 81216,
@@ -1088,9 +1777,11 @@
    "grind": 64,
    "lifetime": 327400,
    "attack": 371851,
-   "lifetime100": 987800
+   "lifetime100": 987800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 24,
@@ -1103,8 +1794,17 @@
    ],
    "k": 19,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 6524,
    "verify": 469,
+   "verify_calls": 414,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 131236,
@@ -1114,9 +1814,11 @@
    "grind": 1,
    "lifetime": 16777216,
    "attack": 19630036,
-   "lifetime100": 126800000
+   "lifetime100": 126800000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1127,8 +1829,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 1015021570,
    "sign": {
     "16": 1068513,
@@ -1138,9 +1849,11 @@
    "grind": 1,
    "lifetime": 72220000,
    "attack": 75195938,
-   "lifetime100": 205300000
+   "lifetime100": 205300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1151,8 +1864,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 61982,
    "sign": {
     "16": 92642,
@@ -1162,9 +1884,11 @@
    "grind": 16384,
    "lifetime": 6547,
    "attack": 7865,
-   "lifetime100": 20270
+   "lifetime100": 20270,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1175,8 +1899,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 247834,
    "sign": {
     "16": 80837,
@@ -1186,9 +1919,11 @@
    "grind": 4096,
    "lifetime": 24790,
    "attack": 29187,
-   "lifetime100": 75780
+   "lifetime100": 75780,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1199,8 +1934,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 991254,
    "sign": {
     "16": 79217,
@@ -1210,9 +1954,11 @@
    "grind": 1024,
    "lifetime": 93890,
    "attack": 108288,
-   "lifetime100": 283200
+   "lifetime100": 283200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1223,8 +1969,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 1982484,
    "sign": {
     "16": 79728,
@@ -1234,9 +1989,11 @@
    "grind": 512,
    "lifetime": 182800,
    "attack": 208531,
-   "lifetime100": 547400
+   "lifetime100": 547400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1247,8 +2004,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 3964946,
    "sign": {
     "16": 81408,
@@ -1258,9 +2024,11 @@
    "grind": 256,
    "lifetime": 356000,
    "attack": 401494,
-   "lifetime100": 1057000
+   "lifetime100": 1057000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -1271,8 +2039,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 253755398,
    "sign": {
     "16": 325092,
@@ -1282,9 +2059,11 @@
    "grind": 4,
    "lifetime": 19240000,
    "attack": 20356598,
-   "lifetime100": 55040000
+   "lifetime100": 55040000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 24,
@@ -1297,8 +2076,17 @@
    ],
    "k": 23,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7164,
    "verify": 510,
+   "verify_calls": 454,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 136353,
@@ -1308,9 +2096,11 @@
    "grind": 1,
    "lifetime": 73380000,
    "attack": 82781654,
-   "lifetime100": 296100000
+   "lifetime100": 296100000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1321,8 +2111,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 4060086274,
    "sign": {
     "16": 4042209,
@@ -1332,9 +2131,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1345,8 +2146,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 61986,
    "sign": {
     "16": 141794,
@@ -1356,9 +2166,11 @@
    "grind": 65536,
    "lifetime": 7099,
    "attack": 8465,
-   "lifetime100": 21690
+   "lifetime100": 21690,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1369,8 +2181,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 247838,
    "sign": {
     "16": 93125,
@@ -1380,9 +2201,11 @@
    "grind": 16384,
    "lifetime": 26860,
    "attack": 31437,
-   "lifetime100": 81090
+   "lifetime100": 81090,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1393,8 +2216,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 991258,
    "sign": {
     "16": 82289,
@@ -1404,9 +2236,11 @@
    "grind": 4096,
    "lifetime": 101900,
    "attack": 116724,
-   "lifetime100": 303100
+   "lifetime100": 303100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1417,8 +2251,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 1982488,
    "sign": {
     "16": 81264,
@@ -1428,9 +2271,11 @@
    "grind": 2048,
    "lifetime": 198700,
    "attack": 224867,
-   "lifetime100": 586000
+   "lifetime100": 586000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1441,8 +2286,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 3964950,
    "sign": {
     "16": 82176,
@@ -1452,9 +2306,11 @@
    "grind": 1024,
    "lifetime": 387200,
    "attack": 433126,
-   "lifetime100": 1132000
+   "lifetime100": 1132000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1465,8 +2321,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 253755402,
    "sign": {
     "16": 325104,
@@ -1476,9 +2341,11 @@
    "grind": 16,
    "lifetime": 20920000,
    "attack": 22020747,
-   "lifetime100": 59000000
+   "lifetime100": 59000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -1491,8 +2358,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7708,
    "verify": 545,
+   "verify_calls": 489,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 168353,
@@ -1502,9 +2378,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1515,8 +2393,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 16240345090,
    "sign": {
     "16": 15936993,
@@ -1526,9 +2413,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1539,8 +2428,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 61990,
    "sign": {
     "16": 338402,
@@ -1550,9 +2448,11 @@
    "grind": 262144,
    "lifetime": 7677,
    "attack": 9104,
-   "lifetime100": 23200
+   "lifetime100": 23200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1563,8 +2463,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 247842,
    "sign": {
     "16": 142277,
@@ -1574,9 +2483,11 @@
    "grind": 65536,
    "lifetime": 29130,
    "attack": 33835,
-   "lifetime100": 86760
+   "lifetime100": 86760,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1587,8 +2498,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 991262,
    "sign": {
     "16": 94577,
@@ -1598,9 +2518,11 @@
    "grind": 16384,
    "lifetime": 110500,
    "attack": 125721,
-   "lifetime100": 324300
+   "lifetime100": 324300,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1611,8 +2533,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 1982492,
    "sign": {
     "16": 87408,
@@ -1622,9 +2553,11 @@
    "grind": 8192,
    "lifetime": 215400,
    "attack": 242292,
-   "lifetime100": 627100
+   "lifetime100": 627100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1635,8 +2568,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 3964954,
    "sign": {
     "16": 85248,
@@ -1646,9 +2588,11 @@
    "grind": 4096,
    "lifetime": 419700,
    "attack": 466871,
-   "lifetime100": 1212000
+   "lifetime100": 1212000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1659,8 +2603,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 253755406,
    "sign": {
     "16": 325152,
@@ -1670,9 +2623,11 @@
    "grind": 64,
    "lifetime": 22750000,
    "attack": 23797932,
-   "lifetime100": 63210000
+   "lifetime100": 63210000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -1685,8 +2640,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7740,
    "verify": 547,
+   "verify_calls": 491,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 230305,
@@ -1696,9 +2660,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1709,8 +2675,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 64961380354,
    "sign": {
     "16": 63516129,
@@ -1720,9 +2695,11 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1733,8 +2710,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 61994,
    "sign": {
     "16": 1124834,
@@ -1744,9 +2730,11 @@
    "grind": 1048576,
    "lifetime": 8313,
    "attack": 9786,
-   "lifetime100": 24810
+   "lifetime100": 24810,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1757,8 +2745,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 247846,
    "sign": {
     "16": 338885,
@@ -1768,9 +2765,11 @@
    "grind": 262144,
    "lifetime": 31600,
    "attack": 36392,
-   "lifetime100": 92800
+   "lifetime100": 92800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1781,8 +2780,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 991266,
    "sign": {
     "16": 143729,
@@ -1792,9 +2800,11 @@
    "grind": 65536,
    "lifetime": 119800,
    "attack": 135314,
-   "lifetime100": 347000
+   "lifetime100": 347000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1805,8 +2815,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 1982496,
    "sign": {
     "16": 111984,
@@ -1816,9 +2835,11 @@
    "grind": 32768,
    "lifetime": 233500,
    "attack": 260873,
-   "lifetime100": 671000
+   "lifetime100": 671000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1829,8 +2850,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 3964958,
    "sign": {
     "16": 97536,
@@ -1840,9 +2870,11 @@
    "grind": 16384,
    "lifetime": 455600,
    "attack": 502859,
-   "lifetime100": 1297000
+   "lifetime100": 1297000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1853,8 +2885,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 253755410,
    "sign": {
     "16": 325344,
@@ -1864,9 +2905,11 @@
    "grind": 256,
    "lifetime": 24710000,
    "attack": 25695072,
-   "lifetime100": 67710000
+   "lifetime100": 67710000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -1879,8 +2922,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7772,
    "verify": 549,
+   "verify_calls": 493,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 354209,
@@ -1890,9 +2942,11 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -1903,8 +2957,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 253755394,
    "sign": {
     "16": 325089,
@@ -1914,9 +2977,11 @@
    "grind": 1,
    "lifetime": 17650000,
    "attack": 18798990,
-   "lifetime100": 51330000
+   "lifetime100": 51330000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -1927,8 +2992,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 61978,
    "sign": {
     "16": 80354,
@@ -1938,9 +3012,11 @@
    "grind": 4096,
    "lifetime": 6036,
    "attack": 7303,
-   "lifetime100": 18940
+   "lifetime100": 18940,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -1951,8 +3027,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 247830,
    "sign": {
     "16": 77765,
@@ -1962,9 +3047,11 @@
    "grind": 1024,
    "lifetime": 22850,
    "attack": 27078,
-   "lifetime100": 70800
+   "lifetime100": 70800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -1975,8 +3062,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 991250,
    "sign": {
     "16": 78449,
@@ -1986,9 +3082,11 @@
    "grind": 256,
    "lifetime": 86430,
    "attack": 100380,
-   "lifetime100": 264400
+   "lifetime100": 264400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -1999,8 +3097,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 1982480,
    "sign": {
     "16": 79344,
@@ -2010,9 +3117,11 @@
    "grind": 128,
    "lifetime": 168300,
    "attack": 193219,
-   "lifetime100": 511100
+   "lifetime100": 511100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -2023,8 +3132,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5588,
    "verify": 377,
+   "verify_calls": 353,
+   "gas": null,
    "keygen": 3964942,
    "sign": {
     "16": 81216,
@@ -2034,9 +3152,11 @@
    "grind": 64,
    "lifetime": 327400,
    "attack": 371851,
-   "lifetime100": 987800
+   "lifetime100": 987800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 24,
@@ -2049,8 +3169,17 @@
    ],
    "k": 19,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 6524,
    "verify": 469,
+   "verify_calls": 414,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 131236,
@@ -2060,9 +3189,11 @@
    "grind": 1,
    "lifetime": 16777216,
    "attack": 19630036,
-   "lifetime100": 126800000
+   "lifetime100": 126800000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2073,8 +3204,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 1015021570,
    "sign": {
     "16": 1068513,
@@ -2084,9 +3224,11 @@
    "grind": 1,
    "lifetime": 72220000,
    "attack": 75195938,
-   "lifetime100": 205300000
+   "lifetime100": 205300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2097,8 +3239,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 61982,
    "sign": {
     "16": 92642,
@@ -2108,9 +3259,11 @@
    "grind": 16384,
    "lifetime": 6547,
    "attack": 7865,
-   "lifetime100": 20270
+   "lifetime100": 20270,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2121,8 +3274,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 247834,
    "sign": {
     "16": 80837,
@@ -2132,9 +3294,11 @@
    "grind": 4096,
    "lifetime": 24790,
    "attack": 29187,
-   "lifetime100": 75780
+   "lifetime100": 75780,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2145,8 +3309,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 991254,
    "sign": {
     "16": 79217,
@@ -2156,9 +3329,11 @@
    "grind": 1024,
    "lifetime": 93890,
    "attack": 108288,
-   "lifetime100": 283200
+   "lifetime100": 283200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2169,8 +3344,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 1982484,
    "sign": {
     "16": 79728,
@@ -2180,9 +3364,11 @@
    "grind": 512,
    "lifetime": 182800,
    "attack": 208531,
-   "lifetime100": 547400
+   "lifetime100": 547400,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2193,8 +3379,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 3964946,
    "sign": {
     "16": 81408,
@@ -2204,9 +3399,11 @@
    "grind": 256,
    "lifetime": 356000,
    "attack": 401494,
-   "lifetime100": 1057000
+   "lifetime100": 1057000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -2217,8 +3414,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5620,
    "verify": 379,
+   "verify_calls": 355,
+   "gas": null,
    "keygen": 253755398,
    "sign": {
     "16": 325092,
@@ -2228,9 +3434,11 @@
    "grind": 4,
    "lifetime": 19240000,
    "attack": 20356598,
-   "lifetime100": 55040000
+   "lifetime100": 55040000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 24,
@@ -2243,8 +3451,17 @@
    ],
    "k": 23,
    "a": 9,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7164,
    "verify": 510,
+   "verify_calls": 454,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 136353,
@@ -2254,9 +3471,11 @@
    "grind": 1,
    "lifetime": 73380000,
    "attack": 82781654,
-   "lifetime100": 296100000
+   "lifetime100": 296100000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2267,8 +3486,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 4060086274,
    "sign": {
     "16": 4042209,
@@ -2278,9 +3506,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2291,8 +3521,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 61986,
    "sign": {
     "16": 141794,
@@ -2302,9 +3541,11 @@
    "grind": 65536,
    "lifetime": 7099,
    "attack": 8465,
-   "lifetime100": 21690
+   "lifetime100": 21690,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2315,8 +3556,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 247838,
    "sign": {
     "16": 93125,
@@ -2326,9 +3576,11 @@
    "grind": 16384,
    "lifetime": 26860,
    "attack": 31437,
-   "lifetime100": 81090
+   "lifetime100": 81090,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2339,8 +3591,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 991258,
    "sign": {
     "16": 82289,
@@ -2350,9 +3611,11 @@
    "grind": 4096,
    "lifetime": 101900,
    "attack": 116724,
-   "lifetime100": 303100
+   "lifetime100": 303100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2363,8 +3626,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 1982488,
    "sign": {
     "16": 81264,
@@ -2374,9 +3646,11 @@
    "grind": 2048,
    "lifetime": 198700,
    "attack": 224867,
-   "lifetime100": 586000
+   "lifetime100": 586000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2387,8 +3661,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 3964950,
    "sign": {
     "16": 82176,
@@ -2398,9 +3681,11 @@
    "grind": 1024,
    "lifetime": 387200,
    "attack": 433126,
-   "lifetime100": 1132000
+   "lifetime100": 1132000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2411,8 +3696,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5652,
    "verify": 381,
+   "verify_calls": 357,
+   "gas": null,
    "keygen": 253755402,
    "sign": {
     "16": 325104,
@@ -2422,9 +3716,11 @@
    "grind": 16,
    "lifetime": 20920000,
    "attack": 22020747,
-   "lifetime100": 59000000
+   "lifetime100": 59000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -2437,8 +3733,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7708,
    "verify": 545,
+   "verify_calls": 489,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 168353,
@@ -2448,9 +3753,11 @@
    "grind": 1,
    "lifetime": 293000000,
    "attack": 300783729,
-   "lifetime100": 821300000
+   "lifetime100": 821300000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2461,8 +3768,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 16240345090,
    "sign": {
     "16": 15936993,
@@ -2472,9 +3788,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2485,8 +3803,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 61990,
    "sign": {
     "16": 338402,
@@ -2496,9 +3823,11 @@
    "grind": 262144,
    "lifetime": 7677,
    "attack": 9104,
-   "lifetime100": 23200
+   "lifetime100": 23200,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2509,8 +3838,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 247842,
    "sign": {
     "16": 142277,
@@ -2520,9 +3858,11 @@
    "grind": 65536,
    "lifetime": 29130,
    "attack": 33835,
-   "lifetime100": 86760
+   "lifetime100": 86760,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2533,8 +3873,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 991262,
    "sign": {
     "16": 94577,
@@ -2544,9 +3893,11 @@
    "grind": 16384,
    "lifetime": 110500,
    "attack": 125721,
-   "lifetime100": 324300
+   "lifetime100": 324300,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2557,8 +3908,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 1982492,
    "sign": {
     "16": 87408,
@@ -2568,9 +3928,11 @@
    "grind": 8192,
    "lifetime": 215400,
    "attack": 242292,
-   "lifetime100": 627100
+   "lifetime100": 627100,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2581,8 +3943,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 3964954,
    "sign": {
     "16": 85248,
@@ -2592,9 +3963,11 @@
    "grind": 4096,
    "lifetime": 419700,
    "attack": 466871,
-   "lifetime100": 1212000
+   "lifetime100": 1212000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2605,8 +3978,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5684,
    "verify": 383,
+   "verify_calls": 359,
+   "gas": null,
    "keygen": 253755406,
    "sign": {
     "16": 325152,
@@ -2616,9 +3998,11 @@
    "grind": 64,
    "lifetime": 22750000,
    "attack": 23797932,
-   "lifetime100": 63210000
+   "lifetime100": 63210000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -2631,8 +4015,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7740,
    "verify": 547,
+   "verify_calls": 491,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 230305,
@@ -2642,9 +4035,11 @@
    "grind": 1,
    "lifetime": 1182000000,
    "attack": 1203134891,
-   "lifetime100": 3285000000
+   "lifetime100": 3285000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2655,8 +4050,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 64961380354,
    "sign": {
     "16": 63516129,
@@ -2666,9 +4070,11 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2679,8 +4085,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 61994,
    "sign": {
     "16": 1124834,
@@ -2690,9 +4105,11 @@
    "grind": 1048576,
    "lifetime": 8313,
    "attack": 9786,
-   "lifetime100": 24810
+   "lifetime100": 24810,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2703,8 +4120,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 247846,
    "sign": {
     "16": 338885,
@@ -2714,9 +4140,11 @@
    "grind": 262144,
    "lifetime": 31600,
    "attack": 36392,
-   "lifetime100": 92800
+   "lifetime100": 92800,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2727,8 +4155,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 991266,
    "sign": {
     "16": 143729,
@@ -2738,9 +4175,11 @@
    "grind": 65536,
    "lifetime": 119800,
    "attack": 135314,
-   "lifetime100": 347000
+   "lifetime100": 347000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2751,8 +4190,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 1982496,
    "sign": {
     "16": 111984,
@@ -2762,9 +4210,11 @@
    "grind": 32768,
    "lifetime": 233500,
    "attack": 260873,
-   "lifetime100": 671000
+   "lifetime100": 671000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2775,8 +4225,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 3964958,
    "sign": {
     "16": 97536,
@@ -2786,9 +4245,11 @@
    "grind": 16384,
    "lifetime": 455600,
    "attack": 502859,
-   "lifetime100": 1297000
+   "lifetime100": 1297000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2799,8 +4260,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 5716,
    "verify": 385,
+   "verify_calls": 361,
+   "gas": null,
    "keygen": 253755410,
    "sign": {
     "16": 325344,
@@ -2810,9 +4280,11 @@
    "grind": 256,
    "lifetime": 24710000,
    "attack": 25695072,
-   "lifetime100": 67710000
+   "lifetime100": 67710000,
+   "estimate": false
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -2825,8 +4297,17 @@
    ],
    "k": 24,
    "a": 10,
+   "pow": 0,
+   "wots": {
+    "v": 64,
+    "len": 4,
+    "t": 128,
+    "tries": 14670
+   },
    "size": 7772,
    "verify": 549,
+   "verify_calls": 493,
+   "gas": null,
    "keygen": 247810,
    "sign": {
     "16": 354209,
@@ -2836,11 +4317,823 @@
    "grind": 1,
    "lifetime": 4731000000,
    "attack": 4812539541,
-   "lifetime100": 13140000000
+   "lifetime100": 13140000000,
+   "estimate": false
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 22,
+   "shape": "pruned",
+   "b": 22,
+   "layers": [
+    22
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3796,
+   "verify": 392,
+   "verify_calls": 387,
+   "gas": {
+    "floor": 267160,
+    "above": 125191,
+    "execution": 48051,
+    "threshold": 141969
+   },
+   "keygen": 2105540609,
+   "sign": {
+    "16": 2324771,
+    "1024": 331812,
+    "16384": 271572
+   },
+   "grind": 1,
+   "lifetime": 18629670,
+   "attack": 22355604,
+   "lifetime100": 144000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 22,
+   "shape": "pruned",
+   "b": 12,
+   "layers": [
+    22
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3796,
+   "verify": 392,
+   "verify_calls": 387,
+   "gas": {
+    "floor": 267160,
+    "above": 125191,
+    "execution": 48051,
+    "threshold": 141969
+   },
+   "keygen": 2056213,
+   "sign": {
+    "16": 271610,
+    "1024": 268580,
+    "16384": 268580
+   },
+   "grind": 1024,
+   "lifetime": 38733,
+   "attack": 46480,
+   "lifetime100": 254700,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 22,
+   "shape": "pruned",
+   "b": 20,
+   "layers": [
+    22
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3796,
+   "verify": 392,
+   "verify_calls": 387,
+   "gas": {
+    "floor": 267160,
+    "above": 125191,
+    "execution": 48051,
+    "threshold": 141969
+   },
+   "keygen": 526385157,
+   "sign": {
+    "16": 782630,
+    "1024": 283623,
+    "16384": 268563
+   },
+   "grind": 4,
+   "lifetime": 5465434,
+   "attack": 6558521,
+   "lifetime100": 40650000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 26,
+   "shape": "layered",
+   "b": 26,
+   "layers": [
+    10,
+    8,
+    8
+   ],
+   "k": 13,
+   "a": 11,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4476,
+   "verify": 740,
+   "verify_calls": 727,
+   "gas": {
+    "floor": 310168,
+    "above": 170581,
+    "execution": 82725,
+    "threshold": 139587
+   },
+   "keygen": 514049,
+   "sign": {
+    "16": 328553,
+    "1024": 327550,
+    "16384": 327550
+   },
+   "grind": 1,
+   "lifetime": 17528990,
+   "attack": 21034789,
+   "lifetime100": 389100000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 24,
+   "shape": "pruned",
+   "b": 24,
+   "layers": [
+    24
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3828,
+   "verify": 394,
+   "verify_calls": 389,
+   "gas": {
+    "floor": 269208,
+    "above": 126012,
+    "execution": 48360,
+    "threshold": 143196
+   },
+   "keygen": 8422162433,
+   "sign": {
+    "16": 8493347,
+    "1024": 461603,
+    "16384": 283620
+   },
+   "grind": 1,
+   "lifetime": 74518670,
+   "attack": 89422404,
+   "lifetime100": 576200000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 24,
+   "shape": "pruned",
+   "b": 12,
+   "layers": [
+    24
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3828,
+   "verify": 394,
+   "verify_calls": 389,
+   "gas": {
+    "floor": 269208,
+    "above": 126012,
+    "execution": 48360,
+    "threshold": 143196
+   },
+   "keygen": 2056217,
+   "sign": {
+    "16": 274682,
+    "1024": 271652,
+    "16384": 271652
+   },
+   "grind": 4096,
+   "lifetime": 44540,
+   "attack": 53449,
+   "lifetime100": 286000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 24,
+   "shape": "pruned",
+   "b": 20,
+   "layers": [
+    24
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3828,
+   "verify": 394,
+   "verify_calls": 389,
+   "gas": {
+    "floor": 269208,
+    "above": 126012,
+    "execution": 48360,
+    "threshold": 143196
+   },
+   "keygen": 526385161,
+   "sign": {
+    "16": 782642,
+    "1024": 283635,
+    "16384": 268575
+   },
+   "grind": 16,
+   "lifetime": 6382601,
+   "attack": 7659122,
+   "lifetime100": 45830000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "layers": [
+    12,
+    8,
+    8
+   ],
+   "k": 13,
+   "a": 11,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4508,
+   "verify": 742,
+   "verify_calls": 729,
+   "gas": {
+    "floor": 312216,
+    "above": 171733,
+    "execution": 83365,
+    "threshold": 140483
+   },
+   "keygen": 2056193,
+   "sign": {
+    "16": 330580,
+    "1024": 327550,
+    "16384": 327550
+   },
+   "grind": 1,
+   "lifetime": 70115958,
+   "attack": 84139150,
+   "lifetime100": 1556000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 26,
+   "shape": "pruned",
+   "b": 26,
+   "layers": [
+    26
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3860,
+   "verify": 396,
+   "verify_calls": 391,
+   "gas": {
+    "floor": 271256,
+    "above": 126961,
+    "execution": 48809,
+    "threshold": 144295
+   },
+   "keygen": 33688649729,
+   "sign": {
+    "16": 33167651,
+    "1024": 847139,
+    "16384": 331812
+   },
+   "grind": 1,
+   "lifetime": 298074673,
+   "attack": 357689608,
+   "lifetime100": 2305000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 26,
+   "shape": "pruned",
+   "b": 12,
+   "layers": [
+    26
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3860,
+   "verify": 396,
+   "verify_calls": 391,
+   "gas": {
+    "floor": 271256,
+    "above": 126961,
+    "execution": 48809,
+    "threshold": 144295
+   },
+   "keygen": 2056221,
+   "sign": {
+    "16": 286970,
+    "1024": 283940,
+    "16384": 283940
+   },
+   "grind": 16384,
+   "lifetime": 51063,
+   "attack": 61276,
+   "lifetime100": 320800,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 26,
+   "shape": "pruned",
+   "b": 20,
+   "layers": [
+    26
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3860,
+   "verify": 396,
+   "verify_calls": 391,
+   "gas": {
+    "floor": 271256,
+    "above": 126961,
+    "execution": 48809,
+    "threshold": 144295
+   },
+   "keygen": 526385165,
+   "sign": {
+    "16": 782690,
+    "1024": 283683,
+    "16384": 268623
+   },
+   "grind": 64,
+   "lifetime": 7420855,
+   "attack": 8905027,
+   "lifetime100": 51600000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "layers": [
+    12,
+    8,
+    8
+   ],
+   "k": 15,
+   "a": 11,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4892,
+   "verify": 767,
+   "verify_calls": 753,
+   "gas": {
+    "floor": 336792,
+    "above": 181253,
+    "execution": 86765,
+    "threshold": 155539
+   },
+   "keygen": 2056193,
+   "sign": {
+    "16": 340819,
+    "1024": 337789,
+    "16384": 337789
+   },
+   "grind": 1,
+   "lifetime": 470273872,
+   "attack": 564328647,
+   "lifetime100": 3956000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "pruned",
+   "b": 28,
+   "layers": [
+    28
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3892,
+   "verify": 398,
+   "verify_calls": 393,
+   "gas": {
+    "floor": 273304,
+    "above": 127646,
+    "execution": 48982,
+    "threshold": 145658
+   },
+   "keygen": 134754598913,
+   "sign": {
+    "16": 131864867,
+    "1024": 2389283,
+    "16384": 524580
+   },
+   "grind": 1,
+   "lifetime": 1192298683,
+   "attack": 1430758420,
+   "lifetime100": 9220000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "pruned",
+   "b": 12,
+   "layers": [
+    28
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3892,
+   "verify": 398,
+   "verify_calls": 393,
+   "gas": {
+    "floor": 273304,
+    "above": 127646,
+    "execution": 48982,
+    "threshold": 145658
+   },
+   "keygen": 2056225,
+   "sign": {
+    "16": 336122,
+    "1024": 333092,
+    "16384": 333092
+   },
+   "grind": 65536,
+   "lifetime": 58380,
+   "attack": 70057,
+   "lifetime100": 359600,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "pruned",
+   "b": 20,
+   "layers": [
+    28
+   ],
+   "k": 13,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 3892,
+   "verify": 398,
+   "verify_calls": 393,
+   "gas": {
+    "floor": 273304,
+    "above": 127646,
+    "execution": 48982,
+    "threshold": 145658
+   },
+   "keygen": 526385169,
+   "sign": {
+    "16": 782882,
+    "1024": 283875,
+    "16384": 268815
+   },
+   "grind": 256,
+   "lifetime": 8593402,
+   "attack": 10312083,
+   "lifetime100": 58040000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "layers": [
+    12,
+    8,
+    8
+   ],
+   "k": 17,
+   "a": 11,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 5276,
+   "verify": 791,
+   "verify_calls": 777,
+   "gas": {
+    "floor": 361368,
+    "above": 190781,
+    "execution": 90161,
+    "threshold": 170587
+   },
+   "keygen": 2056193,
+   "sign": {
+    "16": 351057,
+    "1024": 348027,
+    "16384": 348027
+   },
+   "grind": 1,
+   "lifetime": 1411616513,
+   "attack": 1693939816,
+   "lifetime100": 7589000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "pruned",
+   "b": 28,
+   "layers": [
+    28
+   ],
+   "k": 16,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4564,
+   "verify": 441,
+   "verify_calls": 435,
+   "gas": {
+    "floor": 316312,
+    "above": 144364,
+    "execution": 54972,
+    "threshold": 171948
+   },
+   "keygen": 134754598913,
+   "sign": {
+    "16": 131926305,
+    "1024": 2450721,
+    "16384": 586018
+   },
+   "grind": 1,
+   "lifetime": 6063387333,
+   "attack": 7276064800,
+   "lifetime100": 27180000000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "pruned",
+   "b": 12,
+   "layers": [
+    28
+   ],
+   "k": 16,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4564,
+   "verify": 441,
+   "verify_calls": 435,
+   "gas": {
+    "floor": 316312,
+    "above": 144364,
+    "execution": 54972,
+    "threshold": 171948
+   },
+   "keygen": 2056225,
+   "sign": {
+    "16": 397560,
+    "1024": 394530,
+    "16384": 394530
+   },
+   "grind": 65536,
+   "lifetime": 205632,
+   "attack": 246759,
+   "lifetime100": 499400,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "pruned",
+   "b": 20,
+   "layers": [
+    28
+   ],
+   "k": 16,
+   "a": 13,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 4564,
+   "verify": 441,
+   "verify_calls": 435,
+   "gas": {
+    "floor": 316312,
+    "above": 144364,
+    "execution": 54972,
+    "threshold": 171948
+   },
+   "keygen": 526385169,
+   "sign": {
+    "16": 844320,
+    "1024": 345313,
+    "16384": 330253
+   },
+   "grind": 256,
+   "lifetime": 35598843,
+   "attack": 42718612,
+   "lifetime100": 122700000,
+   "estimate": true
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "layers": [
+    12,
+    8,
+    8
+   ],
+   "k": 21,
+   "a": 11,
+   "pow": 0,
+   "wots": {
+    "v": 32,
+    "len": 16,
+    "t": 301,
+    "tries": 1008
+   },
+   "size": 6044,
+   "verify": 840,
+   "verify_calls": 826,
+   "gas": {
+    "floor": 410520,
+    "above": 209988,
+    "execution": 97116,
+    "threshold": 200532
+   },
+   "keygen": 2056193,
+   "sign": {
+    "16": 371534,
+    "1024": 368504,
+    "16384": 368504
+   },
+   "grind": 1,
+   "lifetime": 5195381138,
+   "attack": 6234457366,
+   "lifetime100": 18250000000,
+   "estimate": true
   }
  ],
  "threshold": [
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -2848,6 +5141,9 @@
    "b": 8,
    "lifetime": 6036,
    "lifetime100": 18940,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 1048576,
@@ -2863,6 +5159,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -2870,6 +5167,9 @@
    "b": 10,
    "lifetime": 22850,
    "lifetime100": 70800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 1048576,
@@ -2885,6 +5185,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -2892,6 +5193,9 @@
    "b": 12,
    "lifetime": 86430,
    "lifetime100": 264400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 1048576,
@@ -2907,6 +5211,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -2914,6 +5219,9 @@
    "b": 13,
    "lifetime": 168300,
    "lifetime100": 511100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 1048576,
@@ -2929,6 +5237,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 20,
@@ -2936,6 +5245,9 @@
    "b": 14,
    "lifetime": 327400,
    "lifetime100": 987800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 1048576,
@@ -2951,6 +5263,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 24,
    "h": 24,
@@ -2958,6 +5271,9 @@
    "b": 24,
    "lifetime": 16777216,
    "lifetime100": 126800000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 58881,
    "grind": 16777216,
@@ -2973,6 +5289,7 @@
    "prep_mb": 267.1725375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -2980,6 +5297,9 @@
    "b": 8,
    "lifetime": 6547,
    "lifetime100": 20270,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 4194304,
@@ -2995,6 +5315,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -3002,6 +5323,9 @@
    "b": 10,
    "lifetime": 24790,
    "lifetime100": 75780,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 4194304,
@@ -3017,6 +5341,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -3024,6 +5349,9 @@
    "b": 12,
    "lifetime": 93890,
    "lifetime100": 283200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 4194304,
@@ -3039,6 +5367,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -3046,6 +5375,9 @@
    "b": 13,
    "lifetime": 182800,
    "lifetime100": 547400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 4194304,
@@ -3061,6 +5393,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -3068,6 +5401,9 @@
    "b": 14,
    "lifetime": 356000,
    "lifetime100": 1057000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 4194304,
@@ -3083,6 +5419,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 22,
@@ -3090,6 +5427,9 @@
    "b": 20,
    "lifetime": 19240000,
    "lifetime100": 55040000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 4194304,
@@ -3105,6 +5445,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 26,
    "h": 24,
@@ -3112,6 +5453,9 @@
    "b": 24,
    "lifetime": 73380000,
    "lifetime100": 296100000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 60929,
    "grind": 16777216,
@@ -3127,6 +5471,7 @@
    "prep_mb": 276.4653375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3134,6 +5479,9 @@
    "b": 8,
    "lifetime": 7099,
    "lifetime100": 21690,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 16777216,
@@ -3149,6 +5497,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3156,6 +5505,9 @@
    "b": 10,
    "lifetime": 26860,
    "lifetime100": 81090,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 16777216,
@@ -3171,6 +5523,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3178,6 +5531,9 @@
    "b": 12,
    "lifetime": 101900,
    "lifetime100": 303100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 16777216,
@@ -3193,6 +5549,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3200,6 +5557,9 @@
    "b": 13,
    "lifetime": 198700,
    "lifetime100": 586000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 16777216,
@@ -3215,6 +5575,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3222,6 +5583,9 @@
    "b": 14,
    "lifetime": 387200,
    "lifetime100": 1132000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 16777216,
@@ -3237,6 +5601,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3244,6 +5609,9 @@
    "b": 20,
    "lifetime": 20920000,
    "lifetime100": 59000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 16777216,
@@ -3259,6 +5627,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 28,
    "h": 24,
@@ -3266,6 +5635,9 @@
    "b": 24,
    "lifetime": 293000000,
    "lifetime100": 821300000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 73729,
    "grind": 16777216,
@@ -3281,6 +5653,7 @@
    "prep_mb": 334.5453375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3288,6 +5661,9 @@
    "b": 8,
    "lifetime": 7677,
    "lifetime100": 23200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 67108864,
@@ -3303,6 +5679,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3310,6 +5687,9 @@
    "b": 10,
    "lifetime": 29130,
    "lifetime100": 86760,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 67108864,
@@ -3325,6 +5705,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3332,6 +5713,9 @@
    "b": 12,
    "lifetime": 110500,
    "lifetime100": 324300,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 67108864,
@@ -3347,6 +5731,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3354,6 +5739,9 @@
    "b": 13,
    "lifetime": 215400,
    "lifetime100": 627100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 67108864,
@@ -3369,6 +5757,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3376,6 +5765,9 @@
    "b": 14,
    "lifetime": 419700,
    "lifetime100": 1212000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 67108864,
@@ -3391,6 +5783,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3398,6 +5791,9 @@
    "b": 20,
    "lifetime": 22750000,
    "lifetime100": 63210000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 67108864,
@@ -3413,6 +5809,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 30,
    "h": 26,
@@ -3420,6 +5817,9 @@
    "b": 26,
    "lifetime": 1182000000,
    "lifetime100": 3285000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 122881,
    "grind": 67108864,
@@ -3435,6 +5835,7 @@
    "prep_mb": 557.5725375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3442,6 +5843,9 @@
    "b": 8,
    "lifetime": 8313,
    "lifetime100": 24810,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 268435456,
@@ -3457,6 +5861,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3464,6 +5869,9 @@
    "b": 10,
    "lifetime": 31600,
    "lifetime100": 92800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 268435456,
@@ -3479,6 +5887,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3486,6 +5895,9 @@
    "b": 12,
    "lifetime": 119800,
    "lifetime100": 347000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 268435456,
@@ -3501,6 +5913,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3508,6 +5921,9 @@
    "b": 13,
    "lifetime": 233500,
    "lifetime100": 671000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 268435456,
@@ -3523,6 +5939,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3530,6 +5947,9 @@
    "b": 14,
    "lifetime": 455600,
    "lifetime100": 1297000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 268435456,
@@ -3545,6 +5965,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3552,6 +5973,9 @@
    "b": 20,
    "lifetime": 24710000,
    "lifetime100": 67710000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 268435456,
@@ -3567,6 +5991,7 @@
    "prep_mb": 111.5181375
   },
   {
+   "variant": "signer",
    "hash": "Keccak-256",
    "lt": 32,
    "h": 28,
@@ -3574,6 +5999,9 @@
    "b": 28,
    "lifetime": 4731000000,
    "lifetime100": 13140000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 221185,
    "grind": 268435456,
@@ -3589,6 +6017,7 @@
    "prep_mb": 1003.6269375
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -3596,6 +6025,9 @@
    "b": 8,
    "lifetime": 6036,
    "lifetime100": 18940,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 1048576,
@@ -3611,6 +6043,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -3618,6 +6051,9 @@
    "b": 10,
    "lifetime": 22850,
    "lifetime100": 70800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 1048576,
@@ -3633,6 +6069,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -3640,6 +6077,9 @@
    "b": 12,
    "lifetime": 86430,
    "lifetime100": 264400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 1048576,
@@ -3655,6 +6095,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -3662,6 +6103,9 @@
    "b": 13,
    "lifetime": 168300,
    "lifetime100": 511100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 1048576,
@@ -3677,6 +6121,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 20,
@@ -3684,6 +6129,9 @@
    "b": 14,
    "lifetime": 327400,
    "lifetime100": 987800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 1048576,
@@ -3699,6 +6147,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 24,
    "h": 24,
@@ -3706,6 +6155,9 @@
    "b": 24,
    "lifetime": 16777216,
    "lifetime100": 126800000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 58881,
    "grind": 16777216,
@@ -3721,6 +6173,7 @@
    "prep_mb": 109.51866
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3728,6 +6181,9 @@
    "b": 8,
    "lifetime": 6547,
    "lifetime100": 20270,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 4194304,
@@ -3743,6 +6199,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3750,6 +6207,9 @@
    "b": 10,
    "lifetime": 24790,
    "lifetime100": 75780,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 4194304,
@@ -3765,6 +6225,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3772,6 +6233,9 @@
    "b": 12,
    "lifetime": 93890,
    "lifetime100": 283200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 4194304,
@@ -3787,6 +6251,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3794,6 +6259,9 @@
    "b": 13,
    "lifetime": 182800,
    "lifetime100": 547400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 4194304,
@@ -3809,6 +6277,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3816,6 +6285,9 @@
    "b": 14,
    "lifetime": 356000,
    "lifetime100": 1057000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 4194304,
@@ -3831,6 +6303,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 22,
@@ -3838,6 +6311,9 @@
    "b": 20,
    "lifetime": 19240000,
    "lifetime100": 55040000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 4194304,
@@ -3853,6 +6329,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 26,
    "h": 24,
@@ -3860,6 +6337,9 @@
    "b": 24,
    "lifetime": 73380000,
    "lifetime100": 296100000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 60929,
    "grind": 16777216,
@@ -3875,6 +6355,7 @@
    "prep_mb": 113.32794
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3882,6 +6363,9 @@
    "b": 8,
    "lifetime": 7099,
    "lifetime100": 21690,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 16777216,
@@ -3897,6 +6381,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3904,6 +6389,9 @@
    "b": 10,
    "lifetime": 26860,
    "lifetime100": 81090,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 16777216,
@@ -3919,6 +6407,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3926,6 +6415,9 @@
    "b": 12,
    "lifetime": 101900,
    "lifetime100": 303100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 16777216,
@@ -3941,6 +6433,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3948,6 +6441,9 @@
    "b": 13,
    "lifetime": 198700,
    "lifetime100": 586000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 16777216,
@@ -3963,6 +6459,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3970,6 +6467,9 @@
    "b": 14,
    "lifetime": 387200,
    "lifetime100": 1132000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 16777216,
@@ -3985,6 +6485,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -3992,6 +6493,9 @@
    "b": 20,
    "lifetime": 20920000,
    "lifetime100": 59000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 16777216,
@@ -4007,6 +6511,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 28,
    "h": 24,
@@ -4014,6 +6519,9 @@
    "b": 24,
    "lifetime": 293000000,
    "lifetime100": 821300000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 73729,
    "grind": 16777216,
@@ -4029,6 +6537,7 @@
    "prep_mb": 137.13594
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4036,6 +6545,9 @@
    "b": 8,
    "lifetime": 7677,
    "lifetime100": 23200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 67108864,
@@ -4051,6 +6563,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4058,6 +6571,9 @@
    "b": 10,
    "lifetime": 29130,
    "lifetime100": 86760,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 67108864,
@@ -4073,6 +6589,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4080,6 +6597,9 @@
    "b": 12,
    "lifetime": 110500,
    "lifetime100": 324300,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 67108864,
@@ -4095,6 +6615,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4102,6 +6623,9 @@
    "b": 13,
    "lifetime": 215400,
    "lifetime100": 627100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 67108864,
@@ -4117,6 +6641,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4124,6 +6649,9 @@
    "b": 14,
    "lifetime": 419700,
    "lifetime100": 1212000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 67108864,
@@ -4139,6 +6667,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4146,6 +6675,9 @@
    "b": 20,
    "lifetime": 22750000,
    "lifetime100": 63210000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 67108864,
@@ -4161,6 +6693,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 30,
    "h": 26,
@@ -4168,6 +6701,9 @@
    "b": 26,
    "lifetime": 1182000000,
    "lifetime100": 3285000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 122881,
    "grind": 67108864,
@@ -4183,6 +6719,7 @@
    "prep_mb": 228.55866
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4190,6 +6727,9 @@
    "b": 8,
    "lifetime": 8313,
    "lifetime100": 24810,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 268435456,
@@ -4205,6 +6745,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4212,6 +6753,9 @@
    "b": 10,
    "lifetime": 31600,
    "lifetime100": 92800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 268435456,
@@ -4227,6 +6771,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4234,6 +6779,9 @@
    "b": 12,
    "lifetime": 119800,
    "lifetime100": 347000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 268435456,
@@ -4249,6 +6797,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4256,6 +6805,9 @@
    "b": 13,
    "lifetime": 233500,
    "lifetime100": 671000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 268435456,
@@ -4271,6 +6823,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4278,6 +6831,9 @@
    "b": 14,
    "lifetime": 455600,
    "lifetime100": 1297000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 268435456,
@@ -4293,6 +6849,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4300,6 +6857,9 @@
    "b": 20,
    "lifetime": 24710000,
    "lifetime100": 67710000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 268435456,
@@ -4315,6 +6875,7 @@
    "prep_mb": 45.71322
   },
   {
+   "variant": "signer",
    "hash": "BLAKE2s",
    "lt": 32,
    "h": 28,
@@ -4322,6 +6883,9 @@
    "b": 28,
    "lifetime": 4731000000,
    "lifetime100": 13140000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 221185,
    "grind": 268435456,
@@ -4337,6 +6901,7 @@
    "prep_mb": 411.4041
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -4344,6 +6909,9 @@
    "b": 8,
    "lifetime": 6036,
    "lifetime100": 18940,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 1048576,
@@ -4359,6 +6927,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -4366,6 +6935,9 @@
    "b": 10,
    "lifetime": 22850,
    "lifetime100": 70800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 1048576,
@@ -4381,6 +6953,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -4388,6 +6961,9 @@
    "b": 12,
    "lifetime": 86430,
    "lifetime100": 264400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 1048576,
@@ -4403,6 +6979,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -4410,6 +6987,9 @@
    "b": 13,
    "lifetime": 168300,
    "lifetime100": 511100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 1048576,
@@ -4425,6 +7005,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 20,
@@ -4432,6 +7013,9 @@
    "b": 14,
    "lifetime": 327400,
    "lifetime100": 987800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 1048576,
@@ -4447,6 +7031,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 24,
    "h": 24,
@@ -4454,6 +7039,9 @@
    "b": 24,
    "lifetime": 16777216,
    "lifetime100": 126800000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 58881,
    "grind": 16777216,
@@ -4469,6 +7057,7 @@
    "prep_mb": 166.140101625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4476,6 +7065,9 @@
    "b": 8,
    "lifetime": 6547,
    "lifetime100": 20270,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 4194304,
@@ -4491,6 +7083,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4498,6 +7091,9 @@
    "b": 10,
    "lifetime": 24790,
    "lifetime100": 75780,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 4194304,
@@ -4513,6 +7109,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4520,6 +7117,9 @@
    "b": 12,
    "lifetime": 93890,
    "lifetime100": 283200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 4194304,
@@ -4535,6 +7135,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4542,6 +7143,9 @@
    "b": 13,
    "lifetime": 182800,
    "lifetime100": 547400,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 4194304,
@@ -4557,6 +7161,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4564,6 +7169,9 @@
    "b": 14,
    "lifetime": 356000,
    "lifetime100": 1057000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 4194304,
@@ -4579,6 +7187,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 22,
@@ -4586,6 +7195,9 @@
    "b": 20,
    "lifetime": 19240000,
    "lifetime100": 55040000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 4194304,
@@ -4601,6 +7213,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 26,
    "h": 24,
@@ -4608,6 +7221,9 @@
    "b": 24,
    "lifetime": 73380000,
    "lifetime100": 296100000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 60929,
    "grind": 16777216,
@@ -4623,6 +7239,7 @@
    "prep_mb": 171.918789625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4630,6 +7247,9 @@
    "b": 8,
    "lifetime": 7099,
    "lifetime100": 21690,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 16777216,
@@ -4645,6 +7265,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4652,6 +7273,9 @@
    "b": 10,
    "lifetime": 26860,
    "lifetime100": 81090,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 16777216,
@@ -4667,6 +7291,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4674,6 +7299,9 @@
    "b": 12,
    "lifetime": 101900,
    "lifetime100": 303100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 16777216,
@@ -4689,6 +7317,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4696,6 +7325,9 @@
    "b": 13,
    "lifetime": 198700,
    "lifetime100": 586000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 16777216,
@@ -4711,6 +7343,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4718,6 +7351,9 @@
    "b": 14,
    "lifetime": 387200,
    "lifetime100": 1132000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 16777216,
@@ -4733,6 +7369,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4740,6 +7377,9 @@
    "b": 20,
    "lifetime": 20920000,
    "lifetime100": 59000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 16777216,
@@ -4755,6 +7395,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 28,
    "h": 24,
@@ -4762,6 +7403,9 @@
    "b": 24,
    "lifetime": 293000000,
    "lifetime100": 821300000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 73729,
    "grind": 16777216,
@@ -4777,6 +7421,7 @@
    "prep_mb": 208.035589625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4784,6 +7429,9 @@
    "b": 8,
    "lifetime": 7677,
    "lifetime100": 23200,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 67108864,
@@ -4799,6 +7447,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4806,6 +7455,9 @@
    "b": 10,
    "lifetime": 29130,
    "lifetime100": 86760,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 67108864,
@@ -4821,6 +7473,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4828,6 +7481,9 @@
    "b": 12,
    "lifetime": 110500,
    "lifetime100": 324300,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 67108864,
@@ -4843,6 +7499,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4850,6 +7507,9 @@
    "b": 13,
    "lifetime": 215400,
    "lifetime100": 627100,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 67108864,
@@ -4865,6 +7525,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4872,6 +7533,9 @@
    "b": 14,
    "lifetime": 419700,
    "lifetime100": 1212000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 67108864,
@@ -4887,6 +7551,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4894,6 +7559,9 @@
    "b": 20,
    "lifetime": 22750000,
    "lifetime100": 63210000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 67108864,
@@ -4909,6 +7577,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 30,
    "h": 26,
@@ -4916,6 +7585,9 @@
    "b": 26,
    "lifetime": 1182000000,
    "lifetime100": 3285000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 122881,
    "grind": 67108864,
@@ -4931,6 +7603,7 @@
    "prep_mb": 346.724101625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -4938,6 +7611,9 @@
    "b": 8,
    "lifetime": 8313,
    "lifetime100": 24810,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 49152,
    "prep": 24577,
    "grind": 268435456,
@@ -4953,6 +7629,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -4960,6 +7637,9 @@
    "b": 10,
    "lifetime": 31600,
    "lifetime100": 92800,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 24577,
    "grind": 268435456,
@@ -4975,6 +7655,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -4982,6 +7663,9 @@
    "b": 12,
    "lifetime": 119800,
    "lifetime100": 347000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 786432,
    "prep": 24577,
    "grind": 268435456,
@@ -4997,6 +7681,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -5004,6 +7689,9 @@
    "b": 13,
    "lifetime": 233500,
    "lifetime100": 671000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 1572864,
    "prep": 24577,
    "grind": 268435456,
@@ -5019,6 +7707,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -5026,6 +7715,9 @@
    "b": 14,
    "lifetime": 455600,
    "lifetime100": 1297000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 3145728,
    "prep": 24577,
    "grind": 268435456,
@@ -5041,6 +7733,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -5048,6 +7741,9 @@
    "b": 20,
    "lifetime": 24710000,
    "lifetime100": 67710000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 201326592,
    "prep": 24577,
    "grind": 268435456,
@@ -5063,6 +7759,7 @@
    "prep_mb": 69.347077625
   },
   {
+   "variant": "signer",
    "hash": "SHA-256",
    "lt": 32,
    "h": 28,
@@ -5070,6 +7767,9 @@
    "b": 28,
    "lifetime": 4731000000,
    "lifetime100": 13140000000,
+   "estimate": false,
+   "no_assist": false,
+   "pow": 0,
    "keygen": 196608,
    "prep": 221185,
    "grind": 268435456,
@@ -5083,6 +7783,396 @@
    "ledger_grind": 4194304,
    "keygen_gb": 0.554754048,
    "prep_mb": 624.101125625
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 22,
+   "shape": "pruned",
+   "b": 12,
+   "lifetime": 38733,
+   "lifetime100": 254700,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 106497,
+   "grind": 4194304,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 270585,
+   "device_online": 197,
+   "ledger_prepared": 16,
+   "ledger_grind": 262144,
+   "keygen_gb": 8.921088,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 22,
+   "shape": "pruned",
+   "b": 20,
+   "lifetime": 5465434,
+   "lifetime100": 40650000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 503316480,
+   "prep": 106497,
+   "grind": 4194304,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 782625,
+   "device_online": 197,
+   "ledger_prepared": 16,
+   "ledger_grind": 262144,
+   "keygen_gb": 2283.798528,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 24,
+   "h": 26,
+   "shape": "layered",
+   "b": 26,
+   "lifetime": 17528990,
+   "lifetime100": 389100000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 491520,
+   "prep": 272385,
+   "grind": 67108864,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 361,
+   "ledger_prep": 328551,
+   "device_online": 171,
+   "ledger_prepared": 64,
+   "ledger_grind": 1048576,
+   "keygen_gb": 2.230272,
+   "prep_mb": 1235.9469375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 24,
+   "shape": "pruned",
+   "b": 12,
+   "lifetime": 44540,
+   "lifetime100": 286000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 106497,
+   "grind": 16777216,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 270585,
+   "device_online": 197,
+   "ledger_prepared": 16,
+   "ledger_grind": 1048576,
+   "keygen_gb": 8.921088,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 24,
+   "shape": "pruned",
+   "b": 20,
+   "lifetime": 6382601,
+   "lifetime100": 45830000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 503316480,
+   "prep": 106497,
+   "grind": 16777216,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 782625,
+   "device_online": 197,
+   "ledger_prepared": 16,
+   "ledger_grind": 1048576,
+   "keygen_gb": 2283.798528,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 26,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "lifetime": 70115958,
+   "lifetime100": 1556000000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 272385,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 361,
+   "ledger_prep": 330578,
+   "device_online": 171,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 1235.9469375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 26,
+   "shape": "pruned",
+   "b": 12,
+   "lifetime": 51063,
+   "lifetime100": 320800,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 106497,
+   "grind": 67108864,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 270585,
+   "device_online": 197,
+   "ledger_prepared": 64,
+   "ledger_grind": 1048576,
+   "keygen_gb": 8.921088,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 26,
+   "shape": "pruned",
+   "b": 20,
+   "lifetime": 7420855,
+   "lifetime100": 51600000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 503316480,
+   "prep": 106497,
+   "grind": 67108864,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 782625,
+   "device_online": 197,
+   "ledger_prepared": 64,
+   "ledger_grind": 1048576,
+   "keygen_gb": 2283.798528,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 28,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "lifetime": 470273872,
+   "lifetime100": 3956000000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 276481,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 361,
+   "ledger_prep": 340817,
+   "device_online": 198,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 1254.5325375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "pruned",
+   "b": 12,
+   "lifetime": 58380,
+   "lifetime100": 359600,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 106497,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 270585,
+   "device_online": 197,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "pruned",
+   "b": 20,
+   "lifetime": 8593402,
+   "lifetime100": 58040000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 503316480,
+   "prep": 106497,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 782625,
+   "device_online": 197,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 2283.798528,
+   "prep_mb": 483.2301375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 30,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "lifetime": 1411616513,
+   "lifetime100": 7589000000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 280577,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 361,
+   "ledger_prep": 351055,
+   "device_online": 224,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 1273.1181375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "pruned",
+   "b": 12,
+   "lifetime": 205632,
+   "lifetime100": 499400,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 131073,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 332023,
+   "device_online": 243,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 594.7437375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "pruned",
+   "b": 20,
+   "lifetime": 35598843,
+   "lifetime100": 122700000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 503316480,
+   "prep": 131073,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 25,
+   "ledger_prep": 844063,
+   "device_online": 243,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 2283.798528,
+   "prep_mb": 594.7437375
+  },
+  {
+   "variant": "compact",
+   "hash": "Keccak-256",
+   "lt": 32,
+   "h": 28,
+   "shape": "layered",
+   "b": 28,
+   "lifetime": 5195381138,
+   "lifetime100": 18250000000,
+   "estimate": true,
+   "no_assist": false,
+   "pow": 0,
+   "keygen": 1966080,
+   "prep": 288769,
+   "grind": 268435456,
+   "grind_attempt": 1,
+   "and_depth": 24,
+   "keygen_rounds": 361,
+   "prep_rounds": 361,
+   "ledger_prep": 371531,
+   "device_online": 276,
+   "ledger_prepared": 64,
+   "ledger_grind": 4194304,
+   "keygen_gb": 8.921088,
+   "prep_mb": 1310.2893375
   }
  ],
  "wallet": {

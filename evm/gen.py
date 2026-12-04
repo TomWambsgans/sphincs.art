@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""EVM verifiers of every Keccak-256 configuration of the site, with test vectors, and their measured gas.
+
+For each configuration (scripts/scheme.py: both parameter sets, every lifetime, pruned and uniform) this
+writes src/<Name>.sol, a verifier in inline assembly with the parameters as literals, and test/<Name>.t.sol,
+a Foundry test that checks a valid signature, tampered ones, and logs the gas of one verification. A
+verifier does not depend on the subtree a pruned key keeps. The signatures come from the reference signer
+below (Python, slow, any parameter set) and, for the signer-friendly configurations, from crates/sphincs as
+well (vectors/<Name>.json, written by its example evm_vectors), so those verifiers are checked against the
+Rust implementation.
+
+The scheme is the one of crates/sphincs with Keccak-256 (Th = Keccak-256(P || ADRS || payload) truncated
+to 16 bytes, FIPS 205's 32-byte address; the digest calls are P || root || m || BE32(i) || R, read index
+first), with the WOTS+C code as a parameter: chains of 2^w positions (128 / w chains) and target sum T.
+
+    cargo run --release --example evm_vectors -- evm/vectors
+    python3 evm/gen.py                 writes src/ and test/ (needs pycryptodome)
+    python3 evm/gen.py --measure       runs `forge test` and writes gas.json, which scripts/scheme.py reads
+
+The gas of a verifier is that of a call to it from the test contract, the address warm: the same for every
+signature within 0.3% (the target sum fixes the number of chain steps); gas.json keeps the largest.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from multiprocessing import Pool
+
+from Crypto.Hash import keccak
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import scheme
+
+WOTS_HASH, WOTS_PK, TREE, FORS_TREE, FORS_ROOTS, WOTS_PRF, FORS_PRF, WOTS_ENC, SURROGATE = 0, 1, 2, 3, 4, 5, 6, 7, 11
+
+
+def H(data):
+    return keccak.new(digest_bits=256, data=data).digest()
+
+
+def adrs(layer, tree, typ, keypair=0, word2=0, word3=0):
+    return (layer.to_bytes(4, "big") + tree.to_bytes(12, "big") + typ.to_bytes(4, "big")
+            + keypair.to_bytes(4, "big") + word2.to_bytes(4, "big") + word3.to_bytes(4, "big"))
+
+
+def th(P, address, payload):
+    return H(P + address + payload)[:16]
+
+
+class Scheme:
+    """layers: the layer heights, bottom first; kept: the height of the top layer's kept subtree."""
+
+    def __init__(self, name, layers, w, T, k, a, kept=None, note=""):
+        assert w in (2, 4)
+        self.name, self.layers, self.w, self.T, self.k, self.a, self.note = name, layers, w, T, k, a, note
+        self.d, self.c, self.v = len(layers), 1 << w, 128 // w
+        self.h, self.h0, self.top = sum(layers), layers[0], layers[-1]
+        self.kept = self.top if kept is None else kept
+        self.tb, self.lb = -(-(self.h - self.h0) // 8), -(-self.h0 // 8)
+        self.calls = -(-(8 * (self.tb + self.lb) + k * a) // 256)
+        self.sig_size = 16 + k * (a + 1) * 16 + sum(4 + 16 * self.v + 16 * hl for hl in layers)
+
+    def below(self, layer):
+        return sum(self.layers[:layer])
+
+    # WOTS+C
+    def wots_secrets(self, layer, tree, leaf):
+        out = []
+        for t in range((self.v + 1) // 2):
+            o = H(self.P + adrs(layer, tree, WOTS_PRF, leaf, 2 * t) + self.seed)
+            out += [o[:16], o[16:]]
+        return out[:self.v]
+
+    def chain(self, layer, tree, leaf, i, start, steps, value):
+        prefix = self.P + adrs(layer, tree, WOTS_HASH, leaf, i)[:-4]
+        for j in range(start, start + steps):
+            value = H(prefix + j.to_bytes(4, "big") + value)[:16]
+        return value
+
+    def wots_leaf(self, layer, tree, leaf):
+        secrets = self.wots_secrets(layer, tree, leaf)
+        ends = b"".join(self.chain(layer, tree, leaf, i, 0, self.c - 1, secrets[i]) for i in range(self.v))
+        return th(self.P, adrs(layer, tree, WOTS_PK, leaf), ends)
+
+    def codeword(self, h32):
+        bits = int.from_bytes(h32, "big")
+        x = [(bits >> (256 - self.w * (i + 1))) & (self.c - 1) for i in range(self.v)]
+        return x if sum(x) == self.T else None
+
+    def encode(self, layer, tree, leaf, message, counter):
+        return self.codeword(H(self.P + adrs(layer, tree, WOTS_ENC, leaf) + message + counter.to_bytes(4, "big")))
+
+    def wots_sign(self, layer, tree, leaf, message):
+        counter = 0
+        while (x := self.encode(layer, tree, leaf, message, counter)) is None:
+            counter += 1
+        secrets = self.wots_secrets(layer, tree, leaf)
+        return counter.to_bytes(4, "big") + b"".join(
+            self.chain(layer, tree, leaf, i, 0, x[i], secrets[i]) for i in range(self.v))
+
+    def levels(self, layer, tree, leaves, first=0):
+        out = [leaves]
+        for level in range(1, len(leaves).bit_length()):
+            below, f = out[-1], first >> level
+            out.append([th(self.P, adrs(layer, tree, TREE, 0, level, f + j), below[2 * j] + below[2 * j + 1])
+                        for j in range(len(below) // 2)])
+        return out
+
+    # FORS
+    def fors(self, tree, keypair, leaves):
+        a, roots, opening = self.a, [], b""
+        for c, s in enumerate(leaves):
+            secrets = []
+            for u in range(1 << (a - 1)):
+                o = H(self.P + adrs(0, tree, FORS_PRF, keypair, 0, (c << a) + 2 * u) + self.seed)
+                secrets += [o[:16], o[16:]]
+            lv = [[th(self.P, adrs(0, tree, FORS_TREE, keypair, 0, (c << a) + j), secrets[j]) for j in range(1 << a)]]
+            for z in range(1, a + 1):
+                below = lv[-1]
+                lv.append([th(self.P, adrs(0, tree, FORS_TREE, keypair, z, (c << (a - z)) + j),
+                              below[2 * j] + below[2 * j + 1]) for j in range(len(below) // 2)])
+            roots.append(lv[a][0])
+            opening += secrets[s] + b"".join(lv[z][(s >> z) ^ 1] for z in range(a))
+        return th(self.P, adrs(0, tree, FORS_ROOTS, keypair), b"".join(roots)), opening
+
+    # the digest
+    def digest(self, P, root, m, R):
+        return b"".join(H(P + root + m + i.to_bytes(4, "big") + R) for i in range(self.calls))
+
+    def fields(self, D):
+        tb, lb, o = self.tb, self.lb, 8 * (self.tb + self.lb)
+        tree = int.from_bytes(D[:tb], "big") & ((1 << (self.h - self.h0)) - 1) if tb else 0
+        leaf = int.from_bytes(D[tb:tb + lb], "big") & ((1 << self.h0) - 1)
+        bits, total = int.from_bytes(D, "big"), 8 * len(D)
+        leaves = [(bits >> (total - o - self.a * (c + 1))) & ((1 << self.a) - 1) for c in range(self.k)]
+        return (tree << self.h0) | leaf, leaves
+
+    # Gen, Sign, Ver
+    def keygen(self, seed):
+        self.seed, self.P = seed, H(b"leanSPHINCS" + seed + b"\x00")[:16]
+        t, b, top = self.top, self.kept, self.d - 1
+        self.start = (int.from_bytes(self.P[:8], "little") & ((1 << (t - b)) - 1)) << b
+        self.top_levels = self.levels(top, 0, [self.wots_leaf(top, 0, self.start + j) for j in range(1 << b)], self.start)
+        node, self.surrogates = self.top_levels[b][0], []
+        for level in range(b, t):
+            surrogate = th(self.P, adrs(0, 0, SURROGATE, 0, level), seed)
+            self.surrogates.append(surrogate)
+            j = self.start >> level
+            left, right = (node, surrogate) if j & 1 == 0 else (surrogate, node)
+            node = th(self.P, adrs(top, 0, TREE, 0, level + 1, j >> 1), left + right)
+        self.root = node
+        return self.P + self.root
+
+    def sign(self, m):
+        below_top, i = self.below(self.d - 1), 0
+        while True:
+            R = H(b"R" + self.seed + m + i.to_bytes(8, "big"))[:16]
+            idx, leaves = self.fields(self.digest(self.P, self.root, m, R))
+            if (idx >> below_top) >> self.kept == self.start >> self.kept:
+                break
+            i += 1
+        message, opening = self.fors(idx >> self.h0, idx & ((1 << self.h0) - 1), leaves)
+        sig = R + opening
+        for layer, height in enumerate(self.layers):
+            e = idx >> self.below(layer)
+            tree, leaf = e >> height, e & ((1 << height) - 1)
+            sig += self.wots_sign(layer, tree, leaf, message)
+            if layer == self.d - 1:
+                local = leaf - self.start
+                path = [self.top_levels[z][(local >> z) ^ 1] if z < self.kept else self.surrogates[z - self.kept]
+                        for z in range(height)]
+                message = self.root
+            else:
+                lv = self.levels(layer, tree, [self.wots_leaf(layer, tree, j) for j in range(1 << height)])
+                path, message = [lv[z][(leaf >> z) ^ 1] for z in range(height)], lv[height][0]
+            sig += b"".join(path)
+        assert len(sig) == self.sig_size
+        return sig
+
+    def verify(self, pk, m, sig):
+        """The reference verifier; also returns the number of hash calls."""
+        if len(sig) != self.sig_size:
+            return False, 0
+        P, root, at, calls = pk[:16], pk[16:], 16, self.calls
+        idx, leaves = self.fields(self.digest(P, root, m, sig[:16]))
+        tree, keypair, roots = idx >> self.h0, idx & ((1 << self.h0) - 1), []
+        for c, s in enumerate(leaves):
+            node = th(P, adrs(0, tree, FORS_TREE, keypair, 0, (c << self.a) + s), sig[at:at + 16])
+            for z in range(1, self.a + 1):
+                sibling = sig[at + 16 * z:at + 16 * z + 16]
+                left, right = (node, sibling) if (s >> (z - 1)) & 1 == 0 else (sibling, node)
+                node = th(P, adrs(0, tree, FORS_TREE, keypair, z, (c << (self.a - z)) + (s >> z)), left + right)
+            roots.append(node)
+            at += 16 * (self.a + 1)
+            calls += self.a + 1
+        message = th(P, adrs(0, tree, FORS_ROOTS, keypair), b"".join(roots))
+        calls += 1
+        for layer, height in enumerate(self.layers):
+            e = idx >> self.below(layer)
+            tree, leaf = e >> height, e & ((1 << height) - 1)
+            x = self.codeword(H(P + adrs(layer, tree, WOTS_ENC, leaf) + message + sig[at:at + 4]))
+            if x is None:
+                return False, calls
+            at += 4
+            ends = b""
+            for i in range(self.v):
+                value, prefix = sig[at:at + 16], P + adrs(layer, tree, WOTS_HASH, leaf, i)[:-4]
+                for j in range(x[i], self.c - 1):
+                    value = H(prefix + j.to_bytes(4, "big") + value)[:16]
+                ends += value
+                at += 16
+            node = th(P, adrs(layer, tree, WOTS_PK, leaf), ends)
+            calls += 2 + self.v * (self.c - 1) - self.T
+            for level in range(height):
+                sibling = sig[at:at + 16]
+                left, right = (node, sibling) if (leaf >> level) & 1 == 0 else (sibling, node)
+                node = th(P, adrs(layer, tree, TREE, 0, level + 1, leaf >> (level + 1)), left + right)
+                at += 16
+            calls += height
+            message = node
+        return message == root, calls
+
+
+def name_of(var, L, shape):
+    """The verifier of a configuration: SignerP24, CompactU32, ..."""
+    return var.name.capitalize() + ("P" if shape == "pruned" else "U") + str(L)
+
+
+def configs():
+    """A Scheme per configuration of scripts/scheme.py (a pruned key's kept subtree aside). The reference
+    signer keeps a subtree of height 8 of a pruned key."""
+    out = []
+    for var in scheme.VARIANTS:
+        code = "WOTS+C %d chains of length %d, target sum %d" % (var.v, var.q, var.t)
+        for L, h, shape, b, (k, a), _, lay in scheme.variant_configurations(var):
+            if shape == "pruned" and b != h:
+                continue
+            note = ("pruned 2^%d: one tree of height %d" % (L, h) if shape == "pruned" else
+                    "uniform 2^%d: layers %s" % (L, "+".join(map(str, lay)))) + ", FORS %dx%d; %s" % (k, a, code)
+            s = Scheme(name_of(var, L, shape), list(lay)[::-1], var.q.bit_length() - 1, var.t, k, a,
+                       kept=8 if shape == "pruned" else None, note=note)
+            s.variant, s.lifetime, s.shape = var.name, L, shape
+            C = scheme.Costs(scheme.HASHES[0], (k, a), var, 0, lay)
+            assert (s.v, s.c) == (var.v, var.q) and s.sig_size == scheme.size(h, shape, (k, a), var, lay), s.name
+            s.expected_calls = C.verify_calls(h, shape)
+            out.append(s)
+    return out
+
+
+CONFIGS = configs()
+
+
+def verifier_source(s):
+    """The Solidity source of the verifier of a parameter set: inline assembly, loops unrolled.
+
+    Memory: P at 0x00, the 32-byte address at 0x10, the payload from 0x30, so a chain step or a FORS leaf is
+    keccak256(0, 0x40) and a node keccak256(0, 0x50). A hash value stays a 32-byte word whose first 16 bytes
+    count: `mstore(0x30, h)` puts it where the next hash reads it (the 16 bytes written after it are either
+    overwritten or past the hashed length), so no value is shifted. An address is written whole (one `mstore`
+    at 0x10) or by its low bytes (`mstore8`): the chain at 0x2b, the step at 0x2f."""
+    A, K, W, V, C1 = s.a, s.k, s.w, s.v, s.c - 1
+    o = 8 * (s.tb + s.lb)                       # the bit where the FORS leaves start in the digest
+    LEAF = 0x80                                 # P | ADRS(WOTS_PK) | the chain ends
+    ROOTS = (LEAF + 0x30 + 16 * V + 0x20 + 31) // 32 * 32          # P | ADRS(FORS_ROOTS) | the roots
+    fail = "{ mstore(0, 0) return(0, 32) }"
+
+    def step(j):
+        return "mstore8(0x2f, %s) mstore(0x30, keccak256(0, 0x40))" % j
+
+    if s.c <= 8:                                # nested tests that fall through: the steps from position x
+        steps = "if iszero(x) { %s }" % step(0)
+        for j in range(1, C1):
+            steps = "if lt(x, %d) { %s %s }" % (j + 1, steps, step(j))
+    else:                                       # the c - 1 - x steps from position x, by the bits of their number
+        blocks, bit = [], s.c >> 1
+        while bit:
+            body = " ".join(step("j" if i == 0 else "add(j, %d)" % i) for i in range(bit))
+            blocks.append("if and(n, %d) { %s%s }" % (bit, body, " j := add(j, %d)" % bit if bit > 1 else ""))
+            bit >>= 1
+        steps = "let n := sub(%d, x) let j := x\n                    " % C1 + "\n                    ".join(blocks)
+    chains = ""
+    for i in range(V):
+        chains += f"""                {{
+                    let x := {"and(shr(%d, digits), %#x)" % (256 - W * (i + 1), C1) if i else "shr(%d, digits)" % (256 - W)}
+                    calldatacopy(0x30, add(p, {4 + 16 * i}), 16)
+                    mstore8(0x2b, {i})
+                    {steps}
+                    mstore({LEAF + 0x30 + 16 * i:#x}, mload(0x30))
+                }}
+"""
+
+    def level(index, z, offset):
+        return f"""                {{
+                    let b := shl(4, and({index}, 1))
+                    {index} := shr(1, {index})
+                    mstore(add(0x30, b), h)
+                    calldatacopy(sub(0x40, b), add(p, {offset}), 16)
+                    mstore(0x10, or(or(base, {z << 32:#x}), {index}))
+                    h := keccak256(0, 0x50)
+                }}
+"""
+
+    # The sum of the digits, in parallel over the 128-bit codeword.
+    ones = lambda lane, n: sum(1 << (lane * i) for i in range(n))
+    if W == 2:
+        sum_code = f"""                {{
+                    let d := shr(128, digits)
+                    d := add(and(d, {ones(4, 32) * 3:#x}), and(shr(2, d), {ones(4, 32) * 3:#x}))
+                    d := and(add(d, shr(4, d)), {ones(8, 16) * 15:#x})
+                    if iszero(eq(and(shr(120, mul(d, {ones(8, 16):#x})), 0xff), {s.T})) {fail}
+                }}"""
+    else:
+        sum_code = f"""                {{
+                    let d := shr(128, digits)
+                    d := add(and(d, {ones(8, 16) * 15:#x}), and(shr(4, d), {ones(8, 16) * 15:#x}))
+                    d := add(and(d, {ones(16, 8) * 255:#x}), and(shr(8, d), {ones(16, 8) * 255:#x}))
+                    if iszero(eq(and(shr(112, mul(d, {ones(16, 8):#x})), 0xffff), {s.T})) {fail}
+                }}"""
+
+    fors_levels = "".join(level("t", z, 16 * z) for z in range(1, A + 1))
+    paths = ""
+    for height in sorted(set(s.layers)):
+        paths += f"""
+            /// The root of a tree of height {height} from its leaf `e` (hash `h`) and the path at `p`; `base` is its TREE address.
+            function path{height}(h0, e, p, base) -> h {{
+                h := h0
+{"".join(level("e", z, 16 * (z - 1)) for z in range(1, height + 1))}            }}
+"""
+
+    def digest_bits(at, n):
+        """The n digest bits from bit `at`, as an expression."""
+        mask = (1 << n) - 1
+        if at + n <= 256:
+            return "and(shr(%d, d0), %#x)" % (256 - at - n, mask)
+        if at >= 256:
+            return "and(shr(%d, d1), %#x)" % (512 - at - n, mask)
+        return "and(or(shl(%d, d0), shr(%d, d1)), %#x)" % (at + n - 256, 512 - at - n, mask)
+
+    trees = ""
+    for c in range(K):
+        trees += "            mstore(%#x, fors(or(%#x, %s), add(p, %d), base))\n" % (
+            ROOTS + 0x30 + 16 * c, c << A, digest_bits(o + A * c, A), 16 + 16 * (A + 1) * c)
+    at = 16 + 16 * (A + 1) * K
+    layer_code = ""
+    for layer, height in enumerate(s.layers):
+        if layer:
+            layer_code += f"""            leaf := and(tree, {(1 << height) - 1:#x})
+            tree := shr({height}, tree)
+            lay := or({layer << 224:#x}, shl(128, tree))
+"""
+        layer_code += f"""            h := wots(h, add(p, {at}), or(lay, shl(64, leaf)))
+            h := path{height}(h, leaf, add(p, {at + 4 + 16 * V}), or(lay, {TREE << 96:#x}))
+"""
+        at += 4 + 16 * V + 16 * height
+    assert at == s.sig_size and s.calls <= 2
+    digest = "            let d0 := keccak256(0, 0x54)\n"
+    if s.calls == 2:
+        digest += "            mstore8(0x43, 1)\n            let d1 := keccak256(0, 0x54)\n"
+    tree_field = digest_bits(0, 8 * s.tb).replace("%#x" % ((1 << (8 * s.tb)) - 1), "%#x" % ((1 << (s.h - s.h0)) - 1)) if s.tb else "0"
+    return f"""// SPDX-License-Identifier: MIT OR Apache-2.0
+// Generated by evm/gen.py. {s.note}.
+pragma solidity ^0.8.24;
+
+/// Verifies a {s.sig_size}-byte signature. `pk` is P (16 bytes) then the root (16 bytes).
+contract {s.name} {{
+    function verify(bytes32 pk, bytes32 m, bytes calldata sig) external pure returns (bool) {{
+        assembly {{
+            // Memory: P at 0x00, the address at 0x10, the payload from 0x30 (see evm/gen.py).
+            // {LEAF:#x}: the input of a one-time leaf. {ROOTS:#x}: the input of the FORS key.
+
+            /// The root of the FORS tree of the leaf of tree index `t`, whose secret and path are at `p`.
+            function fors(t, p, base) -> h {{
+                calldatacopy(0x30, p, 16)
+                mstore(0x10, or(base, t))
+                h := keccak256(0, 0x40)
+{fors_levels}            }}
+
+            /// The leaf of the WOTS+C key of address `base` from its signature of `M` at `p`.
+            function wots(M, p, base) -> h {{
+                mstore(0x10, or(base, {WOTS_ENC << 96:#x}))
+                mstore(0x30, M)
+                calldatacopy(0x40, p, 4)
+                let digits := keccak256(0, 0x44)
+                mstore({LEAF + 0x10:#x}, or(base, {WOTS_PK << 96:#x}))
+                mstore(0x10, base)
+{sum_code}
+{chains}
+                h := keccak256({LEAF:#x}, {48 + 16 * V})
+            }}
+{paths}
+            if iszero(eq(sig.length, {s.sig_size})) {fail}
+            let p := sig.offset
+            // the digest: keccak256(P | root | m | BE32(i) | R)
+            mstore(0x00, pk)
+            mstore(0x20, m)
+            mstore(0x40, shr(32, calldataload(p)))
+{digest}            let tree := {tree_field}
+            let leaf := {digest_bits(8 * s.tb, 8 * s.lb).replace("%#x" % ((1 << (8 * s.lb)) - 1), "%#x" % ((1 << s.h0) - 1))}
+            let lay := shl(128, tree)                    // layer 0, the bottom tree
+            // FORS, at the address of the bottom one-time key
+            mstore({LEAF:#x}, pk)
+            mstore({ROOTS:#x}, pk)
+            mstore({ROOTS + 0x10:#x}, or(lay, or({FORS_ROOTS << 96:#x}, shl(64, leaf))))
+            let base := or(lay, or({FORS_TREE << 96:#x}, shl(64, leaf)))
+{trees}            let h := keccak256({ROOTS:#x}, {48 + 16 * K})
+{layer_code}            mstore(0, eq(shr(128, h), and(pk, {(1 << 128) - 1:#x})))
+            return(0, 32)
+        }}
+    }}
+}}
+"""
+
+
+def test_source(s, vectors):
+    cases = ""
+    for i, (label, pk, m, sig) in enumerate(vectors):
+        cases += f"""
+    function test_{label}() public {{
+        check("{label}", 0x{pk.hex()}, 0x{m.hex()},
+            hex"{sig.hex()}");
+    }}
+"""
+    return f"""// SPDX-License-Identifier: MIT OR Apache-2.0
+// Generated by evm/gen.py.
+pragma solidity ^0.8.24;
+
+import {{{s.name}}} from "../src/{s.name}.sol";
+
+contract {s.name}Test {{
+    event log_named_uint(string key, uint256 val);
+
+    {s.name} v = new {s.name}();
+
+    function run(bytes memory cd) internal view returns (bool ok, uint256 used) {{
+        address a = address(v);
+        uint256 g = gasleft();
+        assembly {{
+            let success := staticcall(gas(), a, add(cd, 32), mload(cd), 0, 32)
+            ok := and(success, mload(0))
+        }}
+        used = g - gasleft();
+    }}
+
+    function check(string memory label, bytes32 pk, bytes32 m, bytes memory sig) internal {{
+        bytes memory cd = abi.encodeCall(v.verify, (pk, m, sig));
+        (bool ok,) = run(cd);                      // warms the account
+        require(ok, "a valid signature is rejected");
+        uint256 used;
+        (ok, used) = run(cd);
+        require(ok);
+        uint256 zeros;
+        for (uint256 i = 0; i < cd.length; i++) if (cd[i] == 0) zeros++;
+        emit log_named_uint(string.concat(label, ": signature bytes"), sig.length);
+        emit log_named_uint(string.concat(label, ": calldata bytes"), cd.length);
+        emit log_named_uint(string.concat(label, ": calldata zero bytes"), zeros);
+        emit log_named_uint(string.concat(label, ": execution gas (call, warm)"), used);
+        for (uint256 at = 0; at < sig.length; at += 97) {{
+            sig[at] ^= 0x01;
+            (ok,) = run(abi.encodeCall(v.verify, (pk, m, sig)));
+            require(!ok, "a tampered signature is accepted");
+            sig[at] ^= 0x01;
+        }}
+        (ok,) = run(abi.encodeCall(v.verify, (pk, m ^ bytes32(uint256(1)), sig)));
+        require(!ok, "another message is accepted");
+        (ok,) = run(abi.encodeCall(v.verify, (pk ^ bytes32(uint256(1)), m, sig)));
+        require(!ok, "another root is accepted");
+    }}
+{cases}}}
+"""
+
+
+def build(s):
+    m = bytes((3 * i + 1) & 0xff for i in range(32))
+    pk = s.keygen(bytes([7]) * 32)
+    sig = s.sign(m)
+    ok, calls = s.verify(pk, m, sig)
+    assert ok and calls == s.expected_calls, s.name
+    bad = bytearray(sig)
+    bad[40] ^= 1
+    assert not s.verify(pk, m, bytes(bad))[0]
+    vectors = [("python", pk, m, sig)]
+    if s.variant == "signer":
+        r = json.load(open(os.path.join(HERE, "vectors", s.name + ".json")))
+        rpk, rm, rsig = (bytes.fromhex(r[x]) for x in ("pk", "m", "sig"))
+        assert s.verify(rpk, rm, rsig)[0], "the reference verifier rejects the Rust signature of " + s.name
+        vectors.append(("rust", rpk, rm, rsig))
+    os.makedirs(os.path.join(HERE, "src"), exist_ok=True)
+    os.makedirs(os.path.join(HERE, "test"), exist_ok=True)
+    open(os.path.join(HERE, "src", s.name + ".sol"), "w").write(verifier_source(s))
+    open(os.path.join(HERE, "test", s.name + ".t.sol"), "w").write(test_source(s, vectors))
+    return s.name, s.sig_size, calls
+
+
+def measure():
+    """Runs the tests and writes gas.json: per verifier, its configuration and the gas of a call (the largest
+    over its test vectors)."""
+    forge = os.environ.get("FORGE", "forge")
+    version = subprocess.run([forge, "--version"], capture_output=True, text=True, check=True).stdout.split("\n")[0].split()[-1]
+    run = subprocess.run([forge, "test", "-vv"], cwd=HERE, capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-3000:]
+    solc = re.search(r'^solc *= *"(.*)"', open(os.path.join(HERE, "foundry.toml")).read(), re.M).group(1)
+    logs = {}
+    for block in run.stdout.split("\nRan ")[1:]:
+        found = re.match(r"\d+ tests? for test/(\w+)\.t\.sol", block)
+        if found:
+            logs[found.group(1)] = {
+                key: [int(x) for x in re.findall(r"\w+: %s: (\d+)" % re.escape(key), block)]
+                for key in ("signature bytes", "calldata bytes", "execution gas (call, warm)")}
+    out = {}
+    for s in CONFIGS:
+        log = logs[s.name]
+        gas = log["execution gas (call, warm)"]
+        assert len(gas) == (2 if s.variant == "signer" else 1) and set(log["signature bytes"]) == {s.sig_size}, s.name
+        out[s.name] = dict(variant=s.variant, lifetime=s.lifetime, shape=s.shape, layers=s.layers[::-1],
+                           fors=[s.k, s.a], wots=[s.v, s.c, s.T], signature_bytes=s.sig_size,
+                           calldata_bytes=log["calldata bytes"][0], hash_calls=s.expected_calls,
+                           execution_gas=max(gas))
+        print(f"{s.name}: {max(gas)} gas ({' '.join(map(str, gas))}), {s.sig_size} bytes, {s.expected_calls} hash calls")
+    lines = ",\n".join('  "%s": %s' % (name, json.dumps(row)) for name, row in out.items())
+    open(os.path.join(HERE, "gas.json"), "w").write(
+        '{\n "forge": "%s",\n "solc": "%s",\n "verifiers": {\n%s\n }\n}\n' % (version, solc, lines))
+
+
+def main():
+    argv = sys.argv[1:]
+    if argv == ["--measure"]:
+        return measure()
+    todo = [s for s in CONFIGS if not argv or s.name in argv]
+    with Pool(min(10, len(todo))) as pool:
+        for name, size, calls in pool.imap_unordered(build, todo):
+            print(f"{name}: {size} bytes, {calls} hash calls", flush=True)
+
+
+if __name__ == "__main__":
+    main()

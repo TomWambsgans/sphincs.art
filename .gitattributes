@@ -1,0 +1,2 @@
+evm/src/*.sol linguist-generated
+evm/test/*.sol linguist-generated
