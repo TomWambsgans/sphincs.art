@@ -345,7 +345,7 @@ footer .versions a + a { margin-left: 0; }
         <div class="seg" role="radiogroup" aria-labelledby="tl-h" data-key="lt"><button type="button" role="radio" data-val="24" aria-label="2 to the 24">2<sup>24</sup></button><button type="button" role="radio" data-val="26" aria-label="2 to the 26">2<sup>26</sup></button><button type="button" role="radio" data-val="28" aria-label="2 to the 28">2<sup>28</sup></button><button type="button" role="radio" data-val="30" aria-label="2 to the 30">2<sup>30</sup></button><button type="button" role="radio" data-val="32" aria-label="2 to the 32">2<sup>32</sup></button></div>
         <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Uniform&#10;Standard signing (the randomizer selects a random FTS among the 2ʰ possible ones).&#10;&#10;# Pruning&#10;Use a single, large, XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves, and use pseudorandom nodes for the rest, and signing grinds until its index lands in it (An idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verifier algo is unaffected.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FTS at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the previously signed FTS, and when grinding lands on a FTS of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FTS repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-shape" data-key="shape"><button type="button" role="radio" data-val="layered">Uniform</button><button type="button" role="radio" data-val="pruned">Pruning</button></div>
-        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Signer-friendly&#10;WOTS+C chains of length 4: cheap key generation and signing, and the fewest hashes to verify (a zkVM). Every lifetime is proved in Lean.&#10;&#10;# Compact&#10;Smaller signatures, for the EVM: after Glamsterdam (EIP-7976) a transaction pays at least 64 gas per calldata byte, so bytes cost more than hashes. WOTS+C chains of length 16, taller FORS trees, a taller top layer (uniform) or a taller tree (pruning). Keccak-256 only. Key generation and signing are heavier: up to 6 min and about 1 min on a Ledger for a uniform key. Its lifetimes are estimates from the cover attack, not proved in Lean yet.">i</span></span>
+        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing. Not proved in Lean yet.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-var" data-key="variant"><button type="button" role="radio" data-val="signer">Signer-friendly</button><button type="button" role="radio" data-val="compact">Compact</button></div>
       </div>
       <div class="scroll">
@@ -355,7 +355,10 @@ footer .versions a + a { margin-left: 0; }
           <tr><th><i>k</i></th><td data-f="k">&hellip;</td></tr>
           <tr><th><i>a</i></th><td data-f="a">&hellip;</td></tr>
           <tr><th>FTS</th><td data-f="fts">FORS</td></tr>
-          <tr><th>OTS</th><td>WOTS+C<span class="info" id="ots-tip" tabindex="0" role="button" aria-label="More information" data-tip="v&#160;=&#160;64 chains of length w&#160;=&#160;4, target sum T&#160;=&#160;128">i</span></td></tr>
+          <tr><th>OTS</th><td>WOTS+C<span class="info" id="ots-tip" tabindex="0" role="button" aria-label="More information" data-tip="v chains of length w, target sum T">i</span></td></tr>
+          <tr><th><i>v</i></th><td data-f="wv">&hellip;</td></tr>
+          <tr><th><i>w</i></th><td data-f="ww">&hellip;</td></tr>
+          <tr><th><i>T</i></th><td data-f="wt">&hellip;</td></tr>
         </tbody>
         <tbody class="out">
           <tr><th>Size</th><td data-f="size">&hellip;</td></tr>
@@ -1193,8 +1196,9 @@ footer .versions a + a { margin-left: 0; }
     set('fts', 'FORS' + (main.pow ? ' + ' + main.pow + '-bit PoW' + info('Proof of work: the verifier also checks that ' + main.pow +
       ' bits of the digest are zero. The signer grinds its randomizer for it (' + pow2t(main.pow) + ' attempts, one hash each), and so must a forger: ' +
       main.pow + ' bits of security that cost no signature byte.') : ''));
-    document.getElementById('ots-tip').setAttribute('data-tip', 'v\u00a0=\u00a0' + main.wots.v + ' chains of length w\u00a0=\u00a0' + main.wots.len +
-      ', target sum T\u00a0=\u00a0' + main.wots.t + ' (about ' + comma(main.wots.tries) + ' counter tries per signature)');
+    set('wv', String(main.wots.v));
+    set('ww', String(main.wots.len));
+    set('wt', main.wots.t + info('Target sum: about ' + comma(main.wots.tries) + ' counter tries per signature'));
     set('size', comma(main.size) + ' bytes');
     // the EVM after Glamsterdam: what a transaction carrying the signature pays at least (the calldata floor), and
     // the signature's share once the transaction is over the floor

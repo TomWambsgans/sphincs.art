@@ -24,9 +24,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 244318209,
    "sign": {
@@ -64,9 +64,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 59673,
    "sign": {
@@ -104,9 +104,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 238613,
    "sign": {
@@ -144,9 +144,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 954385,
    "sign": {
@@ -184,9 +184,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 1908751,
    "sign": {
@@ -224,9 +224,9 @@
    "verify_calls": 353,
    "gas": {
     "floor": 381848,
-    "above": 158539,
+    "above": 143371,
     "execution": 52811,
-    "threshold": 223309
+    "threshold": 223477
    },
    "keygen": 3817485,
    "sign": {
@@ -266,9 +266,9 @@
    "verify_calls": 414,
    "gas": {
     "floor": 441240,
-    "above": 186368,
+    "above": 171248,
     "execution": 65840,
-    "threshold": 254872
+    "threshold": 254992
    },
    "keygen": 238593,
    "sign": {
@@ -306,9 +306,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 977272833,
    "sign": {
@@ -346,9 +346,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 59677,
    "sign": {
@@ -386,9 +386,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 238617,
    "sign": {
@@ -426,9 +426,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 954389,
    "sign": {
@@ -466,9 +466,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 1908755,
    "sign": {
@@ -506,9 +506,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 3817489,
    "sign": {
@@ -546,9 +546,9 @@
    "verify_calls": 355,
    "gas": {
     "floor": 383896,
-    "above": 159293,
+    "above": 144125,
     "execution": 53053,
-    "threshold": 224603
+    "threshold": 224771
    },
    "keygen": 244318213,
    "sign": {
@@ -588,9 +588,9 @@
    "verify_calls": 454,
    "gas": {
     "floor": 482200,
-    "above": 201966,
+    "above": 186846,
     "execution": 71222,
-    "threshold": 280234
+    "threshold": 280354
    },
    "keygen": 238593,
    "sign": {
@@ -628,9 +628,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 3909091329,
    "sign": {
@@ -668,9 +668,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 59681,
    "sign": {
@@ -708,9 +708,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 238621,
    "sign": {
@@ -748,9 +748,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 954393,
    "sign": {
@@ -788,9 +788,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 1908759,
    "sign": {
@@ -828,9 +828,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 3817493,
    "sign": {
@@ -868,9 +868,9 @@
    "verify_calls": 357,
    "gas": {
     "floor": 385944,
-    "above": 160105,
+    "above": 144937,
     "execution": 53365,
-    "threshold": 225839
+    "threshold": 226007
    },
    "keygen": 244318217,
    "sign": {
@@ -910,9 +910,9 @@
    "verify_calls": 489,
    "gas": {
     "floor": 517016,
-    "above": 216898,
+    "above": 201778,
     "execution": 77486,
-    "threshold": 300118
+    "threshold": 300238
    },
    "keygen": 238593,
    "sign": {
@@ -950,9 +950,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 15636365313,
    "sign": {
@@ -990,9 +990,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 59685,
    "sign": {
@@ -1030,9 +1030,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 238625,
    "sign": {
@@ -1070,9 +1070,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 954397,
    "sign": {
@@ -1110,9 +1110,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 1908763,
    "sign": {
@@ -1150,9 +1150,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 3817497,
    "sign": {
@@ -1190,9 +1190,9 @@
    "verify_calls": 359,
    "gas": {
     "floor": 387992,
-    "above": 160841,
+    "above": 145673,
     "execution": 53589,
-    "threshold": 227151
+    "threshold": 227319
    },
    "keygen": 244318221,
    "sign": {
@@ -1232,9 +1232,9 @@
    "verify_calls": 491,
    "gas": {
     "floor": 519064,
-    "above": 217622,
+    "above": 202502,
     "execution": 77698,
-    "threshold": 301442
+    "threshold": 301562
    },
    "keygen": 238593,
    "sign": {
@@ -1272,9 +1272,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 62545461249,
    "sign": {
@@ -1312,9 +1312,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 59689,
    "sign": {
@@ -1352,9 +1352,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 238629,
    "sign": {
@@ -1392,9 +1392,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 954401,
    "sign": {
@@ -1432,9 +1432,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 1908767,
    "sign": {
@@ -1472,9 +1472,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 3817501,
    "sign": {
@@ -1512,9 +1512,9 @@
    "verify_calls": 361,
    "gas": {
     "floor": 390040,
-    "above": 161607,
+    "above": 146439,
     "execution": 53843,
-    "threshold": 228433
+    "threshold": 228601
    },
    "keygen": 244318225,
    "sign": {
@@ -1554,9 +1554,9 @@
    "verify_calls": 493,
    "gas": {
     "floor": 521112,
-    "above": 218353,
+    "above": 203233,
     "execution": 77917,
-    "threshold": 302759
+    "threshold": 302879
    },
    "keygen": 238593,
    "sign": {
@@ -4344,9 +4344,9 @@
    "verify_calls": 387,
    "gas": {
     "floor": 267160,
-    "above": 125191,
+    "above": 110023,
     "execution": 48051,
-    "threshold": 141969
+    "threshold": 142137
    },
    "keygen": 2105540609,
    "sign": {
@@ -4384,9 +4384,9 @@
    "verify_calls": 387,
    "gas": {
     "floor": 267160,
-    "above": 125191,
+    "above": 110023,
     "execution": 48051,
-    "threshold": 141969
+    "threshold": 142137
    },
    "keygen": 2056213,
    "sign": {
@@ -4424,9 +4424,9 @@
    "verify_calls": 387,
    "gas": {
     "floor": 267160,
-    "above": 125191,
+    "above": 110023,
     "execution": 48051,
-    "threshold": 141969
+    "threshold": 142137
    },
    "keygen": 526385157,
    "sign": {
@@ -4466,9 +4466,9 @@
    "verify_calls": 727,
    "gas": {
     "floor": 310168,
-    "above": 170581,
+    "above": 155461,
     "execution": 82725,
-    "threshold": 139587
+    "threshold": 139707
    },
    "keygen": 514049,
    "sign": {
@@ -4506,9 +4506,9 @@
    "verify_calls": 389,
    "gas": {
     "floor": 269208,
-    "above": 126012,
+    "above": 110844,
     "execution": 48360,
-    "threshold": 143196
+    "threshold": 143364
    },
    "keygen": 8422162433,
    "sign": {
@@ -4546,9 +4546,9 @@
    "verify_calls": 389,
    "gas": {
     "floor": 269208,
-    "above": 126012,
+    "above": 110844,
     "execution": 48360,
-    "threshold": 143196
+    "threshold": 143364
    },
    "keygen": 2056217,
    "sign": {
@@ -4586,9 +4586,9 @@
    "verify_calls": 389,
    "gas": {
     "floor": 269208,
-    "above": 126012,
+    "above": 110844,
     "execution": 48360,
-    "threshold": 143196
+    "threshold": 143364
    },
    "keygen": 526385161,
    "sign": {
@@ -4628,9 +4628,9 @@
    "verify_calls": 729,
    "gas": {
     "floor": 312216,
-    "above": 171733,
+    "above": 156613,
     "execution": 83365,
-    "threshold": 140483
+    "threshold": 140603
    },
    "keygen": 2056193,
    "sign": {
@@ -4668,9 +4668,9 @@
    "verify_calls": 391,
    "gas": {
     "floor": 271256,
-    "above": 126961,
+    "above": 111793,
     "execution": 48809,
-    "threshold": 144295
+    "threshold": 144463
    },
    "keygen": 33688649729,
    "sign": {
@@ -4708,9 +4708,9 @@
    "verify_calls": 391,
    "gas": {
     "floor": 271256,
-    "above": 126961,
+    "above": 111793,
     "execution": 48809,
-    "threshold": 144295
+    "threshold": 144463
    },
    "keygen": 2056221,
    "sign": {
@@ -4748,9 +4748,9 @@
    "verify_calls": 391,
    "gas": {
     "floor": 271256,
-    "above": 126961,
+    "above": 111793,
     "execution": 48809,
-    "threshold": 144295
+    "threshold": 144463
    },
    "keygen": 526385165,
    "sign": {
@@ -4790,9 +4790,9 @@
    "verify_calls": 753,
    "gas": {
     "floor": 336792,
-    "above": 181253,
+    "above": 166133,
     "execution": 86765,
-    "threshold": 155539
+    "threshold": 155659
    },
    "keygen": 2056193,
    "sign": {
@@ -4830,9 +4830,9 @@
    "verify_calls": 393,
    "gas": {
     "floor": 273304,
-    "above": 127646,
+    "above": 112478,
     "execution": 48982,
-    "threshold": 145658
+    "threshold": 145826
    },
    "keygen": 134754598913,
    "sign": {
@@ -4870,9 +4870,9 @@
    "verify_calls": 393,
    "gas": {
     "floor": 273304,
-    "above": 127646,
+    "above": 112478,
     "execution": 48982,
-    "threshold": 145658
+    "threshold": 145826
    },
    "keygen": 2056225,
    "sign": {
@@ -4910,9 +4910,9 @@
    "verify_calls": 393,
    "gas": {
     "floor": 273304,
-    "above": 127646,
+    "above": 112478,
     "execution": 48982,
-    "threshold": 145658
+    "threshold": 145826
    },
    "keygen": 526385169,
    "sign": {
@@ -4952,9 +4952,9 @@
    "verify_calls": 777,
    "gas": {
     "floor": 361368,
-    "above": 190781,
+    "above": 175661,
     "execution": 90161,
-    "threshold": 170587
+    "threshold": 170707
    },
    "keygen": 2056193,
    "sign": {
@@ -4992,9 +4992,9 @@
    "verify_calls": 435,
    "gas": {
     "floor": 316312,
-    "above": 144364,
+    "above": 129196,
     "execution": 54972,
-    "threshold": 171948
+    "threshold": 172116
    },
    "keygen": 134754598913,
    "sign": {
@@ -5032,9 +5032,9 @@
    "verify_calls": 435,
    "gas": {
     "floor": 316312,
-    "above": 144364,
+    "above": 129196,
     "execution": 54972,
-    "threshold": 171948
+    "threshold": 172116
    },
    "keygen": 2056225,
    "sign": {
@@ -5072,9 +5072,9 @@
    "verify_calls": 435,
    "gas": {
     "floor": 316312,
-    "above": 144364,
+    "above": 129196,
     "execution": 54972,
-    "threshold": 171948
+    "threshold": 172116
    },
    "keygen": 526385169,
    "sign": {
@@ -5114,9 +5114,9 @@
    "verify_calls": 826,
    "gas": {
     "floor": 410520,
-    "above": 209988,
+    "above": 194868,
     "execution": 97116,
-    "threshold": 200532
+    "threshold": 200652
    },
    "keygen": 2056193,
    "sign": {

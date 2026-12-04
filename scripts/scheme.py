@@ -140,25 +140,26 @@ COMPACT_MARGIN = 1.2
 # least 64 gas per calldata byte (the floor of EIP-7976), else 16 gas per non-zero byte, 4 per zero byte, and its
 # execution. The execution of one verification is measured: evm/gas.json, the gas of a call to the verifier of
 # each configuration (inline assembly, generated and tested by evm/gen.py, run with Foundry). The calldata is the
-# ABI-encoded call verify(pk, m, sig): 132 bytes, then the signature padded to 32 bytes; about 61 of its bytes
-# are zero, and 1 in 256 of the signature's.
+# ABI-encoded call verify(pk, m, sig): 132 bytes, then the signature padded to 32 bytes. Its zero bytes: 61 in
+# the offset and the length, the padding, the two high bytes of each WOTS+C counter, and 1 in 256 of the rest.
 GAS_BASE, GAS_FLOOR_BYTE, GAS_BYTE, GAS_ZERO_BYTE = 15_000, 64, 16, 4
 
 
-def evm_gas(var, L, shape, nbytes, calls):
-    """What a signature costs on the EVM: `floor`, the least a transaction carrying it pays; `execution`, of one
-    verification (measured); `above`, its share of a transaction over the floor; `threshold`, the execution the
-    rest of the transaction may add before the floor stops applying."""
+def evm_gas(var, L, shape, nbytes, calls, d):
+    """What a signature of `d` layers costs on the EVM: `floor`, the least a transaction carrying it pays (base
+    included); `execution`, of one verification (measured); `above`, what it adds to a transaction over the
+    floor (its calldata and its verification, no base); `threshold`, the execution the rest of the transaction
+    may add before the floor stops applying."""
     import json
     name = var.name.capitalize() + ("P" if shape == "pruned" else "U") + str(L)
     measured = json.load(open(os.path.join(HERE, "..", "evm", "gas.json")))["verifiers"][name]
     calldata = 132 + -(-nbytes // 32) * 32
     assert (measured["signature_bytes"], measured["calldata_bytes"], measured["hash_calls"]) == (nbytes, calldata, calls), name
-    zeros = 61 + nbytes // 256
+    zeros = 61 + (calldata - 132 - nbytes) + 2 * d + (nbytes - 4 * d) // 256
     execution = measured["execution_gas"]
     floor = GAS_BASE + GAS_FLOOR_BYTE * calldata
-    above = GAS_BASE + GAS_BYTE * (calldata - zeros) + GAS_ZERO_BYTE * zeros + execution
-    return dict(floor=floor, above=above, execution=execution, threshold=floor - above)
+    above = GAS_BYTE * (calldata - zeros) + GAS_ZERO_BYTE * zeros + execution
+    return dict(floor=floor, above=above, execution=execution, threshold=floor - GAS_BASE - above)
 
 
 def layers(h, shape):
@@ -490,7 +491,7 @@ def site_data():
                     base, grind, tree = C.sign(h, shape, b, kib * 1024)
                     signs[str(kib)] = round(base + tree)
                 nbytes, calls = size(h, shape, ka, var, lay), C.verify_calls(h, shape)
-                gas = evm_gas(var, L, shape, nbytes, calls) if H.name == "Keccak-256" else None
+                gas = evm_gas(var, L, shape, nbytes, calls, len(lay)) if H.name == "Keccak-256" else None
                 out["configs"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b,
                                            layers=list(lay), k=ka[0], a=ka[1], pow=g,
                                            wots=dict(v=var.v, len=var.q, t=var.t, tries=round(1 / var.alpha)),
