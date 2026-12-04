@@ -478,10 +478,14 @@ def proved(L, h, shape, b):
 MARGIN = 1.2
 
 
+# The parameter sets whose limits are theorems of formal/sphincs/FORS/Main.lean.
+PROVED_SETS = ("signer", "compact")
+
+
 def certificate_set(var):
     """The name of a parameter set in the certificate generator (the `pset` of vc.lifetime, a key of vc.PSETS):
-    "signer" and "compact" at 127 bits and, by assumption, as its tables for the other levels are not written
-    yet, "signer159", "compact159", "signer191", "compact191". None while the generator does not have the set."""
+    "signer" and "compact" at 127 bits, "signer159", "compact159", "signer191", "compact191" at the other levels.
+    None if the generator does not have the set."""
     name = var.name + ("" if var.level == 127 else str(var.level))
     return name if name in vc.PSETS else None
 
@@ -500,9 +504,11 @@ def estimate(attack):
 
 def limits(var, h, shape, b, ka):
     """The lifetimes of a configuration: `lifetime`, at the level of its parameter set, and `attack`, the cover
-    attack's there; `lifetime100`, at the second target of the level (SECONDARY: 100 bits at 127). A limit
-    pinned in the certificate generator is proved in Lean; one that is not is estimated (`estimate`), and
-    flagged: `estimate` for the lifetime, `secondary_estimate` for the one at the second target."""
+    attack's there; `lifetime100`, at the second target of the level (SECONDARY: 100 bits at 127). The flags
+    `estimate` (for the lifetime) and `secondary_estimate` (for the one at the second target) say how a limit is
+    known: False, proved in Lean (a limit pinned in the certificate generator, of a set of PROVED_SETS);
+    "certified", pinned in the generator, which certifies it, with no Lean theorem yet; True, not pinned and
+    estimated from the cover attack."""
     (k, a), pset, second = ka, certificate_set(var), SECONDARY[var.level]
     lifetime = attack = lifetime2 = None
     if pset:
@@ -510,8 +516,9 @@ def limits(var, h, shape, b, ka):
         lifetime2 = vc.lifetime_bits(h, shape, b, k, a, bits=second, pset=pset)
     if attack is None:
         attack = cover_attack(var, h, shape, b, ka, var.level)
+    pinned = False if pset in PROVED_SETS else "certified"
     out = dict(lifetime=lifetime, attack=attack, lifetime100=lifetime2,
-               estimate=lifetime is None, secondary_estimate=lifetime2 is None)
+               estimate=lifetime is None or pinned, secondary_estimate=lifetime2 is None or pinned)
     if lifetime is None:
         out["lifetime"] = estimate(attack)
     if lifetime2 is None:

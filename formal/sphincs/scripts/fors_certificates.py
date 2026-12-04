@@ -10,6 +10,18 @@ uniform keys of the lifetimes 2^24 and 2^26, both at H = 24: 19 and 23 trees of 
 `scripts/scheme.py`). The compact set has 20 configurations (COMPACT_PARAMS, COMPACT_BITS): pruned keys of 13 or 16
 trees of height 13, layered keys of 13 to 21 trees of height 11.
 
+These two sets are at the level of 127 bits: hash values of n = 16 bytes, digests of D = 128 bits, the target
+q / 2^127. Four more sets are at the levels of 159 bits (n = 20: `signer159`, 80 chains of length 4, and `compact159`,
+40 chains of length 16) and of 191 bits (n = 24: `signer191`, 96 chains, and `compact191`, 48 chains), with one chain
+start per derivation and their own FORS shapes (LEVEL_PRUNED, LEVEL_UNIFORM: 19 and 20 configurations per level,
+`.build/levels/DECISIONS.md`). Their certificates are checked by the same checkers with the digest size D = 8 n and
+the chain bound v as parameters (FORS/Checkers/Levels.lean, FORS/Certificates/BuildLevels.lean: `checkRateD 160`,
+`checkSmallFD 160 80`, ...); their limits are pinned in LEVEL_PARAMS, and in LEVEL_BITS at the secondary target of the
+level (127 bits at the level of 159, 159 bits at the level of 191: the small route alone, at larger limits). They
+are written under FORS/Certificates/L159, L159/Compact, L191, L191/Compact and in FORS/Lifetimes159.lean,
+LifetimesCompact159.lean, Lifetimes191.lean, LifetimesCompact191.lean (secondary targets: Bits127/, Bits159/ and
+Lifetimes159_127.lean, LifetimesCompact159_127.lean, Lifetimes191_159.lean, LifetimesCompact191_159.lean).
+
 Usage (from formal/sphincs; needs numpy and scipy, for the float searches that choose the parameters):
     python3 scripts/fors_certificates.py regen [ROOT] [--jobs N]  # every generated file: H*.lean, H*SW.lean,
                                                                   # Lifetimes.lean, Bits100/H*.lean, Lifetimes100.lean,
@@ -22,12 +34,18 @@ Usage (from formal/sphincs; needs numpy and scipy, for the float searches that c
                                                                 # and their modules (H*/, H*SW/: write_layout)
     python3 scripts/fors_certificates.py emit-lifetimes [ROOT]  # and FORS/Lifetimes.lean
     python3 scripts/fors_certificates.py emit-bits BITS [ROOT]  # FORS/Certificates/BitsBITS/H*.lean, LifetimesBITS.lean
-(emit, emit-lifetimes, emit-bits and regen write the files of both parameter sets, or of one with `--set signer` or
- `--set compact`; check, maxn and maxn-bits work in the signer-friendly set unless `--set compact` is given, with
+(emit, emit-lifetimes, emit-bits and regen write the files of every parameter set, or of one with `--set NAME`
+ (signer, compact, signer159, compact159, signer191, compact191) or of the sets of one level with `--level L` (127,
+ 159, 191); check, maxn and maxn-bits work in the signer-friendly set at 127 bits unless `--set NAME` is given, with
  K A then. They run in parallel tasks, --jobs N, default every core, the same files as
  --jobs 1; the float searches' choices are cached in scripts/.fors_cache.json, FORS_CERT_CACHE= to turn it off;
  the SW chain of SW_LAYERED is replayed from scripts/sw_chains.json and searched again only if it fails.)
     python3 scripts/fors_certificates.py maxn H SHAPE B N0 [STEP LXLO LXHI [K A]]   # search the largest N above N0
+    python3 scripts/fors_certificates.py limits [--level L | --set NAME] [H SHAPE B K A]   # the limits (N, lx) of the
+                                                                # configurations of the higher levels (limit_search,
+                                                                # in parallel), printed as the lines of LEVEL_PARAMS
+    python3 scripts/fors_certificates.py limits-bits [--level L | --set NAME] [H SHAPE B K A]   # and at the secondary
+                                                                # target (the small route), as the lines of LEVEL_BITS
     python3 scripts/fors_certificates.py scan H SHAPE B N LX... # the terms of the small route at several lx
     python3 scripts/fors_certificates.py sw H K A N [LX] [--cover Opt|F]  # three routes (small, SW, large) of a layered key
     python3 scripts/fors_certificates.py sw-emit H K A N [LX] [--root ROOT]   # and write FORS/Certificates/H<H>SW.lean
@@ -39,7 +57,8 @@ Usage (from formal/sphincs; needs numpy and scipy, for the float searches that c
 SHAPE is `pruned` or `layered` (then B = H); K A default to 24 10. Then `lake build FORS.Lifetimes` (the kernel re-checks every
 certificate). `maxn` is a search: its result counts only once `check` accepts it and it is in PARAMS or LAYERED.
 
-For each parameter set (b, N, lx), with qh = floor(2^(128 + lx)):
+For each parameter set (b, N, lx), with qh = floor(2^(128 + lx)) (at the higher levels, read D for 128, D - 1 for
+127 and v (v - 1), v + 2, v for the constants 4032, 66, 64 of the small route):
   * a Poisson table at rate N/2^b + (2M - 1) qtop / (M denB 2^b), M = 2^(TOTAL - b), qtop the largest budget
     it serves (rate_of; checkPT, checkRate);
   * the small route at qh: an option at baseline rho/2^128 (checkOpt: one Chernoff factor, checkOptF, or the split
@@ -164,23 +183,57 @@ FK = 24             # k: the number of FORS trees (set_config)
 # The layer split of a layered key, top layer first (crates/sphincs `layered_heights`).
 SPLITS = {24: (10, 7, 7), 26: (10, 8, 8), 28: (10, 9, 9)}
 
-# The parameter sets (`scripts/scheme.py`, SIGNER and COMPACT). A set fixes the WOTS+C code, v chains of length w,
-# hence the hash calls of key generation per leaf of the top tree, `leaf` = v / 2 + v (w - 1) + 2 (the chain starts,
-# two per derivation, the chain steps, the leaf hash and its tree node), and the layers of its layered keys,
-# `splits` (top layer first). `signer`: 64 chains of length 4, the parameters every command works at unless told
-# otherwise; `compact`: 32 chains of length 16 (16 derivations, 480 chain steps). The configurations of a set and
-# their limits are below (`configs`, `configs_bits`); those of the compact set have other FORS shapes (k, a).
+# The parameter sets (`scripts/scheme.py`, SIGNER and COMPACT, and their counterparts at the higher levels). A set is
+# at a level: 127 bits with hash values of n = 16 bytes (`signer`, `compact`), 159 bits with n = 20 (`signer159`,
+# `compact159`) or 191 bits with n = 24 (`signer191`, `compact191`); the digest has D = 8 n bits and the target is
+# q / 2^(D - 1). A set fixes the WOTS+C code, `chains` = v chains of length `clen` = w (v log2(w) = D), hence the hash
+# calls of key generation per leaf of the top tree, `leaf` = v / s + v (w - 1) + 2 (the chain starts, s = 32 // n per
+# derivation: two at n = 16, one above; the chain steps, the leaf hash and its tree node), and the layers of its
+# layered keys, `splits` (top layer first, by height). `vbound` is the chain bound v of the small-route checks (a
+# codeword has at most v - 1 unit neighbours at one chain and v (v - 1) in all): 64 in the two sets at 127 bits, whose
+# checkers are written for it, the number of chains above. `signer`: 64 chains of length 4, the parameters every
+# command works at unless told otherwise; `compact`: 32 chains of length 16 (16 derivations, 480 chain steps). The
+# configurations of a set and their limits are below (`configs`, `configs_bits`).
 PSETS = {
-    'signer': dict(leaf=226, splits=SPLITS),
-    'compact': dict(leaf=498, splits={26: (10, 8, 8), 28: (12, 8, 8)}),
+    'signer': dict(level=127, family='signer', n=16, chains=64, clen=4, vbound=64, leaf=226, splits=SPLITS),
+    'compact': dict(level=127, family='compact', n=16, chains=32, clen=16, vbound=64, leaf=498,
+                    splits={26: (10, 8, 8), 28: (12, 8, 8)}),
+    'signer159': dict(level=159, family='signer', n=20, chains=80, clen=4, vbound=80, leaf=322,
+                      splits={24: (10, 7, 7), 26: (10, 8, 8), 28: (12, 8, 8)}),
+    'compact159': dict(level=159, family='compact', n=20, chains=40, clen=16, vbound=40, leaf=642,
+                       splits={26: (12, 7, 7), 28: (10, 6, 6, 6)}),
+    'signer191': dict(level=191, family='signer', n=24, chains=96, clen=4, vbound=96, leaf=386,
+                      splits={24: (10, 7, 7), 28: (12, 8, 8)}),
+    'compact191': dict(level=191, family='compact', n=24, chains=48, clen=16, vbound=48, leaf=770,
+                       splits={26: (12, 7, 7), 28: (10, 6, 6, 6)}),
 }
+for _p in PSETS.values():
+    assert _p['level'] == 8 * _p['n'] - 1 and _p['chains'] * int(math.log2(_p['clen'])) == 8 * _p['n']
+    assert _p['leaf'] == _p['chains'] // (32 // _p['n']) + _p['chains'] * (_p['clen'] - 1) + 2
+LEVELS = (127, 159, 191)
 PSET = 'signer'     # the parameter set (set_config)
+D = 128             # the digest size in bits, 8 n (set_config): budgets are in units of 2^D, the target is q / 2^(D - 1)
+VC = 64             # the chain bound of the small-route checks (set_config)
+
+def sets_of(level):
+    """the parameter sets of a level"""
+    return tuple(ps for ps in PSETS if PSETS[ps]['level'] == level)
+
+def level_of(pset): return PSETS[pset]['level']
+
+def family(pset): return PSETS[pset]['family']
+
+def slackOf(D):
+    """the exponent of the slack term (q + K + N) / 2^slackOf(D) of the checks (H0.slackOf, Checkers/Levels.lean):
+    200 at D = 128; at D = 192 the guesses of the seed and of SK.prf, 2 q / 2^256, do not fit under 2^-(D + 73)"""
+    return min(D + 72, 254)
 
 def set_config(h, shape='pruned', b=None, k=24, a=10, pset='signer'):
     """Select the height, the shape, the FORS shape (k, a) and the parameter set every function below works at."""
-    global TOTAL, KQ, LAYERED_TOP, SHAPE, FK, FA, P1, P2, PSET
+    global TOTAL, KQ, LAYERED_TOP, SHAPE, FK, FA, P1, P2, PSET, D, VC
     assert shape in ('pruned', 'layered') and pset in PSETS
     TOTAL, KQ, SHAPE, PSET = h, Fr(1, 2 ** h), shape, pset
+    D, VC = 8 * PSETS[pset]['n'], PSETS[pset]['vbound']
     LAYERED_TOP = PSETS[pset]['splits'][h][0] if shape == 'layered' else None
     FK, FA = k, a
     P1, P2 = moment_tables(a)
@@ -191,13 +244,13 @@ def num_layers():
 def kcredit(b):
     """Key generation, in hash calls: `leaf` per leaf of the kept subtree (32 + 64 * 3 + 2 = 226 for the signer-friendly
     set: its secrets, two chain starts per derivation, its chains, its leaf hash and its tree node; 498 for the
-    compact set), 2 per surrogate and 1 more (`keygenHashCost`); a layered key builds its top layer, with no
-    surrogate."""
+    compact set; 322 and 642 at n = 20, 386 and 770 at n = 24, one chain start per derivation: PSETS), 2 per
+    surrogate and 1 more (`keygenHashCost`); a layered key builds its top layer, with no surrogate."""
     leaf = PSETS[PSET]['leaf']
     if LAYERED_TOP is not None:
         return leaf * 2 ** LAYERED_TOP + 1
     return leaf * 2 ** b + 2 * (TOTAL - b) + 1
-def betaWQ(qb): return Fr(2 * (2 ** 128 - qb) + 1, 2 ** 256)
+def betaWQ(qb): return Fr(2 * (2 ** D - qb) + 1, 2 ** (2 * D))
 
 # ---------------- the moment tables ----------------
 
@@ -254,12 +307,12 @@ class PoisT:
 
 def scanMb(b): return 2 ** (TOTAL - b)
 def lmaxB(b, q): return 65 * ((q + 64 * scanMb(b) - 1) // (64 * scanMb(b))) + 2 ** 15
-def denB(b, q): return 2 ** 128 - (q + 2 ** 32 + (scanMb(b) - 1) * lmaxB(b, q))
-def fair_ok(b, q): return q + 2 ** 32 + (scanMb(b) - 1) * lmaxB(b, q) + (2 * scanMb(b) - 1) <= 2 ** 128
+def denB(b, q): return 2 ** D - (q + 2 ** 32 + (scanMb(b) - 1) * lmaxB(b, q))
+def fair_ok(b, q): return q + 2 ** 32 + (scanMb(b) - 1) * lmaxB(b, q) + (2 * scanMb(b) - 1) <= 2 ** D
 def rate_of(b, N, qtop): return Fr(N, 2 ** b) + Fr((2 * scanMb(b) - 1) * qtop, scanMb(b) * denB(b, qtop) * 2 ** b)
 
-def denHB(b, q): return 2 ** 128 - (q // 2 + (scanMb(b) - 1) * lmaxB(b, q))
-def fairH_ok(b, q): return q // 2 + (scanMb(b) - 1) * lmaxB(b, q) + (2 * scanMb(b) - 1) <= 2 ** 128
+def denHB(b, q): return 2 ** D - (q // 2 + (scanMb(b) - 1) * lmaxB(b, q))
+def fairH_ok(b, q): return q // 2 + (scanMb(b) - 1) * lmaxB(b, q) + (2 * scanMb(b) - 1) <= 2 ** D
 def rateH_of(b, N, qtop): return Fr(N + 1, 2 ** b) + Fr((2 * scanMb(b) - 1) * qtop, scanMb(b) * denHB(b, qtop) * 2 ** b)
 def checkRateH(b, N, qtop, t): return fairH_ok(b, qtop) and rateH_of(b, N, qtop) <= t.mu
 
@@ -349,13 +402,13 @@ def fill_opt(b, t, c1, th, s, cthr):
     o.A2 = rup((o.eC - 1 - th * c1) / c1 ** 2, 2 * 127 + PG)
     gs = [gBound(o, n) for n in range(n1 + 1)]
     hs = [hBound(o, n) for n in range(n1 + 1)]
-    o.gt = convexify([rup(x, PG + 127) for x in gs])
+    o.gt = convexify([rup(x, D + 63) for x in gs])
     o.ht = convexify([rup(x, PG + 64) for x in hs])
     o.Jg = max(o.gt[-1] - o.gt[-2], KQ - o.gt[-1], Fr(0))
     o.Jh = max(o.ht[-1] - o.ht[-2], o.eC - 1 - o.ht[-1], Fr(0))
-    o.Eg = rup(tailSum(t, o.gt, o.Jg), PG + 127 + 2 * b)
+    o.Eg = rup(tailSum(t, o.gt, o.Jg), D + 63 + 2 * b)
     o.Ee = rup(tailSum(t, o.ht, o.Jh), PG + 2 * b)
-    o.B = rup(optB(b, t, o), PG + 127)
+    o.B = rup(optB(b, t, o), D + 63)
     return o
 
 class FModel:
@@ -365,8 +418,8 @@ class FModel:
         n1 = t.n1
         self.ps = [math.exp(-self.mu + n * math.log(self.mu) - math.lgamma(n + 1)) if n > 0 else math.exp(-self.mu)
                    for n in range(n1 + 1)]
-        self.m1 = [2.0 ** (127 - TOTAL) * float(P1[n]) ** FK for n in range(n1 + 1)]
-        self.m2 = [2.0 ** (2 * (127 - TOTAL)) * float(P2[n]) ** FK for n in range(n1 + 1)]
+        self.m1 = [2.0 ** (D - 1 - TOTAL) * float(P1[n]) ** FK for n in range(n1 + 1)]
+        self.m2 = [2.0 ** (2 * (D - 1 - TOTAL)) * float(P2[n]) ** FK for n in range(n1 + 1)]
     def H(self, L, c1, th, c):
         A = (math.exp(th * c1) - 1 - th * c1) / c1 ** 2
         eh = sum(p * min(a, b2 / (4 * c1)) for p, a, b2 in zip(self.ps, self.m1, self.m2))
@@ -421,7 +474,7 @@ def dyadic(x, bits=24):
 
 def make_optF(b, t, fm, cthr):
     """an option of one Chernoff factor at the exact threshold cthr (absolute units)"""
-    key = cache_key('optF', search_tag(FModel, make_optF, dyadic), TOTAL, FK, FA, b, tab_key(t), Fr(cthr))
+    key = cache_key('optF', search_tag(FModel, make_optF, dyadic), D, TOTAL, FK, FA, b, tab_key(t), Fr(cthr))
     v = cache_get(key)
     if v is not None:
         o = fill_opt(b, t, s_fr(v['c1']), s_fr(v['th']), v['s'], cthr)
@@ -433,9 +486,9 @@ def make_optF(b, t, fm, cthr):
 
 def make_optF_search(b, t, fm, cthr):
     L = 2 ** b
-    H, c1s, ths = fm.best(L, float(cthr * 2 ** 127))
-    c1 = dyadic(c1s, 24) * Fr(1, 2 ** 127)
-    th = dyadic(ths, 24) * 2 ** 127
+    H, c1s, ths = fm.best(L, float(cthr * 2 ** (D - 1)))
+    c1 = dyadic(c1s, 24) * Fr(1, 2 ** (D - 1))
+    th = dyadic(ths, 24) * 2 ** (D - 1)
     u = float(th * c1)
     s = max(0, math.ceil(math.log2(u + 1e-300)) + 12)
     o = fill_opt(b, t, c1, th, s, cthr)
@@ -533,15 +586,15 @@ def fill_optJ(b, t, c1, ths, s, cthr, nb, nx, T=TCL):
     def gEntry(n):
         if n ** k * c1d <= c1n * 2 ** E: return 0
         if n in o.nx:
-            return cdiv(2 ** 191 * lawSumN(k, a, n, T, lambda Y: max(0, Y * c1d - c1n * 2 ** E)), (2 ** a) ** (n * k) * (2 ** E * c1d))
-        return min(cdiv(p1N(a, n) ** k * 2 ** 191, 2 ** (H + 128 * k)),
-                   cdiv(p2N(a, n) ** k * c1d * 2 ** 191, 2 ** (2 * H + 128 * k) * 4 * c1n))
+            return cdiv(2 ** (D + 63) * lawSumN(k, a, n, T, lambda Y: max(0, Y * c1d - c1n * 2 ** E)), (2 ** a) ** (n * k) * (2 ** E * c1d))
+        return min(cdiv(p1N(a, n) ** k * 2 ** (D + 63), 2 ** (H + 128 * k)),
+                   cdiv(p2N(a, n) ** k * c1d * 2 ** (D + 63), 2 ** (2 * H + 128 * k) * 4 * c1n))
     def lawEN(n, th, cap):
         return cdiv(2 ** 128 * lawSumN(k, a, n, T, lambda Y: expAtN(th, cap, E, Y, s, P)), (2 ** a) ** (n * k) * 2 ** P)
     gk = tabJ(n1, gEntry)
-    o.gt = [Fr(x, 2 ** 191) for x in gk]
+    o.gt = [Fr(x, 2 ** (D + 63)) for x in gk]
     o.Jg = leafJ(n1, o.gt, Fr(1, 2 ** H))
-    o.Eg = rup(tailSum(t, o.gt, o.Jg), 64 + 127 + 2 * b)
+    o.Eg = rup(tailSum(t, o.gt, o.Jg), D + 63 + 2 * b)
     o.at, o.Ja, o.Ea, o.ht, o.Jh, o.Eh = [], [], [], [], [], []
     for j in range(m + 1):
         th, cap = o.th[j], capQ(o, j)
@@ -567,7 +620,7 @@ def fill_optJ(b, t, c1, ths, s, cthr, nb, nx, T=TCL):
         Jh = leafJ(n1, ht, Fr(eH, 2 ** P) - 1)
         o.at.append(at); o.Ja.append(Ja); o.Ea.append(rup(tailSum(t, at, Ja), 64 + 2 * b))
         o.ht.append(ht); o.Jh.append(Jh); o.Eh.append(rup(tailSum(t, ht, Jh), 64 + 2 * b))
-    o.B = rup(optBJ(b, t, o), 64 + 127)
+    o.B = rup(optBJ(b, t, o), D + 63)
     return o
 
 def optBJ(b, t, o):
@@ -665,7 +718,7 @@ class JModel:
         # the float model stops where the Poisson weights vanish (the tables are convexified from the left)
         n1 = max([n for n in range(t.n1 + 1) if ps[n] > 1e-60 * max(ps)] + [min(t.n1, nb + NX_LEN + 1)])
         self.ps = np.array(ps[:n1 + 1])
-        sc = 2.0 ** 127
+        sc = 2.0 ** (D - 1)
         self.m1 = np.array([sc * 2.0 ** -H * float(P1[n]) ** k for n in range(n1 + 1)])
         self.m2 = np.array([(sc * 2.0 ** -H) ** 2 * float(P2[n]) ** k for n in range(n1 + 1)])
         self.U = np.array([sc * float(Uq(n)) for n in range(n1 + 1)])
@@ -738,7 +791,7 @@ def make_optJ(b, t, cthr, seeds=()):
     """the best option of the split by big indices at the threshold cthr, None if none is found; seeds: float
     parameters (c1, th) of one Chernoff factor in units 2^-127, 2^127 (FModel.best)"""
     key = cache_key('optJ', search_tag(JModel, make_optJ, conv_np, class_law_f, nb_of, Uq, dyadic, M_TERMS, TCL, NX_LEN),
-                    TOTAL, FK, FA, b, tab_key(t), Fr(cthr), tuple(tuple(x) for x in seeds))
+                    D, TOTAL, FK, FA, b, tab_key(t), Fr(cthr), tuple(tuple(x) for x in seeds))
     v = cache_get(key)
     if v is not None:
         if v == 'none': return None
@@ -750,7 +803,7 @@ def make_optJ(b, t, cthr, seeds=()):
 
 def make_optJ_search(b, t, cthr, seeds=()):
     L = 2 ** b
-    c = float(cthr * 2 ** 127)
+    c = float(cthr * 2 ** (D - 1))
     best = None
     nb0 = nb_of(cthr)
     for nb in (nb0 - 1, nb0):
@@ -761,9 +814,9 @@ def make_optJ_search(b, t, cthr, seeds=()):
         jm = _JM[key]
         val, c1s, ths = jm.best(L, c, seeds)
         if not val < 1e299: continue
-        c1 = dyadic(c1s, 24) * Fr(1, 2 ** 127)
-        while Uq(nb) > c1: c1 += Fr(1, 2 ** 127) * Fr(2) ** (math.floor(math.log2(c1s)) - 24)
-        thq = [dyadic(x, 24) * 2 ** 127 for x in ths]
+        c1 = dyadic(c1s, 24) * Fr(1, 2 ** (D - 1))
+        while Uq(nb) > c1: c1 += Fr(1, 2 ** (D - 1)) * Fr(2) ** (math.floor(math.log2(c1s)) - 24)
+        thq = [dyadic(x, 24) * 2 ** (D - 1) for x in ths]
         s = max(0, math.ceil(math.log2(float(max(thq) * c1) + 1e-300)) + 12)
         o = fill_optJ(b, t, c1, thq, s, cthr, nb, jm.nx)
         if okJ(b, t, o) and (best is None or o.B < best.B): best = o
@@ -795,9 +848,9 @@ def make_optN(b, t):
     """the near certificate of a table (buildOptN, Certificates/Build.lean)"""
     o = OptN()
     n1 = t.n1
-    o.nt = convexify([rup(x, PG + 127) for x in [nBound(n) for n in range(n1 + 1)]])
+    o.nt = convexify([rup(x, D + 63) for x in [nBound(n) for n in range(n1 + 1)]])
     o.Jn = max(o.nt[-1] - o.nt[-2], FK * KQ - o.nt[-1], Fr(0))
-    o.En = rup(tailSum(t, o.nt, o.Jn), PG + 127 + 2 * b)
+    o.En = rup(tailSum(t, o.nt, o.Jn), D + 63 + 2 * b)
     return o
 
 def checkOptN(t, o):
@@ -811,35 +864,35 @@ def checkOptN(t, o):
 # ---------------- the small route (SmallBudget/Closing.lean) ----------------
 
 def checkSmallF(b, N, qh, rho, cthr, B, c):
-    x = Fr(qh, 2 ** 128)
+    x = Fr(qh, 2 ** D)
     rate = Fr(N, 2 ** b * 2 ** FA)
-    conds = [Fr(3, 2) <= rho, rho <= 2, 1 + 4032 * (2 - rho) * x <= rho, 1 + 66 * x <= rho, 64 * x <= 1,
-             qh <= 2 ** 127, N <= 2 ** 70, cthr <= rho / 2 ** 128, 0 <= B, 0 <= c, rate <= rho - 1 - x]
+    conds = [Fr(3, 2) <= rho, rho <= 2, 1 + VC * (VC - 1) * (2 - rho) * x <= rho, 1 + (VC + 2) * x <= rho, VC * x <= 1,
+             qh <= 2 ** (D - 1), N <= 2 ** (slackOf(D) - D - 2), cthr <= rho / 2 ** D, 0 <= B, 0 <= c, rate <= rho - 1 - x]
     if not all(conds): return False
-    lhs = rho + 2 ** 128 * B + Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** 129) + (2 - rho + x + rate) * qh * c + Fr(1, 2 ** 60)
+    lhs = rho + 2 ** D * B + Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** (D + 1)) + (2 - rho + x + rate) * qh * c + Fr(1, 2 ** 60)
     return lhs <= 2
 
 def small_lhs(b, N, qh, rho, B, c):
-    x = Fr(qh, 2 ** 128)
+    x = Fr(qh, 2 ** D)
     rate = Fr(N, 2 ** b * 2 ** FA)
-    return rho + 2 ** 128 * B + Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** 129) + (2 - rho + x + rate) * qh * c + Fr(1, 2 ** 60)
+    return rho + 2 ** D * B + Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** (D + 1)) + (2 - rho + x + rate) * qh * c + Fr(1, 2 ** 60)
 
 def choose_rho(qh):
-    x = Fr(qh, 2 ** 128)
+    x = Fr(qh, 2 ** D)
     xf = float(x)
-    r = max(1.5, 2 - 1 / (1 + 4032 * xf), 1 + 66 * xf)
+    r = max(1.5, 2 - 1 / (1 + VC * (VC - 1) * xf), 1 + (VC + 2) * xf)
     rho = Fr(math.ceil(r * 2 ** 40), 2 ** 40)
-    while not (1 + 4032 * (2 - rho) * x <= rho and 1 + 66 * x <= rho and Fr(3, 2) <= rho):
+    while not (1 + VC * (VC - 1) * (2 - rho) * x <= rho and 1 + (VC + 2) * x <= rho and Fr(3, 2) <= rho):
         rho += Fr(1, 2 ** 40)
     return rho
 
 # ---------------- the large route (LargeBudget/Covers.lean) ----------------
 
 def entry_ok(b, N, o, qa, qb):
-    if not (2 * qb <= 2 ** 128): return False
+    if not (2 * qb <= 2 ** D): return False
     if not (o.cthr <= betaWQ(qb)): return False
-    lhs = qb * o.B + Fr(qb + kcredit(b) + N, 2 ** 200)
-    rhs = Fr(qa, 2 ** 128) ** 2 + Fr(kcredit(b), 2 ** 127)
+    lhs = qb * o.B + Fr(qb + kcredit(b) + N, 2 ** slackOf(D))
+    rhs = Fr(qa, 2 ** D) ** 2 + Fr(kcredit(b), 2 ** (D - 1))
     return lhs <= rhs
 
 GRID = 64
@@ -853,17 +906,18 @@ class Builder:
         if key not in self.opts:
             xg = Fr(2) ** Fr(key, GRID) if False else 2.0 ** (key / GRID)
             # the threshold betaWQ(qb) >= 2^-127 (1 - qb/2^128) > 2^-127 (1 - xg) for every qb <= xg 2^128
-            cthr = dyadic_down((1 - xg) * (1 - 1e-9), 40) * Fr(1, 2 ** 127)
+            cthr = dyadic_down((1 - xg) * (1 - 1e-9), 40) * Fr(1, 2 ** (D - 1))
             o, _ = (self.maker or make_opt)(self.b, self.t, self.fm, cthr)
             self.opts[key] = o
         return self.opts[key]
     def key_of(self, qb):
-        return math.ceil(math.log2(qb / 2.0 ** 128) * GRID)
+        return math.ceil(math.log2(qb / 2.0 ** D) * GRID)
     def ok(self, qa, qb):
-        if 2 * qb > 2 ** 128: return None
+        if 2 * qb > 2 ** D: return None
         k = self.key_of(qb)
         return k if entry_ok(self.b, self.N, self.opt_for(k), qa, qb) else None
-    def build(self, qstart, TOP=2 ** 127, maxint=400):
+    def build(self, qstart, TOP=None, maxint=400):
+        if TOP is None: TOP = 2 ** (D - 1)
         qa = qstart
         out = []
         while True:
@@ -905,23 +959,23 @@ def chainF(b, N, qtop, opts, last, entries):
 
 def segments(b, qh):
     """budget ranges of the covers: each has its own table (rate fixed by its top)"""
-    top = 2 ** 127 - 1 - kcredit(b)
+    top = 2 ** (D - 1) - 1 - kcredit(b)
     if b == TOTAL:
-        return [2 ** 127]
-    qlight = (64 * 2 ** 128 - 2 ** 60) // 257
-    return [q for q in (2 ** 124, qlight) if q > qh]
+        return [2 ** (D - 1)]
+    qlight = (64 * 2 ** D - 2 ** (D - 68)) // 257
+    return [q for q in (2 ** (D - 4), qlight) if q > qh]
 
 # ---------------- one parameter set ----------------
 
 def small_route(b, N, lx, verbose=True):
     """the small route at qh = floor(2^(128 + lx)): its table, rate, option and near certificate, None if
     checkSmallF fails"""
-    qh = int(2 ** (128 + lx))
+    qh = int(2 ** (D + lx))
     t = make_poisT(b, N, qh)
     assert checkPT(t) and checkRate(b, N, qh, t)
     fm = FModel(t)
     rho = choose_rho(qh)
-    cthr = rho / 2 ** 128
+    cthr = rho / 2 ** D
     o, _ = make_opt(b, t, fm, cthr)
     assert checkOpt(b, t, o)
     on = make_optN(b, t)
@@ -930,7 +984,7 @@ def small_route(b, N, lx, verbose=True):
     lhs = small_lhs(b, N, qh, rho, o.B, c)
     ok_small = checkSmallF(b, N, qh, rho, o.cthr, o.B, c)
     if verbose:
-        print('b %d N %d lx %s: rho %.6f 2^128B %.5f small lhs %.6f %s' % (b, N, lx, float(rho), float(2 ** 128 * o.B),
+        print('b %d N %d lx %s: rho %.6f 2^%dB %.5f small lhs %.6f %s' % (b, N, lx, float(rho), D, float(2 ** D * o.B),
               float(lhs), 'OK' if ok_small else 'FAIL'), flush=True)
     if not ok_small:
         return None
@@ -940,7 +994,7 @@ def cover_segs(b, qh, qstart):
     """the segments (qtop, heavy, qstart) of the large route from qstart: each starts where the previous one stops,
     so that they can be built independently (large_covers, regen)"""
     out = []
-    for qtop, hv in [(qtop, False) for qtop in segments(b, qh)] + ([] if b == TOTAL else [(2 ** 127, True)]):
+    for qtop, hv in [(qtop, False) for qtop in segments(b, qh)] + ([] if b == TOTAL else [(2 ** (D - 1), True)]):
         out.append((qtop, hv, qstart))
         qstart = qtop + 1
     return out
@@ -970,7 +1024,7 @@ def assemble_covers(b, segs, results):
         if cv is None: return None
         (heavy if hv else covers).append(cv)
         qstart = qtop + 1
-    return covers, heavy, 2 ** 127 <= qstart + kcredit(b)
+    return covers, heavy, 2 ** (D - 1) <= qstart + kcredit(b)
 
 def large_covers(b, N, qh, qstart, verbose=True, maker=None):
     """the large route's covers of every budget from qstart (segments above qh), None if a cover fails"""
@@ -1006,6 +1060,30 @@ def q(x):
 # The Lean file stores only the scalars of a table, an option and a near certificate: `poisOf`,
 # `buildOpt` and `buildOptN` (Certificates/Build.lean) rebuild the lists, as fill_poisT, fill_opt and make_optN do here.
 
+# The checkers and the builders at the current level. At 128-bit digests they are those of Checkers/Options.lean,
+# Checkers/Covers.lean and Certificates/Build.lean (`checkRate`, `buildOpt`, ...); above, the same names followed by `D`
+# and applied to the digest size (`checkRateD 160`, `buildOptD 160`, ...: Checkers/Levels.lean,
+# Certificates/BuildLevels.lean), the small-route checks also to the chain bound (`checkSmallFD 160 80`).
+LV_THM = {'checkOptF_build': 'checkOptF_buildD', 'checkOptB_build': 'checkOptBD_build',
+          'checkOptN_build': 'checkOptN_buildD', 'checkCoverW_of_pt': 'checkCoverWD_of_pt',
+          'checkCoverH_of_pt': 'checkCoverHD_of_pt'}
+
+def lv(name):
+    """a checker or a builder applied to the digest size"""
+    return name if D == 128 else '%sD %d' % (name, D)
+
+def lvv(name):
+    """a small-route check applied to the digest size and the chain bound"""
+    return name if D == 128 else '%sD %d %d' % (name, D, VC)
+
+def lvn(name):
+    """the bare name of a checker at the current level"""
+    return name if D == 128 else name + 'D'
+
+def lvt(name):
+    """a by-construction theorem of Build.lean or BuildLevels.lean"""
+    return name if D == 128 else LV_THM[name]
+
 OPT_FIELDS = ('c1', 'th', 'cthr', 's', 'eC', 'A2', 'gt', 'Jg', 'ht', 'Jh', 'Eg', 'Ee', 'B')
 
 def opt_sig(o):
@@ -1022,7 +1100,7 @@ def lean_opt(b, tab, t, o):
             q(o.c1), ', '.join(q(x) for x in o.th), q(o.cthr), o.s, o.nb, ', '.join(str(n) for n in o.nx), o.T, q(o.B))
     again = fill_opt(b, t, o.c1, o.th, o.s, o.cthr)
     assert all(getattr(again, f) == getattr(o, f) for f in OPT_FIELDS), 'the scalars do not rebuild the option'
-    return '.F (buildOpt %d %d %d %d %s\n    (%s) %s %d\n    (%s))' % (TOTAL, b, FK, FA, tab, q(o.c1), q(o.th), o.s, q(o.cthr))
+    return '.F (%s %d %d %d %d %s\n    (%s) %s %d\n    (%s))' % (lv('buildOpt'), TOTAL, b, FK, FA, tab, q(o.c1), q(o.th), o.s, q(o.cthr))
 
 def lean_opt_proof(o):
     """the proof of the check of an option: by construction (OptF) or evaluated (OptJ)"""
@@ -1031,7 +1109,7 @@ def lean_opt_proof(o):
 def lean_optN(b, tab, t, on):
     again = make_optN(b, t)
     assert (again.nt, again.Jn, again.En) == (on.nt, on.Jn, on.En), 'the table does not rebuild the near certificate'
-    return 'buildOptN %d %d %d %d %s' % (TOTAL, b, FK, FA, tab)
+    return '%s %d %d %d %d %s' % (lv('buildOptN'), TOTAL, b, FK, FA, tab)
 
 def lean_tab(t):
     again = fill_poisT(t.m, t.P, t.J, t.n1)
@@ -1054,19 +1132,27 @@ def tag_of(c):
     """The tag of a configuration in the Lean names and the module paths. Signer-friendly set: `h<h>_b<b>`, `h<h>_L`,
     `h<h>_Lk<k>` (a layered key with lighter FORS). Compact set, where a height and a shape come with several
     numbers of FORS trees: `c<h>_b<b>k<k>`, `c<h>_Lk<k>` (the trees are 13 high in a pruned key, 11 in a layered
-    one: check_tags)."""
-    if cset(c) == 'compact':
+    one: check_tags). The sets of the higher levels: `s<n>h<h>_b<b>k<k>`, `s<n>h<h>_Lk<k>` (signer-friendly) and
+    `c<n>h<h>_b<b>k<k>`, `c<n>h<h>_Lk<k>` (compact), n = 20 or 24 the bytes of a hash value."""
+    ps = cset(c)
+    if level_of(ps) != 127:
+        return '%s%dh%d_%s' % (family(ps)[0], PSETS[ps]['n'], c['h'],
+                               'Lk%d' % c['k'] if c['shape'] == 'layered' else 'b%dk%d' % (c['b'], c['k']))
+    if ps == 'compact':
         return 'c%d_%s' % (c['h'], 'Lk%d' % c['k'] if c['shape'] == 'layered' else 'b%dk%d' % (c['b'], c['k']))
     return 'h%d_%s' % (c['h'], ('Lk%d' % c['k'] if light(c) else 'L') if c['shape'] == 'layered' else 'b%d' % c['b'])
 
 def describe(c):
-    if cset(c) == 'compact':
+    ps = cset(c)
+    if ps != 'signer':
         fors = '%d FORS trees of height %d, %s signatures' % (c['k'], c['a'], format(c['N'], ','))
+        pre = 'compact' if ps == 'compact' else '%s at %d bits' % (
+            'compact' if family(ps) == 'compact' else 'signer-friendly', level_of(ps))
         if c['shape'] == 'layered':
-            return 'compact, height %d, layered (%s), %s' % (c['h'], ' + '.join(map(str, splits_of(c))), fors)
+            return '%s, height %d, layered (%s), %s' % (pre, c['h'], ' + '.join(map(str, splits_of(c))), fors)
         if c['b'] == c['h']:
-            return 'compact, height %d, full key, %s' % (c['h'], fors)
-        return 'compact, height %d, kept subtree height %d, %s' % (c['h'], c['b'], fors)
+            return '%s, height %d, full key, %s' % (pre, c['h'], fors)
+        return '%s, height %d, kept subtree height %d, %s' % (pre, c['h'], c['b'], fors)
     if c['shape'] == 'layered':
         return 'height %d, layered (%s)%s, %s signatures' % (c['h'], ' + '.join(map(str, splits_of(c))),
             ', %d FORS trees of height %d' % (c['k'], c['a']) if light(c) else '', format(c['N'], ','))
@@ -1100,10 +1186,43 @@ HEADER_REUSE = (" The layered key reuses the full key's\n"
                 'certificate and checks again only its cover chains, where its keygen credit enters.')
 assert HEADER_FIRST in HEADER and HEADER_REUSE in HEADER
 
+LEVEL_HEADER = '''import FORS.Certificates.BuildLevels
+
+/-! Certificates for the FORS lifetimes of the %(fam)s parameter set at %(level)d bits, total height %(h)d
+(hash values of %(n)d bytes: digests of %(D)d bits; WOTS+C of %(v)d chains of length %(w)d: key generation makes
+%(leaf)d hash calls per leaf, which the keygen credit `K` of the cover chains counts; generated by
+`scripts/fors_certificates.py`, checked by the kernel with `decide +kernel`, exact rational
+arithmetic, no `native_decide`). The checkers are those of `Checkers/Levels.lean` at `D = %(D)d` (and the chain
+bound `v = %(v)d` in the small route). For each configuration: a Poisson table, the small-route option at
+baseline `ρ / 2^%(D)d`, the near certificate and `checkSmallFD` at `qh ≈ 2^(%(D)d + lx)`, and a cover of
+every larger budget up to `2^%(D1)d` at the survival-weighted baseline. The tables, the options and the
+near certificates are rebuilt from their scalars (`poisOf`, `buildOptD`, `buildOptND`) and pass their
+checkers by construction (`checkPT_poisOf`, `checkOptBD_build`, `checkOptN_buildD`, `BuildLevels.lean`); an option
+of the split by big indices (`.J`) stores its scalars and its bound and is checked directly (`checkOptJD`);
+a cover is checked from its options and its table (`checkCoverWD_of_pt`). A layered key with the FORS of the full
+key of its height reuses that certificate and checks again only its cover chains, where its keygen credit
+enters. -/
+
+namespace FORS.Security.H0
+
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+-- one check at a time: with asynchronous elaboration the memory of the finished checks is kept
+set_option Elab.async false
+'''
+
+def level_words(pset, **kw):
+    """the words of a header of a set of a higher level"""
+    P = PSETS[pset]
+    return dict(fam='compact' if P['family'] == 'compact' else 'signer-friendly', level=P['level'], n=P['n'],
+                D=8 * P['n'], D1=8 * P['n'] - 1, v=P['chains'], w=P['clen'], leaf=P['leaf'], **kw)
+
 def header_of(pset, h):
     """the header of the certificates of one height of a parameter set"""
     if pset == 'signer':
         return HEADER % h
+    if level_of(pset) != 127:
+        return LEVEL_HEADER % level_words(pset, h=h)
     assert pset == 'compact'
     return HEADER.replace(HEADER_FIRST, 'Certificates for the FORS lifetimes of the compact parameter set at total height %%d '
                           '(WOTS+C of 32 chains of\nlength 16: key generation makes %d hash calls per leaf, which the '
@@ -1157,22 +1276,23 @@ def emit_one(out, c, full, middle=None):
         out.append('/-- Poisson table of the small route, %s. -/' % describe(c))
         out.append('def tab_%s : PoisT := %s\n' % (tag, lean_tab(c['t'])))
         out.append('theorem tab_%s_ok : checkPT tab_%s = true := checkPT_poisOf (by decide +kernel)\n' % (tag, tag))
-        out.append('theorem rate_%s_ok : checkRate %d %d %d %d tab_%s = true := by decide +kernel\n'
-                   % (tag, H, b, N, c['qh'], tag))
-        out.append('/-- The small-route option at baseline `ρ / 2^128`. -/')
+        out.append('theorem rate_%s_ok : %s %d %d %d %d tab_%s = true := by decide +kernel\n'
+                   % (tag, lv('checkRate'), H, b, N, c['qh'], tag))
+        out.append('/-- The small-route option at baseline `ρ / 2^%d`. -/' % D)
         out.append('def small_%s : Opt := %s\n' % (tag, lean_opt(b, 'tab_' + tag, c['t'], c['o'])))
-        out.append('theorem small_%s_ok : checkOpt %d %d %d %d tab_%s small_%s = true :=\n    %s\n'
-                   % (tag, H, b, k, a, tag, tag, lean_opt_proof(c['o']) or 'checkOptF_build (by decide +kernel)'))
+        out.append('theorem small_%s_ok : %s %d %d %d %d tab_%s small_%s = true :=\n    %s\n'
+                   % (tag, lv('checkOpt'), H, b, k, a, tag, tag,
+                      lean_opt_proof(c['o']) or '%s (by decide +kernel)' % lvt('checkOptF_build')))
         on = c['on']
         out.append('/-- The near certificate. -/')
         out.append('def near_%s : OptN := %s\n' % (tag, lean_optN(b, 'tab_' + tag, c['t'], on)))
-        out.append('theorem near_%s_ok : checkOptN %d %d %d tab_%s near_%s = true :=\n    checkOptN_build (by decide +kernel)\n'
-                   % (tag, H, k, a, tag, tag))
+        out.append('theorem near_%s_ok : checkOptN %d %d %d tab_%s near_%s = true :=\n    %s (by decide +kernel)\n'
+                   % (tag, H, k, a, tag, tag, lvt('checkOptN_build')))
         out.append('/-- The plain rate `ρ`. -/')
         out.append('def rho_%s : ℚ := %s\n' % (tag, q(c['rho'])))
-        out.append('theorem check_%s_ok : ForsPotential.checkSmallF %d %d %d %d %d rho_%s small_%s.cthr small_%s.B\n'
+        out.append('theorem check_%s_ok : ForsPotential.%s %d %d %d %d %d rho_%s small_%s.cthr small_%s.B\n'
                    '    ((2 ^ %d * near_%s.En : ℚ) / 2) = true := by decide +kernel\n'
-                   % (tag, H, b, a, N, c['qh'], tag, tag, tag, b, tag))
+                   % (tag, lvv('checkSmallF'), H, b, a, N, c['qh'], tag, tag, tag, b, tag))
     else:
         out.append('/-! %s: the certificate of the %s (table, small-route option, near certificate, '
                    'cover tables and options), checked again only where the keygen credit `K = %d` enters: the '
@@ -1196,9 +1316,9 @@ def emit_one(out, c, full, middle=None):
                     out.append('def %s : Opt := %s\n' % (name, lean_opt(b, tabn, cv['t'], o)))
                     out.append('/-- Its threshold and its bound. -/')
                     out.append('def %s_cB : ℚ × ℚ :=\n    (%s,\n     %s)\n' % (name, q(o.cthr), q(o.B)))
-                    out.append('theorem %s_ok : checkOptB %d %d %d %d %s %s %s_cB = true :=\n    %s\n'
-                               % (name, H, b, k, a, tabn, name, name,
-                                  lean_opt_proof(o) or 'checkOptB_build (by decide +kernel)'))
+                    out.append('theorem %s_ok : %s %d %d %d %d %s %s %s_cB = true :=\n    %s\n'
+                               % (name, lv('checkOptB'), H, b, k, a, tabn, name, name,
+                                  lean_opt_proof(o) or '%s (by decide +kernel)' % lvt('checkOptB_build')))
                 opts = ['large%s_%s_%d_%d' % (kind, tag, ci, oi) for oi in range(len(cv['opts']))]
                 out.append('/-- %s %d: every budget from %d to %d. -/' % (
                     'Heavy cover (one heavy message, one spare slot)' if kind else 'Cover', ci, cv['qstart'], cv['qtop']))
@@ -1215,18 +1335,20 @@ def emit_one(out, c, full, middle=None):
             onames = ['large%s_%s_%d_%d' % (kind, otag, ci, oi) for oi in range(len(cv['opts']))]
             names[kind].append(cname)
             out.append('theorem %s_ok : %s %d %d %d %d %d %d %d %s = true :='
-                       % (own, chk, H, b, k, a, K, N, cv['qstart'], cname))
+                       % (own, lv(chk), H, b, k, a, K, N, cv['qstart'], cname))
             out.append('  %s [%s]\n    (%s)\n    tabc%s_%s_%d_ok\n    (by decide +kernel)\n' %
-                       (of, ', '.join(n + '_cB' for n in onames),
+                       (lvt(of), ', '.join(n + '_cB' for n in onames),
                         ' <| '.join(['.cons %s_ok' % n for n in onames] + ['.nil']), kind, otag, ci))
     assert c['complete'], tag
     c['cover_names'] = names
-    out.append('/-- The covers reach every budget below `2^127`. -/')
-    out.append('theorem covers_%s_ok : ForsPotential.checkCoversH %d %d %d %d %d %d %d [%s] [%s] = true := by'
-               % (tag, H, b, k, a, K, N, c.get('large_start', c['qh'] + 1), ', '.join(names['']), ', '.join(names['h'])))
+    out.append('/-- The covers reach every budget below `2^%d`. -/' % (D - 1))
+    out.append('theorem covers_%s_ok : ForsPotential.%s %d %d %d %d %d %d %d [%s] [%s] = true := by'
+               % (tag, lv('checkCoversH'), H, b, k, a, K, N, c.get('large_start', c['qh'] + 1), ', '.join(names['']),
+                  ', '.join(names['h'])))
     lems = ', '.join(['cover_%s_%d_ok' % (tag, ci) for ci in range(len(c['covers']))] +
                      ['coverh_%s_%d_ok' % (tag, ci) for ci in range(len(c['heavy']))])
-    out.append('  simp only [ForsPotential.checkCoversH, ForsPotential.checkCoversHeavy, Bool.and_eq_true]')
+    out.append('  simp only [ForsPotential.%s, ForsPotential.%s, Bool.and_eq_true]'
+               % (lvn('checkCoversH'), lvn('checkCoversHeavy')))
     out.append('  exact ⟨%s, by decide +kernel⟩\n' % lems)
     if c['shape'] == 'pruned' and b == H:
         full = c
@@ -1247,13 +1369,15 @@ def emit_one(out, c, full, middle=None):
 #     an option of one Chernoff factor, `.F`, about 0.7 s);
 #   * SW.lean: the check of the SW cover (`sw_ok`);
 #   * H<h>/<T'>.lean: the checks of the covers (`cover*_ok`, `covers_ok`), importing the modules above.
+# The sets of the higher levels have the same layout under `L<level>/` and `L<level>/Compact/` (cert_module), with the
+# tags `s20h22_b20k32`, `c24h28_Lk32`, ... (tag_of).
 # `H<h>.lean` keeps the header's documentation and imports the configurations. A module imports the modules that
 # declare the names it uses. With single=True (Bits<bits>/H<h>.lean, a few checks per configuration) each
 # configuration is one module H<h>/<T'>.lean.
 OPT_COST = {'J': 2.2, 'F': 0.7}
 OPT_CHUNK = 9.0
 
-CERT_NAME = re.compile(r'^([a-z]+\d*)_(h\d+_(?:b\d+|Lk\d+|L)|c\d+_(?:b\d+k\d+|Lk\d+))(_.*)?$')
+CERT_NAME = re.compile(r'^([a-z]+\d*)_(h\d+_(?:b\d+|Lk\d+|L)|c\d+_(?:b\d+k\d+|Lk\d+)|[sc]\d+h\d+_(?:b\d+k\d+|Lk\d+))(_.*)?$')
 
 def cert_items(text):
     """the header (up to the options) and the declarations (paragraphs) of a certificate file"""
@@ -1350,7 +1474,10 @@ def write_layout(path, text, single=False):
     # the height: the documentation of the header, and the configurations
     doc = doc.rstrip('\n')
     assert doc.endswith(' -/')
-    eg = '`B12k13` for `c22_b12k13`, `Lk21` for\n`c28_Lk21`' if configs[0].startswith('c') else '`B22` for `h22_b22`, `L` for\n`h24_L`'
+    if re.match(r'[sc]\d+h', configs[0]):
+        eg = '`%s` for `%s`' % (upper1(configs[0].split('_', 1)[1]), configs[0])
+    else:
+        eg = '`B12k13` for `c22_b12k13`, `Lk21` for\n`c28_Lk21`' if configs[0].startswith('c') else '`B22` for `h22_b22`, `L` for\n`h24_L`'
     doc = doc[:-3] + ('\n\nEach configuration is a module `%s/T.lean` (`T` from its tag: %s)%s; the modules build in parallel. -/' % (
                           hname[:-len('.lean')], eg, '' if single else ', which imports the modules\n'
                           '`Data`, `Small`, `Checks*` and `SW` beside it'))
@@ -1381,9 +1508,10 @@ ATTACK_LIGHT = {(24, 19, 9): 19630036, (24, 23, 9): 82781654}
 HEIGHTS = (20, 22, 24, 26, 28)
 
 def pname(c):
-    """the name of a configuration's theorem (with `_bits`, `_bits100`) in Lifetimes*.lean; in the compact set, whose
-    theorems are in the namespace `FORS.LifetimesCompact`, every name ends with the number of FORS trees"""
-    if cset(c) == 'compact':
+    """the name of a configuration's theorem (with `_bits`, `_bits100`) in Lifetimes*.lean; in every set but the
+    signer-friendly one at 127 bits (namespaces `FORS.LifetimesCompact`, `FORS.Lifetimes159`, `FORS.LifetimesCompact159`,
+    ...), every name ends with the number of FORS trees"""
+    if cset(c) != 'signer':
         return ('h%d_layered' % c['h'] if c['shape'] == 'layered' else
                 'h%d_full' % c['h'] if c['b'] == c['h'] else 'h%d_pruned%d' % (c['h'], c['b'])) + '_k%d' % c['k']
     if c['shape'] == 'layered':
@@ -1391,16 +1519,26 @@ def pname(c):
     return 'h%d_full' % c['h'] if c['b'] == c['h'] else 'h%d_pruned%d' % (c['h'], c['b'])
 
 def set_name(pset):
-    """'' for the signer-friendly set, 'Compact' for the compact one: the directory of its certificates under
-    FORS/Certificates and the suffix of its files FORS/Lifetimes<set>.lean, FORS/Lifetimes<set><bits>.lean"""
-    return '' if pset == 'signer' else upper1(pset)
+    """'' for the signer-friendly set, 'Compact' for the compact one (at 127 bits), then '159', 'Compact159', '191',
+    'Compact191': the suffix of the files FORS/Lifetimes<set>.lean, of FORS/Lifetimes<set><bits>.lean (at 127 bits)
+    and FORS/Lifetimes<set>_<bits>.lean (above), and of the namespace `FORS.Lifetimes<set>`"""
+    fam = '' if family(pset) == 'signer' else 'Compact'
+    return fam if level_of(pset) == 127 else '%s%d' % (fam, level_of(pset))
 
-def cert_module(pset): return 'FORS.Certificates' + ('.' + set_name(pset) if set_name(pset) else '')
+def cert_module(pset):
+    """the module of the certificates of a set: FORS.Certificates, FORS.Certificates.Compact, and
+    FORS.Certificates.L<level>, FORS.Certificates.L<level>.Compact above 127 bits"""
+    return '.'.join(['FORS', 'Certificates'] + (['L%d' % level_of(pset)] if level_of(pset) != 127 else []) +
+                    (['Compact'] if family(pset) == 'compact' else []))
 
 def cert_dir(root, pset): return os.path.join(root, *cert_module(pset).split('.'))
 
 def lifetimes_path(root, pset, bits=None):
-    return os.path.join(root, 'FORS', 'Lifetimes%s%s.lean' % (set_name(pset), '' if bits is None else '%d' % bits))
+    return os.path.join(root, 'FORS', 'Lifetimes%s%s.lean' % (
+        set_name(pset), '' if bits is None else ('%d' if level_of(pset) == 127 else '_%d') % bits))
+
+def lifetimes_module(pset, bits=None):
+    return 'FORS.' + os.path.basename(lifetimes_path('', pset, bits))[:-len('.lean')]
 
 LIFETIMES_HEADER = '''%s
 
@@ -1432,18 +1570,43 @@ open Security ForsPotential
 
 def lean_params(c):
     """The configuration as a `Params` term (`Params.pruned`, `Params.layered`, Scheme.lean; `Params.compactPruned`,
-    `Params.compactLayered` in the compact set, with the same arguments): the FORS shape (k, a) is part of it."""
-    pruned, layered = ('.compactPruned', '.compactLayered') if cset(c) == 'compact' else ('.pruned', '.layered')
+    `Params.compactLayered` in the compact set, with the same arguments; the same names followed by the bytes of a
+    hash value at the higher levels, `Params.pruned20`, ..., `Params.compactLayered24`): the FORS shape (k, a) is
+    part of it."""
+    ps = cset(c)
+    pruned, layered = ('.compactPruned', '.compactLayered') if family(ps) == 'compact' else ('.pruned', '.layered')
+    n = '' if level_of(ps) == 127 else '%d' % PSETS[ps]['n']
     if c['shape'] == 'layered':
-        return '%s %d %d %d %d %d %d' % (layered, c['h'], c['d'], splits_of(c)[1], c['k'], c['a'], c['N'])
-    return '%s %d %d %d %d %d' % (pruned, c['h'], c['b'], c['k'], c['a'], c['N'])
+        return '%s%s %d %d %d %d %d %d' % (layered, n, c['h'], c['d'], splits_of(c)[1], c['k'], c['a'], c['N'])
+    return '%s%s %d %d %d %d %d' % (pruned, n, c['h'], c['b'], c['k'], c['a'], c['N'])
 
 def lifetimes_order(c):
     """the order of Lifetimes.lean: by height, pruned keys (in PARAMS order) before layered keys, more trees first;
-    in the compact set fewer trees first (the order of the lifetimes: `configs`)"""
-    if cset(c) == 'compact':
+    in the other sets fewer trees first (the order of the lifetimes: `configs`)"""
+    if cset(c) != 'signer':
         return (c['h'], c['shape'] == 'layered', c['k'])
     return (c['h'], c['shape'] == 'layered', -c['k'] if c['shape'] == 'layered' else 0)
+
+LIFETIMES_LEVEL_HEADER = '''%(imports)s
+
+/-! **Proofs of the lifetimes of the %(fam)s parameter set at %(level)d bits** (generated by
+`scripts/fors_certificates.py`): one theorem per configuration (`Params.%(pruned)s`, `Params.%(layered)s`: hash
+values of %(n)d bytes, WOTS+C of %(v)d chains of length %(w)d, so key generation makes %(leaf)d hash calls per leaf
+of the top tree), `ForsPotential.det_bitsFHD` at digests of `D = %(D)d` bits and the chain bound `v = %(v)d`, applied
+to the configuration's certificates (`Certificates/%(dir)s/H*.lean`), as `det_bitsFH` in `Lifetimes.lean`.
+`Main.lean` states each of them again, independently of this file, and proves it with the theorem here. -/
+
+namespace FORS.Lifetimes%(set)s
+
+open Security ForsPotential
+'''
+
+def level_lifetimes_words(pset, imports):
+    fam = 'compact' if family(pset) == 'compact' else ''
+    n = PSETS[pset]['n']
+    return level_words(pset, imports=imports, set=set_name(pset), dir='/'.join(cert_module(pset).split('.')[2:]),
+                       pruned=('compactPruned%d' if fam else 'pruned%d') % n,
+                       layered=('compactLayered%d' if fam else 'layered%d') % n)
 
 def emit_lifetimes(certs, path):
     certs = sorted(certs, key=lifetimes_order)
@@ -1451,11 +1614,15 @@ def emit_lifetimes(certs, path):
     assert all(cset(c) == pset for c in certs)
     heights = sorted({c['h'] for c in certs if not c.get('sw')})
     swh = sorted({c['h'] for c in certs if c.get('sw')})
-    out = [(LIFETIMES_HEADER if pset == 'signer' else LIFETIMES_COMPACT_HEADER) % '\n'.join(
+    imports = '\n'.join(
         ['import FORS.Certificates.Closing'] +
         ['import %s.H%d' % (cert_module(pset), h) for h in heights] +
         ['import FORS.Certificates.H%dSW' % h for h in swh] +
-        (['import FORS.SWRoute.Closing', 'import FORS.SWRoute.Proof'] if swh else []))]
+        (['import FORS.SWRoute.Closing', 'import FORS.SWRoute.Proof'] if swh else []))
+    level = level_of(pset)
+    Dp, v = 8 * PSETS[pset]['n'], PSETS[pset]['vbound']
+    out = [LIFETIMES_LEVEL_HEADER % level_lifetimes_words(pset, imports) if level != 127 else
+           (LIFETIMES_HEADER if pset == 'signer' else LIFETIMES_COMPACT_HEADER) % imports]
     for c in certs:
         b, N, H, K, k, a = c['b'], c['N'], c['h'], c['K'], c['k'], c['a']
         tag, name, P = tag_of(c), pname(c), lean_params(c)
@@ -1464,7 +1631,16 @@ def emit_lifetimes(certs, path):
         bt = c['base']
         names = ', '.join('H0.' + n for n in c['cover_names'][''])
         hnames = ', '.join('H0.' + n for n in c['cover_names']['h'])
-        out.append('theorem %s_bits : SecurityBits (%s) 127 :=' % (name, P))
+        out.append('theorem %s_bits : SecurityBits (%s) %d :=' % (name, P, level))
+        if level != 127:
+            # the explicit arguments of det_bitsFHD (INTERFACE.md): D v H b k a K N, then hD hv hH hb hk ha hK hN, then
+            # qh and the certificate
+            out.append('  @det_bitsFHD (%s) (by decide) %d %d %d %d %d %d %d %d\n'
+                       '    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) %d\n'
+                       '    H0.rho_%s H0.tab_%s H0.small_%s H0.near_%s H0.tab_%s_ok H0.rate_%s_ok H0.small_%s_ok\n'
+                       '    H0.near_%s_ok H0.check_%s_ok [%s] [%s] H0.covers_%s_ok\n'
+                       % (P, Dp, v, H, b, k, a, K, N, c['qh'], bt, bt, bt, bt, bt, bt, bt, bt, bt, names, hnames, tag))
+            continue
         if c.get('sw'):
             # det_bitsF3 (SWRoute/Closing.lean): hSW hb0 H b k a K N, then hH hb hk ha hK hN, qh, the small route,
             # the SW cover and the large route
@@ -1558,7 +1734,8 @@ SW_LAYERED = {
 # the lifetime 2^L is at h = L - 2 with 13 trees of height 13, but 2^32 at h = 28 with 16 trees; the layered keys of
 # 2^24, ..., 2^32 are (26; 13, 11), (28; 13, 11), (28; 15, 11), (28; 17, 11), (28; 21, 11). N is the largest limit that
 # both routes certify at the split lx with the key generation of this set (bisection to 1 part in 2000, rounded down
-# to four significant digits; `maxn ... --set compact` searches further), `scripts/scheme.py` COMPACT_BITS127.
+# to four significant digits; `maxn ... --set compact` searches further). `scripts/scheme.py` reads these limits from
+# this table.
 COMPACT_PARAMS = {
     (22, 'pruned', 22, 13, 13): (21550000, -13.0),
     (22, 'pruned', 20, 13, 13): (6274000, -12.5),
@@ -1607,15 +1784,358 @@ COMPACT_ATTACK = {
     (28, 'layered', 28, 21, 11): 6234457366,
 }
 
+# ---------------- the higher levels: 159 bits (n = 20) and 191 bits (n = 24) ----------------
+#
+# The configurations with a theorem at a higher level (`.build/levels/DECISIONS.md`): per lifetime 2^L, the full pruned
+# key, its kept subtrees of height 20 and 12 (when lower than the tree) and the uniform (layered) key; 19
+# signer-friendly and 20 compact configurations per level. LEVEL_PRUNED: by set and L, (h, k, a) of the pruned key (the
+# signer-friendly tree is L - 4 high, the compact one min(L - 2, 28)); LEVEL_UNIFORM: (h, k, a) of the uniform key,
+# whose layers are PSETS[set]['splits'][h] (10 + 6 + 6 + 6 for the compact keys of height 28). The uniform
+# signer-friendly keys of 2^24 have one tree more than the least k whose cover lifetime over 1.2 reaches 2^24 (26x9
+# and 32x9): with 25 and 31 trees the two routes certify about 16.0 and 14.5 million signatures.
+LEVEL_PRUNED = {
+    'signer159': {L: (L - 4, 32, 10) for L in (24, 26, 28, 30, 32)},
+    'compact159': {24: (22, 19, 12), 26: (24, 19, 12), 28: (26, 19, 12), 30: (28, 19, 12), 32: (28, 22, 12)},
+    'signer191': {L: (L - 4, 39, 10) for L in (24, 26, 28, 30, 32)},
+    'compact191': {24: (22, 23, 12), 26: (24, 23, 12), 28: (26, 23, 12), 30: (28, 23, 12), 32: (28, 27, 12)},
+}
+LEVEL_UNIFORM = {
+    'signer159': {24: (24, 26, 9), 26: (24, 30, 9), 28: (24, 32, 10), 30: (26, 32, 10), 32: (28, 32, 10)},
+    'compact159': {24: (26, 17, 11), 26: (26, 19, 11), 28: (26, 21, 11), 30: (26, 26, 11), 32: (28, 26, 11)},
+    'signer191': {24: (24, 32, 9), 26: (24, 37, 9), 28: (24, 39, 10), 30: (28, 31, 10), 32: (28, 39, 10)},
+    'compact191': {24: (26, 21, 11), 26: (26, 23, 11), 28: (26, 26, 11), 30: (28, 26, 11), 32: (28, 32, 11)},
+}
+LEVEL_KEPT = (20, 12)       # the kept subtree heights with a theorem
+
+def level_keys(pset):
+    """(h, shape, b, k, a) of every configuration of a set of a higher level, in the order of the generated files: by
+    height, the pruned keys (per FORS shape, fewer trees first: the full key, then b = 20 and 12) before the layered
+    keys, fewer trees first"""
+    keys = []
+    for h in sorted({v[0] for v in list(LEVEL_PRUNED[pset].values()) + list(LEVEL_UNIFORM[pset].values())}):
+        for (k, a) in sorted({(k, a) for (hh, k, a) in LEVEL_PRUNED[pset].values() if hh == h}):
+            keys += [(h, 'pruned', b, k, a) for b in [h] + [b for b in LEVEL_KEPT if b < h]]
+        for (k, a) in sorted({(k, a) for (hh, k, a) in LEVEL_UNIFORM[pset].values() if hh == h}):
+            keys.append((h, 'layered', h, k, a))
+    return keys
+
+def nominal_log2(pset, key):
+    """L, the nominal lifetime 2^L that the limit of a full or a uniform key must reach (None for a kept subtree)"""
+    h, shape, b, k, a = key
+    if b != h: return None
+    tab = LEVEL_UNIFORM if shape == 'layered' else LEVEL_PRUNED
+    return max(L for L, v in tab[pset].items() if v == (h, k, a))
+
+# The limits of the higher levels, by set: (h, shape, b, k, a) -> (N, lx), the largest N that both routes certify on the
+# grid of lx of step 1/8 (the command `limits`), rounded down to four significant digits; a layered key with the FORS
+# of the full key of its height has that key's limit and split (its smaller keygen credit does not move them), so that
+# it reuses its certificate. These pinned tables are the source of the limits of the levels (`scripts/scheme.py` reads
+# the generator's tables, as it does COMPACT_PARAMS and COMPACT_BITS).
+LEVEL_PARAMS = {
+    'signer159': {
+        (20, 'pruned', 20, 32, 10): (20580000, -7.5),
+        (20, 'pruned', 12, 32, 10): (96830, -7.125),
+        (22, 'pruned', 22, 32, 10): (83930000, -7.875),
+        (22, 'pruned', 20, 32, 10): (21990000, -7.625),
+        (22, 'pruned', 12, 32, 10): (103200, -7.125),
+        (24, 'pruned', 24, 32, 10): (342500000, -8.125),
+        (24, 'pruned', 20, 32, 10): (23470000, -7.75),
+        (24, 'pruned', 12, 32, 10): (110000, -7.125),
+        (24, 'layered', 24, 26, 9): (23720000, -7.125),
+        (24, 'layered', 24, 30, 9): (71220000, -7.0),
+        (24, 'layered', 24, 32, 10): (342500000, -8.125),
+        (26, 'pruned', 26, 32, 10): (1397000000, -8.625),
+        (26, 'pruned', 20, 32, 10): (25110000, -7.75),
+        (26, 'pruned', 12, 32, 10): (117100, -7.125),
+        (26, 'layered', 26, 32, 10): (1397000000, -8.625),
+        (28, 'pruned', 28, 32, 10): (5696000000, -9.0),
+        (28, 'pruned', 20, 32, 10): (26760000, -7.875),
+        (28, 'pruned', 12, 32, 10): (124500, -7.125),
+        (28, 'layered', 28, 32, 10): (5696000000, -9.0),
+    },
+    'compact159': {
+        (22, 'pruned', 22, 19, 12): (25230000, -10.75),
+        (22, 'pruned', 20, 19, 12): (6883000, -10.125),
+        (22, 'pruned', 12, 19, 12): (37520, -8.0),
+        (24, 'pruned', 24, 19, 12): (104800000, -11.375),
+        (24, 'pruned', 20, 19, 12): (7834000, -10.25),
+        (24, 'pruned', 12, 19, 12): (42200, -8.0),
+        (26, 'pruned', 26, 19, 12): (429800000, -11.875),
+        (26, 'pruned', 20, 19, 12): (8874000, -10.375),
+        (26, 'pruned', 12, 19, 12): (47450, -8.125),
+        (26, 'layered', 26, 17, 11): (19890000, -9.75),
+        (26, 'layered', 26, 19, 11): (106700000, -9.875),
+        (26, 'layered', 26, 21, 11): (303900000, -10.125),
+        (26, 'layered', 26, 26, 11): (1333000000, -10.0),
+        (28, 'pruned', 28, 19, 12): (1722000000, -11.875),
+        (28, 'pruned', 20, 19, 12): (10010000, -10.5),
+        (28, 'pruned', 12, 19, 12): (53180, -8.25),
+        (28, 'pruned', 28, 22, 12): (5096000000, -11.125),
+        (28, 'pruned', 20, 22, 12): (27270000, -10.375),
+        (28, 'pruned', 12, 22, 12): (136600, -8.5),
+        (28, 'layered', 28, 26, 11): (5376000000, -10.25),
+    },
+    'signer191': {
+        (20, 'pruned', 20, 39, 10): (19720000, -7.25),
+        (20, 'pruned', 12, 39, 10): (91340, -7.25),
+        (22, 'pruned', 22, 39, 10): (80070000, -7.375),
+        (22, 'pruned', 20, 39, 10): (20810000, -7.375),
+        (22, 'pruned', 12, 39, 10): (96460, -7.25),
+        (24, 'pruned', 24, 39, 10): (324800000, -7.625),
+        (24, 'pruned', 20, 39, 10): (22010000, -7.375),
+        (24, 'pruned', 12, 39, 10): (101800, -7.25),
+        (24, 'layered', 24, 32, 9): (21510000, -7.0),
+        (24, 'layered', 24, 37, 9): (68390000, -7.0),
+        (24, 'layered', 24, 39, 10): (324800000, -7.625),
+        (26, 'pruned', 26, 39, 10): (1321000000, -7.75),
+        (26, 'pruned', 20, 39, 10): (23290000, -7.5),
+        (26, 'pruned', 12, 39, 10): (107300, -7.25),
+        (28, 'pruned', 28, 39, 10): (5368000000, -8.125),
+        (28, 'pruned', 20, 39, 10): (24630000, -7.5),
+        (28, 'pruned', 12, 39, 10): (113100, -7.25),
+        (28, 'layered', 28, 31, 10): (1377000000, -7.875),
+        (28, 'layered', 28, 39, 10): (5368000000, -8.125),
+    },
+    'compact191': {
+        (22, 'pruned', 22, 23, 12): (22100000, -9.125),
+        (22, 'pruned', 20, 23, 12): (5988000, -8.75),
+        (22, 'pruned', 12, 23, 12): (32130, -7.25),
+        (24, 'pruned', 24, 23, 12): (91540000, -9.75),
+        (24, 'pruned', 20, 23, 12): (6688000, -8.75),
+        (24, 'pruned', 12, 23, 12): (35550, -7.375),
+        (26, 'pruned', 26, 23, 12): (380300000, -10.5),
+        (26, 'pruned', 20, 23, 12): (7464000, -8.875),
+        (26, 'pruned', 12, 23, 12): (39370, -7.375),
+        (26, 'layered', 26, 21, 11): (19250000, -8.25),
+        (26, 'layered', 26, 23, 11): (83280000, -8.375),
+        (26, 'layered', 26, 26, 11): (316100000, -8.625),
+        (28, 'pruned', 28, 23, 12): (1572000000, -11.125),
+        (28, 'pruned', 20, 23, 12): (8318000, -9.125),
+        (28, 'pruned', 12, 23, 12): (43390, -7.5),
+        (28, 'pruned', 28, 27, 12): (5461000000, -11.0),
+        (28, 'pruned', 20, 27, 12): (27010000, -9.625),
+        (28, 'pruned', 12, 27, 12): (122000, -6.875),
+        (28, 'layered', 28, 26, 11): (1299000000, -9.25),
+        (28, 'layered', 28, 32, 11): (5615000000, -9.625),
+    },
+}
+
+# The cover attack's lifetimes of the configurations of the higher levels: one expected cover per 2^level digest
+# queries, exact binomial loads (`scripts/fors_security.py` forgery_bits_exact, as `scripts/scheme.py`
+# fors_log2_lifetime at the level), rounded down; a layered key is attacked as the full key of its height and FORS shape.
+LEVEL_ATTACK = {
+    'signer159': {
+        (20, 'pruned', 20, 32, 10): 23007041,
+        (20, 'pruned', 12, 32, 10): 114328,
+        (22, 'pruned', 22, 32, 10): 92028132,
+        (22, 'pruned', 20, 32, 10): 24455360,
+        (22, 'pruned', 12, 32, 10): 121243,
+        (24, 'pruned', 24, 32, 10): 368112497,
+        (24, 'pruned', 20, 32, 10): 25978827,
+        (24, 'pruned', 12, 32, 10): 128511,
+        (24, 'layered', 24, 26, 9): 32008420,
+        (24, 'layered', 24, 30, 9): 88060142,
+        (24, 'layered', 24, 32, 10): 368112497,
+        (26, 'pruned', 26, 32, 10): 1472449955,
+        (26, 'pruned', 20, 32, 10): 27580899,
+        (26, 'pruned', 12, 32, 10): 136146,
+        (26, 'layered', 26, 32, 10): 1472449955,
+        (28, 'pruned', 28, 32, 10): 5889799790,
+        (28, 'pruned', 20, 32, 10): 29265200,
+        (28, 'pruned', 12, 32, 10): 144166,
+        (28, 'layered', 28, 32, 10): 5889799790,
+    },
+    'compact159': {
+        (22, 'pruned', 22, 19, 12): 27584102,
+        (22, 'pruned', 20, 19, 12): 7732627,
+        (22, 'pruned', 12, 19, 12): 46602,
+        (24, 'pruned', 24, 19, 12): 110336391,
+        (24, 'pruned', 20, 19, 12): 8648092,
+        (24, 'pruned', 12, 19, 12): 51657,
+        (26, 'pruned', 26, 19, 12): 441345548,
+        (26, 'pruned', 20, 19, 12): 9648300,
+        (26, 'pruned', 12, 19, 12): 57152,
+        (26, 'layered', 26, 17, 11): 28149794,
+        (26, 'layered', 26, 19, 11): 125731663,
+        (26, 'layered', 26, 21, 11): 327423512,
+        (26, 'layered', 26, 26, 11): 1365105631,
+        (28, 'pruned', 28, 19, 12): 1765382178,
+        (28, 'pruned', 20, 19, 12): 10739543,
+        (28, 'pruned', 12, 19, 12): 63120,
+        (28, 'pruned', 28, 22, 12): 5187159106,
+        (28, 'pruned', 20, 22, 12): 28114841,
+        (28, 'pruned', 12, 22, 12): 150119,
+        (28, 'layered', 28, 26, 11): 5460422497,
+    },
+    'signer191': {
+        (20, 'pruned', 20, 39, 10): 22717422,
+        (20, 'pruned', 12, 39, 10): 109070,
+        (22, 'pruned', 22, 39, 10): 90869653,
+        (22, 'pruned', 20, 39, 10): 23935869,
+        (22, 'pruned', 12, 39, 10): 114710,
+        (24, 'pruned', 24, 39, 10): 363478574,
+        (24, 'pruned', 20, 39, 10): 25207540,
+        (24, 'pruned', 12, 39, 10): 120591,
+        (24, 'layered', 24, 32, 9): 30652149,
+        (24, 'layered', 24, 37, 9): 87445462,
+        (24, 'layered', 24, 39, 10): 363478574,
+        (26, 'pruned', 26, 39, 10): 1453914261,
+        (26, 'pruned', 20, 39, 10): 26534444,
+        (26, 'pruned', 12, 39, 10): 126722,
+        (28, 'pruned', 28, 39, 10): 5815657005,
+        (28, 'pruned', 20, 39, 10): 27918671,
+        (28, 'pruned', 12, 39, 10): 133113,
+        (28, 'layered', 28, 31, 10): 1606313403,
+        (28, 'layered', 28, 39, 10): 5815657005,
+    },
+    'compact191': {
+        (22, 'pruned', 22, 23, 12): 26158443,
+        (22, 'pruned', 20, 23, 12): 7226983,
+        (22, 'pruned', 12, 23, 12): 41291,
+        (24, 'pruned', 24, 23, 12): 104633755,
+        (24, 'pruned', 20, 23, 12): 7970030,
+        (24, 'pruned', 12, 23, 12): 45207,
+        (26, 'pruned', 26, 23, 12): 418535002,
+        (26, 'pruned', 20, 23, 12): 8772212,
+        (26, 'pruned', 12, 23, 12): 49415,
+        (26, 'layered', 26, 21, 11): 30966183,
+        (26, 'layered', 26, 23, 11): 109480634,
+        (26, 'layered', 26, 26, 11): 364618075,
+        (28, 'pruned', 28, 23, 12): 1674139990,
+        (28, 'pruned', 20, 23, 12): 9637182,
+        (28, 'pruned', 12, 23, 12): 53935,
+        (28, 'pruned', 28, 27, 12): 5563316565,
+        (28, 'pruned', 20, 27, 12): 28596235,
+        (28, 'pruned', 12, 27, 12): 145330,
+        (28, 'layered', 28, 26, 11): 1458472279,
+        (28, 'layered', 28, 32, 11): 5802676186,
+    },
+}
+
+# The secondary target of a level: the level below, reached through the small route alone (certify_bits, det_bitsSD)
+# at larger limits. LEVEL_BITS: by set and bits, (h, shape, b, k, a) -> N, the largest N certified by `limits-bits`
+# (bisection), rounded down to four significant digits; a configuration without an entry has no certificate there.
+SECONDARY = {159: 127, 191: 159}
+LEVEL_BITS = {
+    'signer159': {127: {
+        (20, 'pruned', 20, 32, 10): 57490000,
+        (20, 'pruned', 12, 32, 10): 278100,
+        (22, 'pruned', 22, 32, 10): 229900000,
+        (22, 'pruned', 20, 32, 10): 60670000,
+        (22, 'pruned', 12, 32, 10): 293200,
+        (24, 'pruned', 24, 32, 10): 919800000,
+        (24, 'pruned', 20, 32, 10): 64010000,
+        (24, 'pruned', 12, 32, 10): 309000,
+        (24, 'layered', 24, 26, 9): 160500000,
+        (24, 'layered', 24, 30, 9): 298300000,
+        (24, 'layered', 24, 32, 10): 919800000,
+        (26, 'pruned', 26, 32, 10): 3679000000,
+        (26, 'pruned', 20, 32, 10): 67520000,
+        (26, 'pruned', 12, 32, 10): 325600,
+        (26, 'layered', 26, 32, 10): 3679000000,
+        (28, 'pruned', 28, 32, 10): 14710000000,
+        (28, 'pruned', 20, 32, 10): 71200000,
+        (28, 'pruned', 12, 32, 10): 343100,
+        (28, 'layered', 28, 32, 10): 14710000000,
+    }},
+    'compact159': {127: {
+        (22, 'pruned', 22, 19, 12): 135800000,
+        (22, 'pruned', 20, 19, 12): 37080000,
+        (22, 'pruned', 12, 19, 12): 203900,
+        (24, 'pruned', 24, 19, 12): 543500000,
+        (24, 'pruned', 20, 19, 12): 40440000,
+        (24, 'pruned', 12, 19, 12): 221800,
+        (26, 'pruned', 26, 19, 12): 2174000000,
+        (26, 'pruned', 20, 19, 12): 44070000,
+        (26, 'pruned', 12, 19, 12): 241000,
+        (26, 'layered', 26, 17, 11): 423400000,
+        (26, 'layered', 26, 19, 11): 894200000,
+        (26, 'layered', 26, 21, 11): 1558000000,
+        (26, 'layered', 26, 26, 11): 4008000000,
+        (28, 'pruned', 28, 19, 12): 8696000000,
+        (28, 'pruned', 20, 19, 12): 47990000,
+        (28, 'pruned', 12, 19, 12): 261700,
+        (28, 'pruned', 28, 22, 12): 17770000000,
+        (28, 'pruned', 20, 22, 12): 92250000,
+        (28, 'pruned', 12, 22, 12): 437600,
+        (28, 'layered', 28, 26, 11): 16030000000,
+    }},
+    'signer191': {159: {
+        (20, 'pruned', 20, 39, 10): 49880000,
+        (20, 'pruned', 12, 39, 10): 234100,
+        (22, 'pruned', 22, 39, 10): 199500000,
+        (22, 'pruned', 20, 39, 10): 52250000,
+        (22, 'pruned', 12, 39, 10): 245000,
+        (24, 'pruned', 24, 39, 10): 798200000,
+        (24, 'pruned', 20, 39, 10): 54710000,
+        (24, 'pruned', 12, 39, 10): 256300,
+        (24, 'layered', 24, 32, 9): 126900000,
+        (24, 'layered', 24, 37, 9): 251700000,
+        (24, 'layered', 24, 39, 10): 798200000,
+        (26, 'pruned', 26, 39, 10): 3192000000,
+        (26, 'pruned', 20, 39, 10): 57270000,
+        (26, 'pruned', 12, 39, 10): 268000,
+        (28, 'pruned', 28, 39, 10): 12770000000,
+        (28, 'pruned', 20, 39, 10): 59940000,
+        (28, 'pruned', 12, 39, 10): 280300,
+        (28, 'layered', 28, 31, 10): 5090000000,
+        (28, 'layered', 28, 39, 10): 12770000000,
+    }},
+    'compact191': {159: {
+        (22, 'pruned', 22, 23, 12): 106300000,
+        (22, 'pruned', 20, 23, 12): 28700000,
+        (22, 'pruned', 12, 23, 12): 151400,
+        (24, 'pruned', 24, 23, 12): 425200000,
+        (24, 'pruned', 20, 23, 12): 30980000,
+        (24, 'pruned', 12, 23, 12): 162900,
+        (26, 'pruned', 26, 23, 12): 1700000000,
+        (26, 'pruned', 20, 23, 12): 33400000,
+        (26, 'pruned', 12, 23, 12): 175100,
+        (26, 'layered', 26, 21, 11): 327400000,
+        (26, 'layered', 26, 23, 11): 648900000,
+        (26, 'layered', 26, 26, 11): 1365000000,
+        (28, 'pruned', 28, 23, 12): 6803000000,
+        (28, 'pruned', 20, 23, 12): 35990000,
+        (28, 'pruned', 12, 23, 12): 188200,
+        (28, 'pruned', 28, 27, 12): 15690000000,
+        (28, 'pruned', 20, 27, 12): 77880000,
+        (28, 'pruned', 12, 27, 12): 378100,
+        (28, 'layered', 28, 26, 11): 5460000000,
+        (28, 'layered', 28, 32, 11): 14370000000,
+    }},
+}
+
+def known_set(pset):
+    """a parameter set is a key of PSETS: `lifetime`, `attack` and `lifetime_bits` answer for these names only (another
+    name must not be read as the signer-friendly set at 127 bits)"""
+    assert pset in PSETS, 'unknown parameter set %r: the parameter sets are %s' % (pset, ', '.join(PSETS))
+    return pset
+
+def set_params(pset):
+    """the table (h, shape, b, k, a) -> (N, lx) of a set other than the signer-friendly one at 127 bits"""
+    return COMPACT_PARAMS if known_set(pset) == 'compact' else LEVEL_PARAMS[pset]
+
+def set_attack(pset): return COMPACT_ATTACK if known_set(pset) == 'compact' else LEVEL_ATTACK[pset]
+
+def set_bits(pset):
+    """by bits, the limits at fewer bits of a set"""
+    return PARAMS_BITS if known_set(pset) == 'signer' else COMPACT_BITS if pset == 'compact' else LEVEL_BITS[pset]
+
+def bits_of(pset):
+    """the targets below the level at which a set has certificates of the small route"""
+    return sorted(set_bits(pset))
+
 def check_tags(pset):
     """the tags (tag_of) and the theorem names (pname) of the configurations of a set are distinct"""
     cs = [dict(set=pset, h=h, shape=shape, b=b, k=k, a=a) for (h, shape, b, _, _, k, a) in configs(pset)]
     assert len({tag_of(c) for c in cs}) == len(cs) == len({pname(c) for c in cs}), 'two configurations share a name'
 
 def lifetime(h, shape, b=None, k=24, a=10, pset='signer'):
-    """The proved signature limit of a configuration, None if it has no certificate here."""
-    if pset == 'compact':
-        return COMPACT_PARAMS.get((h, shape, h if shape == 'layered' else b, k, a), (None,))[0]
+    """The proved signature limit of a configuration at the level of its parameter set (127, 159 or 191 bits), None if
+    it has no certificate here. Outside the signer-friendly set at 127 bits a configuration is keyed
+    (h, shape, b, k, a), b = h for a full key and for a layered (uniform) one, whatever b is given."""
+    if known_set(pset) != 'signer':
+        return set_params(pset).get((h, shape, h if shape == 'layered' else b, k, a), (None,))[0]
     if shape == 'layered':
         return (LAYERED.get((h, k, a)) or SW_LAYERED.get((h, k, a)) or (None,))[0]
     if (k, a) != (24, 10):
@@ -1623,9 +2143,9 @@ def lifetime(h, shape, b=None, k=24, a=10, pset='signer'):
     return next((n for (bb, n, _) in PARAMS.get(h, []) if bb == b), None)
 
 def attack(h, shape, b=None, k=24, a=10, pset='signer'):
-    """The cover attack's lifetime of a configuration, None if not computed."""
-    if pset == 'compact':
-        return COMPACT_ATTACK.get((h, shape, h if shape == 'layered' else b, k, a))
+    """The cover attack's lifetime of a configuration at the level of its parameter set, None if not computed."""
+    if known_set(pset) != 'signer':
+        return set_attack(pset).get((h, shape, h if shape == 'layered' else b, k, a))
     if (k, a) != (24, 10):
         return ATTACK_LIGHT.get((h, k, a)) if shape == 'layered' else None
     return ATTACK.get(h, {}).get(h if shape == 'layered' else b)
@@ -1645,6 +2165,9 @@ def configs(pset='signer'):
     """Every configuration of a parameter set (PSETS) with a limit: (h, shape, b, N, lx, k, a)."""
     if pset == 'compact':
         return [(h, shape, b, N, lx, k, a) for (h, shape, b, k, a), (N, lx) in COMPACT_PARAMS.items()]
+    if pset != 'signer':
+        return [(h, shape, b) + LEVEL_PARAMS[pset][h, shape, b, k, a] + (k, a)
+                for (h, shape, b, k, a) in level_keys(pset) if (h, shape, b, k, a) in LEVEL_PARAMS[pset]]
     out = []
     for h in HEIGHTS:
         for (b, N, lx) in PARAMS.get(h, []):
@@ -2302,12 +2825,12 @@ def sw_args(argv):
 
 def checkSmallS(b, N, qh, bits, rho, cthr, B, c):
     """ForsPotential.checkSmallS: checkSmallF with the right-hand side 2^(128 - bits), bits <= 127, qh >= 2^bits - 1"""
-    x = Fr(qh, 2 ** 128)
+    x = Fr(qh, 2 ** D)
     rate = Fr(N, 2 ** b * 2 ** FA)
-    conds = [bits <= 127, 2 ** bits <= qh + 1, Fr(3, 2) <= rho, rho <= 2, 1 + 4032 * (2 - rho) * x <= rho,
-             1 + 66 * x <= rho, 64 * x <= 1, qh <= 2 ** 127, N <= 2 ** 70, cthr <= rho / 2 ** 128, 0 <= B, 0 <= c,
+    conds = [bits <= D - 1, 2 ** bits <= qh + 1, Fr(3, 2) <= rho, rho <= 2, 1 + VC * (VC - 1) * (2 - rho) * x <= rho,
+             1 + (VC + 2) * x <= rho, VC * x <= 1, qh <= 2 ** (D - 1), N <= 2 ** (slackOf(D) - D - 2), cthr <= rho / 2 ** D, 0 <= B, 0 <= c,
              rate <= rho - 1 - x]
-    return all(conds) and small_lhs(b, N, qh, rho, B, c) <= 2 ** (128 - bits)
+    return all(conds) and small_lhs(b, N, qh, rho, B, c) <= 2 ** (D - bits)
 
 def best_opt_bits(b, t, cthr):
     """float search of the option (c1, th) of one Chernoff factor minimizing B, mirroring optB: the bound tables
@@ -2320,7 +2843,7 @@ def best_opt_bits(b, t, cthr):
     ps, tail = poisson.pmf(n, mu), poisson.sf(n1, mu)
     m1 = KQf * np.array([float(P1[i]) for i in n]) ** FK
     m2 = KQf * KQf * np.array([float(P2[i]) for i in n]) ** FK
-    LC = np.array([x / 4 for x in range(-4 * 180, -4 * 60)])
+    LC = np.array([x / 4 for x in range(-4 * (180 + D - 128), -4 * (60 + D - 128))])
     KS = np.array([x / 4 for x in range(-40, 12)])
     C1 = 2.0 ** np.repeat(LC, len(KS))
     TH = 2.0 ** np.tile(KS, len(LC)) / (L * C1)
@@ -2350,7 +2873,7 @@ def certify_bits(b, N, bits=100, verbose=True):
     t = make_poisT(b, N, qh, n1=NMAX)
     assert checkPT(t) and checkRate(b, N, qh, t)
     rho = choose_rho(qh)
-    cthr = rho / 2 ** 128
+    cthr = rho / 2 ** D
     _, c1, th = best_opt_bits(b, t, cthr)
     c1q, thq = dyadic(c1, 24), dyadic(th, 24)
     s = max(0, math.ceil(math.log2(float(thq * c1q))) + 12)
@@ -2363,7 +2886,7 @@ def certify_bits(b, N, bits=100, verbose=True):
     ok = checkSmallS(b, N, qh, bits, rho, o.cthr, o.B, c)
     if verbose:
         print('H %d %s k %d a %d b %d N %d bits %d: lhs / 2^%d = %.6f %s' % (TOTAL, SHAPE, FK, FA, b, N, bits,
-              128 - bits, float(lhs / 2 ** (128 - bits)), 'OK' if ok else 'FAIL'), flush=True)
+              D - bits, float(lhs / 2 ** (D - bits)), 'OK' if ok else 'FAIL'), flush=True)
     if not ok:
         return None
     return dict(set=PSET, h=TOTAL, shape=SHAPE, k=FK, a=FA, d=num_layers(), b=b, N=N, bits=bits, qh=qh, rho=rho, t=t, o=o,
@@ -2403,6 +2926,23 @@ def maxn_bits(h, shape, b, k, a, bits=100, pset='signer'):
         lo, hi = (mid, hi) if ok(mid) else (lo, mid)
     return sig4(lo)
 
+def limit_bits(h, shape, b, k, a, bits, pset):
+    """maxn_bits for a search over every configuration (`limits-bits`): (N, the cover attack at `bits` bits), N the
+    largest limit certified at `bits` bits, None if the small route certifies nothing from a tenth of the attack up
+    (the option of one Chernoff factor and the tables, n <= NMAX, do not reach the loads of this target)"""
+    set_config(h, shape, b, k, a, pset)
+    att = attack_bits(h, shape, b, k, a, bits)
+    def ok(N):
+        try: return certify_bits(b, N, bits, verbose=False) is not None
+        except Exception: return False
+    lo = next((int(f * att / 10) for f in range(9, 0, -1) if ok(int(f * att / 10))), None)
+    if lo is None: return None, att
+    hi = int(1.01 * att) if lo == int(0.9 * att) else int(lo + att / 10) + 1
+    while hi - lo > max(1, lo // 100000):
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if ok(mid) else (lo, mid)
+    return sig4(lo), att
+
 BITS_HEADER = """import FORS.Certificates.Build
 
 /-! Certificates of the FORS lifetimes at %d bits, total height %d (generated by
@@ -2427,6 +2967,26 @@ BITS_REUSE = (' A layered key of\n'
               "24 trees of height 10 uses the full key's certificate: the small route does not depend on key generation.")
 assert BITS_FIRST in BITS_HEADER and BITS_REUSE in BITS_HEADER
 
+BITS_LEVEL_HEADER = """import FORS.Certificates.BuildLevels
+
+/-! Certificates of the FORS lifetimes of the %(fam)s parameter set of the level of %(level)d bits at %(bits)d bits,
+total height %(h)d (hash values of %(n)d bytes: digests of %(D)d bits; generated by
+`scripts/fors_certificates.py emit-bits`, checked by the kernel with `decide +kernel`, exact rational
+arithmetic, no `native_decide`). A target of %(bits)d bits constrains only the budgets `q < 2^%(bits)d`, all of them
+small: for each configuration, a Poisson table up to `n1 = %(nmax)d`, the small-route option of one Chernoff
+factor (`.F`) at baseline `ρ / 2^%(D)d`, the near certificate and `checkSmallSD` at `qh = 2^%(bits)d`
+(`Checkers/Levels.lean`, at `D = %(D)d` and the chain bound `v = %(v)d`). The tables, the options and the near
+certificates are rebuilt from their scalars (`poisOf`, `buildOptD`, `buildOptND`) and pass their checkers by
+construction (`BuildLevels.lean`). -/
+
+namespace FORS.Security.H0
+
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+-- one check at a time: with asynchronous elaboration the memory of the finished checks is kept
+set_option Elab.async false
+"""
+
 def bits_header_of(pset):
     """the header of the certificates at fewer bits of one height of a parameter set"""
     if pset == 'signer':
@@ -2436,7 +2996,9 @@ def bits_header_of(pset):
                                'total height %d (generated by\n').replace(BITS_REUSE, '')
 
 def emit_bits(certs, path, bits):
-    out = [bits_header_of(cset(certs[0])) % (bits, certs[0]['h'], bits, bits, NMAX, bits)]
+    pset = cset(certs[0])
+    out = [BITS_LEVEL_HEADER % level_words(pset, h=certs[0]['h'], bits=bits, nmax=NMAX) if level_of(pset) != 127 else
+           bits_header_of(pset) % (bits, certs[0]['h'], bits, bits, NMAX, bits)]
     for c in certs:
         if c.get('reuse'):
             continue
@@ -2446,21 +3008,21 @@ def emit_bits(certs, path, bits):
         out.append('/-- Poisson table, %s, %d bits. -/' % (describe(c), bits))
         out.append('def tab%s : PoisT := %s\n' % (tag, lean_tab(c['t'])))
         out.append('theorem tab%s_ok : checkPT tab%s = true := checkPT_poisOf (by decide +kernel)\n' % (tag, tag))
-        out.append('theorem rate%s_ok : checkRate %d %d %d %d tab%s = true := by decide +kernel\n'
-                   % (tag, H, b, N, c['qh'], tag))
-        out.append('/-- The small-route option at baseline `ρ / 2^128`. -/')
+        out.append('theorem rate%s_ok : %s %d %d %d %d tab%s = true := by decide +kernel\n'
+                   % (tag, lv('checkRate'), H, b, N, c['qh'], tag))
+        out.append('/-- The small-route option at baseline `ρ / 2^%d`. -/' % D)
         out.append('def small%s : Opt := %s\n' % (tag, lean_opt(b, 'tab' + tag, c['t'], c['o'])))
-        out.append('theorem small%s_ok : checkOpt %d %d %d %d tab%s small%s = true :=\n    checkOptF_build (by decide +kernel)\n'
-                   % (tag, H, b, k, a, tag, tag))
+        out.append('theorem small%s_ok : %s %d %d %d %d tab%s small%s = true :=\n    %s (by decide +kernel)\n'
+                   % (tag, lv('checkOpt'), H, b, k, a, tag, tag, lvt('checkOptF_build')))
         out.append('/-- The near certificate. -/')
         out.append('def near%s : OptN := %s\n' % (tag, lean_optN(b, 'tab' + tag, c['t'], c['on'])))
-        out.append('theorem near%s_ok : checkOptN %d %d %d tab%s near%s = true :=\n    checkOptN_build (by decide +kernel)\n'
-                   % (tag, H, k, a, tag, tag))
+        out.append('theorem near%s_ok : checkOptN %d %d %d tab%s near%s = true :=\n    %s (by decide +kernel)\n'
+                   % (tag, H, k, a, tag, tag, lvt('checkOptN_build')))
         out.append('/-- The plain rate `ρ`. -/')
         out.append('def rho%s : ℚ := %s\n' % (tag, q(c['rho'])))
-        out.append('theorem check%s_ok : ForsPotential.checkSmallS %d %d %d %d %d %d rho%s small%s.cthr small%s.B\n'
+        out.append('theorem check%s_ok : ForsPotential.%s %d %d %d %d %d %d rho%s small%s.cthr small%s.B\n'
                    '    ((2 ^ %d * near%s.En : ℚ) / 2) = true := by decide +kernel\n'
-                   % (tag, H, b, a, N, c['qh'], bits, tag, tag, tag, b, tag))
+                   % (tag, lvv('checkSmallS'), H, b, a, N, c['qh'], bits, tag, tag, tag, b, tag))
     out.append('end FORS.Security.H0\n')
     write_layout(path, '\n'.join(out), single=True)
 
@@ -2489,13 +3051,29 @@ namespace FORS.LifetimesCompact
 open Security ForsPotential
 """
 
+LIFETIMES_BITS_LEVEL_HEADER = """%(imports)s
+
+/-! **Proofs of the lifetimes of the %(fam)s parameter set of the level of %(level)d bits, at %(bits)d bits**
+(generated by `scripts/fors_certificates.py emit-bits`): one theorem per configuration (`Params.%(pruned)s`,
+`Params.%(layered)s`), `ForsPotential.det_bitsSD` at digests of `D = %(D)d` bits and the chain bound `v = %(v)d`,
+applied to the configuration's small-route certificate (`Certificates/%(dir)s/Bits%(bits)d/H*.lean`), as `det_bitsS`
+in `Lifetimes100.lean`. `Main.lean` states each of them again and proves it with the theorem here. -/
+
+namespace FORS.Lifetimes%(set)s
+
+open Security ForsPotential
+"""
+
 def emit_lifetimes_bits(certs, path, bits):
     heights = sorted({c['h'] for c in certs})
     pset = cset(certs[0])
     assert all(cset(c) == pset for c in certs)
     imports = '\n'.join(['import FORS.Certificates.ClosingBits'] +
                         ['import %s.Bits%d.H%d' % (cert_module(pset), bits, h) for h in heights])
-    out = [LIFETIMES_BITS_HEADER % (imports, bits, bits) if pset == 'signer' else
+    level = level_of(pset)
+    Dp, v = 8 * PSETS[pset]['n'], PSETS[pset]['vbound']
+    out = [LIFETIMES_BITS_LEVEL_HEADER % dict(level_lifetimes_words(pset, imports), bits=bits) if level != 127 else
+           LIFETIMES_BITS_HEADER % (imports, bits, bits) if pset == 'signer' else
            LIFETIMES_BITS_COMPACT_HEADER % (imports, bits, bits, bits)]
     for c in certs:
         b, N, H, k, a = c['b'], c['N'], c['h'], c['k'], c['a']
@@ -2504,6 +3082,14 @@ def emit_lifetimes_bits(certs, path, bits):
         out.append("/-- %s, %d bits (%.2f%% of the cover attack's %.5g at %d bits). -/"
                    % (upper1(describe(c)), bits, 100.0 * N / att, att, bits))
         out.append('theorem %s_bits%d : SecurityBits (%s) %d :=' % (pname(c), bits, lean_params(c), bits))
+        if level != 127:
+            # the explicit arguments of det_bitsSD (INTERFACE.md): D v H b k a N bits, then hD hv hH hb hk ha hN, then qh
+            out.append('  @det_bitsSD (%s) (by decide) %d %d %d %d %d %d %d %d (by decide) (by decide) (by decide)\n'
+                       '    (by decide) (by decide) (by decide) (by decide) %d\n'
+                       '    H0.rho%s H0.tab%s H0.small%s H0.near%s H0.tab%s_ok H0.rate%s_ok H0.small%s_ok\n'
+                       '    H0.near%s_ok H0.check%s_ok\n'
+                       % (lean_params(c), Dp, v, H, b, k, a, N, bits, c['qh'], bt, bt, bt, bt, bt, bt, bt, bt, bt))
+            continue
         out.append('  @det_bitsS (%s) (by decide) %d %d %d %d %d %d (by decide) (by decide) (by decide) (by decide)\n'
                    '    (by decide) %d\n'
                    '    H0.rho%s H0.tab%s H0.small%s H0.near%s H0.tab%s_ok H0.rate%s_ok H0.small%s_ok\n'
@@ -2554,7 +3140,8 @@ PARAMS_BITS = {100: {
 }}
 
 # The limits of the compact parameter set at fewer bits, by bits: (h, shape, b, k, a) -> N, the largest N certified by
-# `maxn-bits ... --set compact` (key generation does not enter the small route), `scripts/scheme.py` COMPACT_BITS100.
+# `maxn-bits ... --set compact` (key generation does not enter the small route). `scripts/scheme.py` reads these
+# limits from this table.
 # The keys of 2^32 that keep a subtree (16 trees, b = 20 and 12) sign over 100 times per instance, where the option of
 # one Chernoff factor and the tables (n <= NMAX) certify 80% and 58% of the cover attack at 100 bits.
 COMPACT_BITS = {100: {
@@ -2581,9 +3168,11 @@ COMPACT_BITS = {100: {
 }}
 
 def lifetime_bits(h, shape, b=None, k=24, a=10, bits=100, pset='signer'):
-    """The signature limit proved at `bits` bits, None if it has no certificate here."""
-    if pset == 'compact':
-        return COMPACT_BITS.get(bits, {}).get((h, shape, h if shape == 'layered' else b, k, a))
+    """The signature limit proved at `bits` bits, None if it has no certificate here: 100 bits in the sets at 127 bits,
+    the secondary target of the level above (SECONDARY: 127 bits in `signer159` and `compact159`, 159 bits in
+    `signer191` and `compact191`)."""
+    if known_set(pset) != 'signer':
+        return set_bits(pset).get(bits, {}).get((h, shape, h if shape == 'layered' else b, k, a))
     p = PARAMS_BITS.get(bits, {})
     if shape == 'layered':
         return p.get((h, 'layered', h, k, a)) or (p.get((h, 'pruned', h, 24, 10)) if (k, a) == (24, 10) else None)
@@ -2596,9 +3185,12 @@ def uniform_lifetime_bits(L, bits=100):
 
 def configs_bits(bits, pset='signer'):
     """(h, shape, b, k, a, N) of every configuration of a parameter set at `bits` bits: the pruned keys, then the
-    layered keys (more trees first), by height; the compact set in the order of COMPACT_PARAMS"""
+    layered keys (more trees first), by height; the compact set in the order of COMPACT_PARAMS; a set of a higher
+    level in the order of level_keys, without the configurations that have no certificate at these bits"""
     if pset == 'compact':
         return [key + (COMPACT_BITS[bits].get(key),) for key in COMPACT_PARAMS]
+    if pset != 'signer':
+        return [key + (LEVEL_BITS[pset][bits][key],) for key in level_keys(pset) if key in LEVEL_BITS[pset].get(bits, {})]
     out = []
     for h in HEIGHTS:
         for (b, _, _) in PARAMS.get(h, []):
@@ -2630,7 +3222,7 @@ def task_seg(h, shape, b, N, k, a, qtop, hv, qstart, pset='signer'):
 
 def task_swcover(h, k, a, N, lx):
     set_config(h, 'layered', h, k, a)
-    return sw_cover_part(h, N, dict(qh=int(2 ** (128 + lx)), lx=lx), verbose=False)
+    return sw_cover_part(h, N, dict(qh=int(2 ** (D + lx)), lx=lx), verbose=False)
 
 def task_bits(h, shape, b, k, a, N, bits, pset='signer'):
     set_config(h, shape, b, k, a, pset)
@@ -2686,7 +3278,7 @@ class Engine:
 
 def config_tasks(h, shape, b, N, lx, k, a, pset='signer'):
     set_config(h, shape, b, k, a, pset)
-    qh = int(2 ** (128 + lx))
+    qh = int(2 ** (D + lx))
     return ('small', h, shape, b, N, lx, k, a, pset), [('seg', h, shape, b, N, k, a, qtop, hv, qs, pset)
                                                       for qtop, hv, qs in cover_segs(b, qh, qh + 1)]
 
@@ -2697,7 +3289,7 @@ def sw_tasks(h, N, lx, k, a, qL=None):
         p = sw_pin_get(h, N, lx)
         qL = p and p['qtop'] + 1
     segs = [] if qL is None else [('seg', h, 'layered', h, N, k, a, qtop, hv, qs)
-                                  for qtop, hv, qs in cover_segs(h, int(2 ** (128 + lx)), qL)]
+                                  for qtop, hv, qs in cover_segs(h, int(2 ** (D + lx)), qL)]
     return ('small', h, 'layered', h, N, lx, k, a), ('swcover', h, k, a, N, lx), segs
 
 def bits_tasks(bits, pset='signer'):
@@ -2712,14 +3304,20 @@ def bits_tasks(bits, pset='signer'):
         out.append(((h, shape, b, k, a, N), ('bits', h, shape, b, k, a, N, bits, pset)))
     return out
 
-def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=100, sets=tuple(PSETS)):
+def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=None, sets=tuple(PSETS)):
     """certify every configuration of the parameter sets `sets` (parallel tasks, Engine) and write the files of `what`
     under root, for the signer-friendly set:
     emit: Certificates/H*.lean; sw: Certificates/H*SW.lean; lifetimes: Lifetimes.lean (needs emit and sw);
-    bits: Certificates/Bits<bits>/H*.lean and Lifetimes<bits>.lean;
+    bits: Certificates/Bits<bits>/H*.lean and Lifetimes<bits>.lean, at every target below the level at which the set
+    has limits (bits_of: 100 bits), or at `bits` only;
     for the compact set, the same under other names (it has no key of the three routes): Certificates/Compact/H*.lean,
     LifetimesCompact.lean, Certificates/Compact/Bits<bits>/H*.lean, LifetimesCompact<bits>.lean, and
-    Certificates/Compact.lean, which imports every certificate of the set (write_collector)."""
+    Certificates/Compact.lean, which imports every certificate of the set (write_collector);
+    for a set of a higher level (`signer159`, `compact159`, `signer191`, `compact191`), the same under
+    Certificates/L<level>/ and Certificates/L<level>/Compact/ (cert_module), Lifetimes<level>.lean and
+    LifetimesCompact<level>.lean, with the level's secondary target (SECONDARY) in Bits<bits>/ and
+    Lifetimes<level>_<bits>.lean, LifetimesCompact<level>_<bits>.lean, and the collectors Certificates/L<level>.lean,
+    Certificates/L<level>/Compact.lean."""
     cache_load()
     E = Engine(jobs)
     t0 = time.time()
@@ -2734,24 +3332,26 @@ def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=100, sets=t
     for t in sorted(segs, key=lambda t: (t[3] != t[1], -t[7])): E.submit(t)
     for key in plan: E.submit(plan[key][0])
     for cfg in sws: E.submit(swt[cfg][0])
-    bt = {ps: bits_tasks(bits, ps) if 'bits' in what else [] for ps in sets}
+    bt = {ps: {bb: bits_tasks(bb, ps) for bb in (bits_of(ps) if 'bits' in what else []) if bits in (None, bb)}
+          for ps in sets}
     for ps in sets:
-        for _, t in bt[ps]:
-            if t: E.submit(t)
+        for bb in bt[ps]:
+            for _, t in bt[ps][bb]:
+                if t: E.submit(t)
     for ps in sets:
         certs = []
         for cfg in cfgs[ps]:
             (h, shape, b, N, lx, k, a), (ts, tsegs) = cfg, plan[ps, cfg]
             s = E.get(ts)
             assert s is not None, ('small route', ps, cfg)
-            r = assemble_covers(b, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
             set_config(h, shape, b, k, a, ps)
+            r = assemble_covers(b, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
             assert r is not None and r[2], ('large route', ps, cfg)
             certs.append(dict(set=PSET, h=TOTAL, shape=SHAPE, d=num_layers(), K=kcredit(b), b=b, k=FK, a=FA, N=N, lx=lx,
                               qh=s['qh'], rho=s['rho'], t=s['t'], o=s['o'], on=s['on'], covers=r[0], heavy=r[1],
                               complete=r[2]))
         d = cert_dir(root, ps)
-        os.makedirs(d, exist_ok=True)
+        if certs: os.makedirs(d, exist_ok=True)
         for h in sorted({c['h'] for c in certs}):
             emit([c for c in certs if c['h'] == h], os.path.join(d, 'H%d.lean' % h))
         for cfg in sws if ps == 'signer' else []:
@@ -2762,18 +3362,18 @@ def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=100, sets=t
             assert s is not None and part is not None, ('SW', cfg)
             if not tsegs or tsegs[0][9] != part[2]:          # the large route starts elsewhere: build it now
                 tsegs = sw_tasks(h, N, lx, k, a, part[2])[2]
-            r = assemble_covers(h, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
             set_config(h, 'layered', h, k, a)
+            r = assemble_covers(h, [(t[7], t[8], t[9]) for t in tsegs], [E.get(t) for t in tsegs])
             assert r is not None and r[2], ('SW large route', cfg)
             s = dict(s, lx=lx)
             c = sw_cert(h, N, s, part, r)
             emit_sw(c, os.path.join(d, 'H%dSW.lean' % h))
             certs.append(c)
-        if 'lifetimes' in what:
+        if 'lifetimes' in what and certs:
             emit_lifetimes(certs, lifetimes_path(root, ps))
-        if bt[ps]:
+        for bb in bt[ps]:
             bcerts, full = [], {}
-            for (h, shape, b, k, a, N), t in bt[ps]:
+            for (h, shape, b, k, a, N), t in bt[ps][bb]:
                 if t is None:
                     c = dict(full[h]); c.update(shape='layered', d=3, reuse=True, base=full[h])
                     bcerts.append(c)
@@ -2783,8 +3383,8 @@ def regen(root, jobs, what=('emit', 'sw', 'lifetimes', 'bits'), bits=100, sets=t
                 c['base'] = c
                 if shape == 'pruned' and b == h: full[h] = c
                 bcerts.append(c)
-            write_bits(bcerts, root, bits, ps)
-        if ps != 'signer' and (cfgs[ps] or bt[ps]):
+            if bcerts: write_bits(bcerts, root, bb, ps)
+        if ps != 'signer' and (cfgs[ps] or any(bt[ps].values())):
             write_collector(root, ps)
     E.drain()
     E.close()
@@ -2799,11 +3399,28 @@ def write_bits(certs, root, bits, pset='signer'):
     emit_lifetimes_bits(certs, lifetimes_path(root, pset, bits), bits)
 
 def write_collector(root, pset):
-    """Certificates/<Set>.lean: the import of every certificate module of a set other than the signer-friendly one
-    (at 127 bits and at the fewer bits of COMPACT_BITS), so that `lake build FORS.Certificates.<Set>` checks them all"""
-    assert pset == 'compact'
+    """Certificates/<Set>.lean: the import of every certificate module of a set other than the signer-friendly one at
+    127 bits (at its level and at the fewer bits of its limits, bits_of), so that `lake build FORS.Certificates.<Set>`
+    checks them all: Certificates/Compact.lean, Certificates/L159.lean, Certificates/L159/Compact.lean, ..."""
     base = cert_module(pset)
     heights = sorted({cfg[0] for cfg in configs(pset)})
+    if pset != 'compact':
+        mods = ['%s.H%d' % (base, h) for h in heights] + \
+            ['%s.Bits%d.H%d' % (base, bits, h) for bits in bits_of(pset)
+             for h in sorted({cfg[0] for cfg in configs_bits(bits, pset)})]
+        rel = '/'.join(base.split('.')[2:])
+        doc = ('/-! Every certificate of the %s parameter set at %d bits (hash values of %d bytes; generated by\n'
+               '`scripts/fors_certificates.py`): at %d bits (`%s/H*.lean`, the two routes, %d configurations)%s.\n'
+               '`%s.lean`%s apply%s the closing theorems to them. -/\n'
+               % ('compact' if family(pset) == 'compact' else 'signer-friendly', level_of(pset), PSETS[pset]['n'],
+                  level_of(pset), rel, len(configs(pset)),
+                  ''.join(' and at %d bits (`%s/Bits%d/H*.lean`, the small route, %d configurations)'
+                          % (bits, rel, bits, len(configs_bits(bits, pset))) for bits in bits_of(pset)),
+                  'Lifetimes' + set_name(pset),
+                  ''.join(' and `Lifetimes%s_%d.lean`' % (set_name(pset), bits) for bits in bits_of(pset)),
+                  '' if bits_of(pset) else 's'))
+        open(os.path.join(root, *base.split('.')) + '.lean', 'w').write('\n'.join('import ' + m for m in mods) + '\n\n' + doc)
+        return
     mods = ['%s.H%d' % (base, h) for h in heights] + \
         ['%s.Bits%d.H%d' % (base, bits, h) for bits in sorted(COMPACT_BITS) for h in heights]
     doc = ('/-! Every certificate of the compact parameter set (generated by `scripts/fors_certificates.py`): at 127 bits\n'
@@ -2822,6 +3439,142 @@ def opt_set(argv):
         return argv[i + 1], argv[:i] + argv[i + 2:]
     return None, argv
 
+def opt_level(argv):
+    """--level L (127, 159 or 191: the parameter sets of that level; default None) and the remaining arguments"""
+    if '--level' in argv:
+        i = argv.index('--level')
+        assert int(argv[i + 1]) in LEVELS, 'the levels are: %s' % ', '.join(map(str, LEVELS))
+        return int(argv[i + 1]), argv[:i] + argv[i + 2:]
+    return None, argv
+
+# ---------------- the search of the limits of a set (`limits`, `limits-bits`) ----------------
+#
+# For a signature limit N, the small route passes up to a split lx_s(N), which falls as N grows, and the large route
+# from a split lx_l(N), which rises with N: at a split lx the two routes certify min(Ns(lx), Nl(lx)), Ns the largest N
+# of the small route there (falling in lx) and Nl that of the large route (rising). `limit_search` finds the split of
+# the grid where they cross: Ns by bisection (the small route alone, a few seconds per N), one run of the large route
+# at Ns per split tried, and a bisection of the large route at the split below the crossing.
+LX_GRID = [i / 8 for i in range(-112, -39)]      # the splits tried: -14, -13.875, ..., -4.875
+
+def limit_search(h, shape, b, k, a, pset, att, log=None):
+    """(N, lx): the largest signature limit that the two routes certify on LX_GRID, rounded down to four significant
+    digits, and its split; (None, None) if nothing is certified. `att`: the cover attack's lifetime (the search stays
+    below 1.02 att)."""
+    set_config(h, shape, b, k, a, pset)
+    say = log or (lambda *x: None)
+    top, tol = int(1.02 * att), lambda n: max(1, n // 20000)
+    def small(N, lx):
+        try: return small_route(b, N, lx, verbose=False) is not None
+        except Exception: return False
+    def large(N, lx):
+        qh = int(2 ** (D + lx))
+        try: r = large_covers(b, N, qh, qh + 1, verbose=False)
+        except Exception: return False
+        return r is not None and r[2]
+    memo = {}
+    def Ns(i):
+        if i not in memo:
+            lx, lo, hi = LX_GRID[i], max(1, att // 8), top
+            if not small(lo, lx): memo[i] = 0
+            elif small(hi, lx): memo[i] = hi
+            else:
+                while hi - lo > tol(lo):
+                    mid = (lo + hi) // 2
+                    lo, hi = (mid, hi) if small(mid, lx) else (lo, mid)
+                memo[i] = lo
+            say('  lx %s: small route up to N = %d' % (lx, memo[i]))
+        return memo[i]
+    pm = {}
+    def P(i):
+        if i not in pm:
+            pm[i] = Ns(i) == 0 or large(Ns(i), LX_GRID[i])
+            say('  lx %s: the large route %s at N = %d' % (LX_GRID[i], 'passes' if pm[i] else 'fails', Ns(i)))
+        return pm[i]
+    lo, hi = -1, len(LX_GRID) - 1
+    assert P(hi), 'the large route fails at the last split of the grid'
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if P(mid) else (mid, hi)
+    best = (Ns(hi), LX_GRID[hi])
+    if lo >= 0:                                # the split below the crossing: the large route's limit there
+        lx, nlo, nhi = LX_GRID[lo], best[0], Ns(lo)
+        if large(nlo + tol(nlo), lx):
+            nlo += tol(nlo)
+            while nhi - nlo > tol(nlo):
+                mid = (nlo + nhi) // 2
+                nlo, nhi = (mid, nhi) if large(mid, lx) else (nlo, mid)
+            best = (nlo, lx)
+            say('  lx %s: the large route up to N = %d' % best[::-1])
+    N, lx = sig4(best[0]), best[1]
+    for _ in range(40):
+        if N == 0: return None, None
+        if small(N, lx) and large(N, lx): return N, lx
+        N = sig4(N - max(1, N // 1000))
+    return None, None
+
+def _limit_task(t):
+    pset, key, att = t
+    t0 = time.time()
+    N, lx = limit_search(*key, pset, att)
+    return pset, key, att, N, lx, time.time() - t0
+
+def _limit_bits_task(t):
+    pset, key, bits = t
+    t0 = time.time()
+    N, att = limit_bits(*key, bits, pset)
+    return pset, key, bits, att, N, time.time() - t0
+
+def level_attack(pset, key):
+    """the pinned cover attack of a configuration of a higher level, else the generator's own estimate of it (the exact
+    binomial loads of attack_bits, floats: within a few units of `scripts/scheme.py`'s)"""
+    h, shape, b, k, a = key
+    return LEVEL_ATTACK[pset].get(key) or attack_bits(h, shape, b, k, a, level_of(pset))
+
+def search_limits(sets, jobs, only=None):
+    """`limits`: the limits (N, lx) of the configurations of the sets of the higher levels among `sets`, searched in
+    parallel (one worker per configuration), printed as the lines of LEVEL_PARAMS"""
+    import concurrent.futures as cf, multiprocessing as mp
+    tasks = [(ps, key, level_attack(ps, key)) for ps in sets if ps in LEVEL_PARAMS for key in level_keys(ps)
+             if only is None or only(ps, key)]
+    res = {}
+    with cf.ProcessPoolExecutor(min(jobs, max(1, len(tasks))), mp_context=mp.get_context('fork')) as ex:
+        for ps, key, att, N, lx, dt in ex.map(_limit_task, sorted(tasks, key=lambda t: (t[1][2] == t[1][0], t[1][0]))):
+            res[ps, key] = (N, lx)
+            L = nominal_log2(ps, key)
+            print('%-10s %-28s N %s lx %s  (%s of the cover attack %d%s)  %.0fs' % (
+                ps, key, N, lx, 'none' if N is None else '%.1f%%' % (100.0 * N / att), att,
+                '' if L is None else '; 2^%d %s' % (L, 'reached' if N is not None and N >= 2 ** L else 'NOT REACHED'), dt),
+                flush=True)
+    for ps in sets:
+        if ps not in LEVEL_PARAMS: continue
+        print("    '%s': {" % ps)
+        for key in level_keys(ps):
+            if (ps, key) in res and res[ps, key][0] is not None:
+                print('        %r: (%d, %r),' % (key, res[ps, key][0], res[ps, key][1]))
+        print('    },', flush=True)
+    return res
+
+def search_limits_bits(sets, jobs, only=None):
+    """`limits-bits`: the limits of the same configurations at the secondary target of their level (SECONDARY), through
+    the small route alone, printed as the lines of LEVEL_BITS"""
+    import concurrent.futures as cf, multiprocessing as mp
+    tasks = [(ps, key, SECONDARY[level_of(ps)]) for ps in sets if ps in LEVEL_PARAMS for key in level_keys(ps)
+             if only is None or only(ps, key)]
+    res = {}
+    with cf.ProcessPoolExecutor(min(jobs, max(1, len(tasks))), mp_context=mp.get_context('fork')) as ex:
+        for ps, key, bits, att, N, dt in ex.map(_limit_bits_task, tasks):
+            res[ps, key] = N
+            print('%-10s %-28s %d bits: N %s  (%s of the cover attack at %d bits, %d)  %.0fs' % (
+                ps, key, bits, N, 'none' if N is None else '%.2f%%' % (100.0 * N / att), bits, att, dt), flush=True)
+    for ps in sets:
+        if ps not in LEVEL_PARAMS: continue
+        print("    '%s': {%d: {" % (ps, SECONDARY[level_of(ps)]))
+        for key in level_keys(ps):
+            if res.get((ps, key)) is not None:
+                print('        %r: %d,' % (key, res[ps, key]))
+        print('    }},', flush=True)
+    return res
+
 def opt_jobs(argv):
     """--jobs N (default: every core) and the remaining arguments"""
     if '--jobs' in argv:
@@ -2831,7 +3584,9 @@ def opt_jobs(argv):
 
 if __name__ == '__main__':
     one_set, sys.argv = opt_set(sys.argv)        # --set NAME: one parameter set
-    pset, sets = one_set or 'signer', (one_set,) if one_set else tuple(PSETS)
+    level, sys.argv = opt_level(sys.argv)        # --level L: the parameter sets of one level
+    assert one_set is None or level is None, '--set or --level'
+    pset, sets = one_set or 'signer', (one_set,) if one_set else sets_of(level) if level else tuple(PSETS)
     cmd = sys.argv[1] if len(sys.argv) > 1 else None
     if cmd == 'check':
         h, shape, b, N, lx = int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), int(float(sys.argv[5])), float(sys.argv[6])
@@ -2874,18 +3629,18 @@ if __name__ == '__main__':
         h, shape, b, N = int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), int(float(sys.argv[5]))
         set_config(h, shape, b)
         for lx in [float(a) for a in sys.argv[6:]]:
-            qh = int(2 ** (128 + lx))
+            qh = int(2 ** (D + lx))
             t = make_poisT(b, N, qh)
             fm = FModel(t)
             on = make_optN(b, t)
             c = (2 ** b * on.En) / 2
             rho = choose_rho(qh)
-            o, _ = make_opt(b, t, fm, rho / 2 ** 128)
-            x = Fr(qh, 2 ** 128)
+            o, _ = make_opt(b, t, fm, rho / 2 ** D)
+            x = Fr(qh, 2 ** D)
             rate = Fr(N, 2 ** b * 2 ** FA)
             near = (2 - rho + x + rate) * qh * c
             print('lx %s: rho %.6f 2^128B %.5f coin %.5f near %.5f lhs %.6f rate ok %s' % (
-                lx, float(rho), float(2 ** 128 * o.B), float(Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** 129)),
+                lx, float(rho), float(2 ** D * o.B), float(Fr((2 * scanMb(b) - 1) * qh, scanMb(b) * 2 ** (D + 1))),
                 float(near), float(small_lhs(b, N, qh, rho, o.B, c)), rate <= rho - 1 - x), flush=True)
     elif cmd in ('emit', 'emit-lifetimes', 'regen'):
         # emit [ROOT] [--jobs N]: Certificates/H*.lean and H*SW.lean; emit-lifetimes: and Lifetimes.lean;
@@ -2953,11 +3708,20 @@ if __name__ == '__main__':
         att = attack_bits(h, shape, b, k, a, bits)
         print('bits %d H %d %s b %d k %d a %d: N %d (%.3f%% of the attack %d)' % (bits, h, shape, b, k, a, N, 100.0 * N / att, att), flush=True)
     elif cmd == 'emit-bits':
-        # emit-bits BITS [ROOT] [--jobs N]: write FORS/Certificates/BitsBITS/H*.lean and FORS/LifetimesBITS.lean
+        # emit-bits BITS [ROOT] [--jobs N]: write FORS/Certificates/BitsBITS/H*.lean and FORS/LifetimesBITS.lean (and
+        # those of the other sets with limits at BITS bits)
         jobs, argv = opt_jobs(sys.argv[2:])
         bits = int(argv[0])
         regen(argv[1] if len(argv) > 1 else ROOT, jobs, ('bits',), bits, sets)
         print('written')
+    elif cmd in ('limits', 'limits-bits'):
+        # limits [--set NAME | --level L] [--jobs N] [H SHAPE B K A]: search the limits of the configurations of the
+        # sets of the higher levels (all of them, or the one named), to pin in LEVEL_PARAMS; limits-bits: at the
+        # secondary target, to pin in LEVEL_BITS
+        jobs, argv = opt_jobs(sys.argv[2:])
+        one = (int(argv[0]), argv[1], int(argv[2]), int(argv[3]), int(argv[4])) if len(argv) >= 5 else None
+        only = (lambda ps, key: key == one) if one else None
+        (search_limits if cmd == 'limits' else search_limits_bits)(sets, jobs, only)
     elif cmd == 'relayout':
         # relayout FILE [--single]: write a certificate file in the text of emit (one module per height, as before the
         # layout) as its modules (write_layout), and remove it

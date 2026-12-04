@@ -1044,9 +1044,11 @@ footer .versions a + a { margin-left: 0; }
   // the unit of every cost, in short and in full (a word joiner after the hyphen: no line ends on "Keccak-")
   var PERM = 'permutations', KF = 'Keccak-\u2060f', KECCAK = KF + ' permutations';
   var LEAN = '[proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
-  // how a lifetime is known: proved in Lean, or (est) estimated from the cover attack, with the margin of the data
+  // how a lifetime is known: proved in Lean (est false); the limit of the certificate generator, whose Lean proof
+  // is not there yet (est 'certified'); or estimated from the cover attack, with the margin of the data
   function proof(est) {
     if (!est) return LEAN;
+    if (est === 'certified') return 'the limit our certificate generator certifies, not yet proved in Lean';
     if (!(D.margin > 1)) throw new Error('no margin');
     return 'estimated as the cover attack\'s limit with a ' + Math.round((D.margin - 1) * 100) + '% margin, not yet proved in Lean';
   }
@@ -1281,10 +1283,10 @@ footer .versions a + a { margin-left: 0; }
       return mlab('Lifetime', 'the security of the lifetimes', lifeTip(c.estimate)) + '<div>' + lifeOf(c) + ' signatures' + deg(c, d.about) +
         (what ? ' <span class="note">(' + what + ')</span>' : '') + '</div>';
     };
-    // the (i) of the row: its lifetimes are all proved, all estimates, or the marked ones are estimates
-    var ests = (lay_ ? [lay] : devs.map(function (d) { return cfg('pruned', d.b); })).map(function (c) { return !!c.estimate; });
-    var mixed = ests.indexOf(true) >= 0 && ests.indexOf(false) >= 0;
-    var rowTip = mixed ? lifeTip(false).slice(0, -1) + '; ≈: ' + proof(true) + '.' : lifeTip(ests[0]);
+    // the (i) of the row: its lifetimes are all proved, none is, or the marked ones are not
+    var ests = (lay_ ? [lay] : devs.map(function (d) { return cfg('pruned', d.b); })).map(function (c) { return c.estimate || false; });
+    var unproved = ests.filter(Boolean), mixed = unproved.length > 0 && unproved.length < ests.length;
+    var rowTip = mixed ? lifeTip(false).slice(0, -1) + '; ≈: ' + proof(unproved[0]) + '.' : lifeTip(ests[0]);
     [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', rowTip); });
     // one of the two lifetime rows is shown: the layered key has the same lifetime on every device
     document.querySelector('[data-f="life-0"]').closest('tr').classList.toggle('gone', lay_);
