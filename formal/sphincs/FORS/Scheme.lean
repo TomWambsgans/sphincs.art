@@ -21,9 +21,8 @@ signature under every bottom leaf is **FORS** with `k = forsTrees` trees of heig
   `H(P || root || m || BE32(i) || R)`, concatenated and cut to `DIGEST_BYTES = TB + LB + MD` bytes,
   whose fields are FIPS 205 Algorithm 19's with the index first: the tree and the leaf of the bottom
   layer (big-endian integers), which make the index `idx`, then the `k` leaf indices (`a` bits each,
-  most significant bit first). The index lies in the first call, so a grinding attempt needs one call,
-  and `P || root || m`, the first 64 bytes of every call, is one SHA-256 or BLAKE2s block per
-  message;
+  most significant bit first). The index lies in the first call, so a grinding attempt needs one
+  call;
 * an opening reveals, per tree, the secret of the selected leaf and its `a` auth nodes, the siblings
   at heights `0 .. a - 1`: the verifier folds all `a` levels to the root.
 
@@ -52,11 +51,9 @@ which separates them. The layout is leanVM's leanSPHINCS except for three change
 starts and the FORS secrets are derived two per hash, the digest calls put the randomizer last, and
 the digest puts the index first.
 
-The model is one random oracle on these inputs. Keccak-256 hashes them as they are (FIPS 205's SHAKE
-instance); SHA-256 and BLAKE2s hash a tweakable input's `P` in a cached block, then the compressed
-address `ADRSc` (FIPS 205's SHA2 instance), a re-encoding injective on the scheme's own inputs
-(argued, not proved in Lean, in PROOF.md), and the address-less inputs as they
-are. So the statements cover the three hashes and only the costs (`Cost`) depend on the hash.
+The hash is Keccak-256, which hashes these inputs as they are (FIPS 205's SHAKE instance, Keccak-256
+standing in for SHAKE256). The model is one random oracle on them; the verification costs (`Cost`)
+count Keccak-f permutations.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -564,9 +561,7 @@ def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter)
   bytesLE 32 prf ++ bytesLE 16 parameter ++ framedMessage message
 
 /-- `P || root || m || BE32(call) || R` (84 bytes): one call of the message digest, FIPS 205's `H_msg`
-in counter mode with the randomizer last. Its first 64 bytes `P || root || m` are the same for every
-call and every randomizer of a message: one block of SHA-256 and BLAKE2s, compressed once per
-message. -/
+in counter mode with the randomizer last. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
   bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++

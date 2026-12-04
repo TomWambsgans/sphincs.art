@@ -125,15 +125,15 @@ pub const SEED_TAG: &[u8] = b"leanSPHINCS";
 
 /// Bytes of one digest call, `P | root | m | BE32(i) | R`.
 pub const DIGEST_INPUT_LEN: usize = DIGEST_FIXED_LEN + DIGEST_TAIL_LEN;
-/// Bytes every digest call of a message shares, `P | root | m`: one SHA-256 or BLAKE2s block.
+/// Bytes every digest call of a message shares, `P | root | m`.
 pub const DIGEST_FIXED_LEN: usize = PUBLIC_PARAM_LEN + N + MESSAGE_LEN;
 /// Bytes of a call after them, `BE32(i) | R`.
 pub const DIGEST_TAIL_LEN: usize = 4 + RANDOMIZER_LEN;
 
-/// The digest calls of a message before their tails: `P | root | m` absorbed once (one compression
-/// with SHA-256 and BLAKE2s, none with Keccak-256), then each call `BE32(i) | R` costs one.
-pub fn digest_state(cfg: &Config, pk: &PublicKey, m: &Message) -> Midstate {
-    Midstate::raw(cfg.hash(), &[&pk.public_param, &pk.root, m], DIGEST_TAIL_LEN)
+/// The digest calls of a message before their tails: `P | root | m` absorbed once, then each call
+/// `BE32(i) | R` costs one permutation.
+pub fn digest_state(pk: &PublicKey, m: &Message) -> Midstate {
+    Midstate::raw(&[&pk.public_param, &pk.root, m], DIGEST_TAIL_LEN)
 }
 
 /// Call `i` of the digest of randomizer `rho`, `H(P | root | m | BE32(i) | R)`, whole.
@@ -143,7 +143,7 @@ pub fn digest_call(state: &Midstate, i: u32, rho: &Randomizer) -> [u8; 32] {
 
 /// `H_msg(R, P, root, m)` in counter mode: the calls `H(P | root | m | BE32(i) | R)`, whole, call 0
 /// first, of which the first [`Config::digest_bytes`] are the digest. The randomizer comes last, so
-/// every call of a message shares its first block, and the message is not framed.
+/// every call of a message shares its first 64 bytes, and the message is not framed.
 pub fn h_msg(cfg: &Config, state: &Midstate, rho: &Randomizer) -> Vec<u8> {
     (0..cfg.digest_calls() as u32).flat_map(|i| digest_call(state, i, rho)).collect()
 }
@@ -173,11 +173,11 @@ pub fn digest_fields(cfg: &Config, digest: &[u8]) -> (u64, Vec<usize>) {
 
 /// The message digest read as the index and the FORS leaves.
 pub fn message_digest(cfg: &Config, pk: &PublicKey, rho: &Randomizer, m: &Message) -> (u64, Vec<usize>) {
-    digest_fields(cfg, &h_msg(cfg, &digest_state(cfg, pk, m), rho))
+    digest_fields(cfg, &h_msg(cfg, &digest_state(pk, m), rho))
 }
 
 /// The node `j` of level `level` (counted from the one-time leaves) of tree `tree` at layer `layer`.
-pub fn xmss_node(pp: &Pp, layer: usize, tree: u32, level: usize, j: u64, left: &Digest, right: &Digest) -> Digest {
+pub fn xmss_node(pp: &PublicParam, layer: usize, tree: u32, level: usize, j: u64, left: &Digest, right: &Digest) -> Digest {
     th_digests(pp, &tweak(TREE).at(layer, tree).word2(level as u32).word3(j as u32), &[*left, *right])
 }
 
@@ -199,7 +199,7 @@ pub struct XmssTree {
 impl XmssTree {
     /// `start` must be a multiple of `2^b`.
     pub fn from_leaves(
-        pp: &Pp, layer: usize, tree: u32, height: usize, b: usize, start: u64, leaves: Vec<Digest>,
+        pp: &PublicParam, layer: usize, tree: u32, height: usize, b: usize, start: u64, leaves: Vec<Digest>,
         surrogates: Vec<Digest>,
     ) -> Self {
         assert!(b <= height && start.is_multiple_of(1 << b));
@@ -244,7 +244,7 @@ impl XmssTree {
 }
 
 /// `Tree.fold`: the node the leaf of a one-time key and its path reach.
-pub fn tree_fold(pp: &Pp, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
+pub fn tree_fold(pp: &PublicParam, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
     let e = u64::from(key.leaf);
     path.iter().enumerate().fold(leaf, |current, (level, sibling)| {
         let (left, right) = if (e >> level) & 1 == 0 { (current, *sibling) } else { (*sibling, current) };
@@ -253,7 +253,7 @@ pub fn tree_fold(pp: &Pp, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest
 }
 
 /// The whole tree of height `height` that holds a one-time key, built from the master secret.
-pub fn layer_tree(pp: &Pp, master: &MasterSecret, key: &OtsKey, height: usize) -> XmssTree {
+pub fn layer_tree(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, height: usize) -> XmssTree {
     let leaves = (0..1u32 << height)
         .map(|leaf| wots_leaf(pp, master, &OtsKey { leaf, ..*key }))
         .collect();
@@ -264,7 +264,7 @@ pub fn layer_tree(pp: &Pp, master: &MasterSecret, key: &OtsKey, height: usize) -
 #[derive(Clone)]
 pub struct SecretKey {
     cfg: Config,
-    pp: Pp,
+    pp: PublicParam,
     /// `S`, FIPS 205's `SK.seed`.
     master: MasterSecret,
     /// `SK.prf`, the key of the randomizer.
@@ -278,38 +278,43 @@ impl SecretKey {
         &self.cfg
     }
 
-    pub fn pp(&self) -> &Pp {
+    pub fn pp(&self) -> &PublicParam {
         &self.pp
     }
 
     pub fn public_key(&self) -> PublicKey {
-        PublicKey { root: self.top.root, public_param: self.pp.bytes() }
+        PublicKey { root: self.top.root, public_param: self.pp }
     }
 }
 
+/// The first byte of the configuration bound into the seed ([`configured_seed`]). It numbered the hash
+/// function when the scheme had a choice of three, 0 being Keccak-256, and it stays so that the keys do
+/// not change.
+pub const SEED_DOMAIN: u8 = 0;
+
 /// The seed a key is built from, `H("leanSPHINCS seed" | configuration | seed)`: one seed used under
 /// two configurations (in particular two pruning heights `b`, or two FORS shapes) gives unrelated
-/// keys, which share no one-time key and no few-time signature. The configuration is the hash, `h`,
-/// the shape and `b`, then `k` and `a` when they are not 24 and 10. One hash, outside the cost model.
+/// keys, which share no one-time key and no few-time signature. The configuration is the fixed domain
+/// byte [`SEED_DOMAIN`], `h`, the shape and `b`, then `k` and `a` when they are not 24 and 10. One
+/// hash, outside the cost model.
 pub fn configured_seed(cfg: &Config, seed: &MasterSecret) -> MasterSecret {
     let (shape, b) = match cfg.shape() {
         Shape::Pruned { b } => (0, b),
         Shape::Layered => (1, cfg.h()),
     };
-    let hash = HashFn::ALL.iter().position(|&f| f == cfg.hash()).unwrap() as u8;
     let mut input = b"leanSPHINCS seed".to_vec();
-    input.extend_from_slice(&[hash, cfg.h() as u8, shape, b as u8]);
+    input.extend_from_slice(&[SEED_DOMAIN, cfg.h() as u8, shape, b as u8]);
     if (cfg.k(), cfg.a()) != (FORS_TREES, FORS_HEIGHT) {
         input.extend_from_slice(&[cfg.k() as u8, cfg.a() as u8]);
     }
     input.extend_from_slice(seed);
-    hash_bytes(cfg.hash(), &input)
+    keccak::hash(&input)
 }
 
 /// The two derivations of `slh_keygen_internal` from `S` (leanVM's): `P = Trunc_16(H(tag | S | 0))`
 /// and `SK.prf = H(tag | S | 1)`, 32 bytes.
-pub fn derive_key(hash: HashFn, sk_seed: &MasterSecret) -> (PublicParam, [u8; 32]) {
-    let derive = |domain: u8| hash_raw(hash, &[SEED_TAG, sk_seed, &[domain]]);
+pub fn derive_key(sk_seed: &MasterSecret) -> (PublicParam, [u8; 32]) {
+    let derive = |domain: u8| hash_raw(&[SEED_TAG, sk_seed, &[domain]]);
     (derive(0)[..N].try_into().unwrap(), derive(1))
 }
 
@@ -322,11 +327,10 @@ pub fn key_gen(cfg: &Config, seed: &MasterSecret) -> (SecretKey, PublicKey) {
 /// `SK.prf`; for a pruned key the low bits of `P` place the kept subtree, and the surrogates are
 /// derived from `S`. A layered key builds its top layer.
 pub fn key_gen_from_sk_seed(cfg: &Config, sk_seed: &MasterSecret) -> (SecretKey, PublicKey) {
-    let (public_param, prf) = derive_key(cfg.hash(), sk_seed);
-    let pp = Pp::new(cfg.hash, public_param);
+    let (pp, prf) = derive_key(sk_seed);
     let layers = cfg.layers();
     let (layer, height, b) = (layers.len() - 1, layers[layers.len() - 1], cfg.kept());
-    let s = u64::from_le_bytes(public_param[..8].try_into().unwrap()) & ((1 << (height - b)) - 1);
+    let s = u64::from_le_bytes(pp[..8].try_into().unwrap()) & ((1 << (height - b)) - 1);
     let start = s << b;
     let leaves = (0..1u64 << b)
         .map(|j| wots_leaf(&pp, sk_seed, &OtsKey { layer, tree: 0, leaf: (start + j) as u32 }))
@@ -353,8 +357,8 @@ pub fn framed_message(m: &Message) -> Vec<u8> {
 }
 
 /// `H(SK.prf | P | M')`, 93 bytes: FIPS 205's `PRF_msg` with `opt_rand = P`.
-pub fn randomizer_walk(hash: HashFn, prf: &[u8; 32], public_param: &PublicParam, m: &Message) -> RandomizerWalk {
-    let out = hash_raw(hash, &[prf, public_param, &framed_message(m)]);
+pub fn randomizer_walk(prf: &[u8; 32], public_param: &PublicParam, m: &Message) -> RandomizerWalk {
+    let out = hash_raw(&[prf, public_param, &framed_message(m)]);
     let mut step: Randomizer = out[N..].try_into().unwrap();
     step[0] |= 1;
     RandomizerWalk { base: out[..N].try_into().unwrap(), step }
@@ -369,7 +373,7 @@ pub fn randomizer(walk: &RandomizerWalk, i: u32) -> Randomizer {
 }
 
 /// `Sign`: take the least `i` whose randomizer `R_0 + i * delta` lands in the kept subtree (`i = 0`
-/// for a full or layered key; an attempt is one compression, call 0 of the digest), open
+/// for a full or layered key; an attempt is one permutation, call 0 of the digest), open
 /// FORS, sign its key with WOTS+C, then at each layer above sign the root of the tree below. The
 /// caller keeps the number of signatures within the limit of the configuration
 /// (formal/sphincs/README.md); nothing here counts them.
@@ -379,9 +383,9 @@ pub fn sign(sk: &SecretKey, m: &Message) -> Signature {
     let layers = cfg.layers();
     let top = layers.len() - 1;
     let below_top = cfg.below(top);
-    let walk = randomizer_walk(cfg.hash(), &sk.prf, &pk.public_param, m);
+    let walk = randomizer_walk(&sk.prf, &pk.public_param, m);
     // `P | root | m` is absorbed once; an attempt is call 0 alone, which holds the index.
-    let state = digest_state(cfg, &pk, m);
+    let state = digest_state(&pk, m);
     let rho = (0u32..)
         .map(|i| randomizer(&walk, i))
         .find(|rho| sk.top.contains(digest_index(cfg, &digest_call(&state, 0, rho)) >> below_top))
@@ -417,7 +421,7 @@ pub fn verify(cfg: &Config, pk: &PublicKey, m: &Message, sig: &Signature) -> Res
     {
         return Err(VerifyError::Malformed);
     }
-    let pp = &Pp::new(cfg.hash(), pk.public_param);
+    let pp = &pk.public_param;
     let (idx, leaves) = message_digest(cfg, pk, &sig.randomizer, m);
     let mut message = fors_recover(pp, &OtsKey::at(0, layers[0], idx), cfg.a(), &leaves, &sig.fors);
     for (layer, signed) in sig.layers.iter().enumerate() {
@@ -437,119 +441,112 @@ mod tests {
         std::array::from_fn(|i| x.wrapping_mul(31).wrapping_add(i as u8))
     }
 
-    fn keccak(h: usize, b: usize) -> Config {
-        Config::new(HashFn::Keccak256, h, Shape::Pruned { b })
+    fn pruned(h: usize, b: usize) -> Config {
+        Config::new(h, Shape::Pruned { b })
     }
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 
-    /// The compressions of `Gen` from `S`: the two derivations, the block of `P` (SHA-256, BLAKE2s),
-    /// the kept subtree of the top layer and a derivation and a node per surrogate
-    /// (`226 * 2^b + 2 (t - b) + 1` calls, FORS.md: 32 derivations, 192 chain steps and a leaf per
-    /// one-time key, a node per leaf but one).
-    fn keygen_compressions(cfg: &Config) -> u64 {
-        let c = |payload: usize| cfg.hash.call(payload);
+    /// The permutations of `Gen` from `S`: the two derivations, the kept subtree of the top layer and a
+    /// derivation and a node per surrogate (`226 * 2^b + 2 (t - b) + 1` calls, FORS.md: 32 derivations,
+    /// 192 chain steps and a leaf per one-time key, a node per leaf but one).
+    fn keygen_permutations(cfg: &Config) -> u64 {
+        let c = th_permutations;
         let leaf = (V / 2) as u64 * c(MASTER_SECRET_LEN) + (V * (CHAIN_LEN - 1)) as u64 * c(N) + c(V * N);
         let (b, height) = (cfg.kept(), *cfg.layers().last().unwrap());
-        2 * cfg.hash.cost(SEED_TAG.len() + MASTER_SECRET_LEN + 1)
-            + cfg.hash.caches_p() as u64
+        2 * keccak::permutations(SEED_TAG.len() + MASTER_SECRET_LEN + 1)
             + (1u64 << b) * leaf
             + ((1u64 << b) - 1) * c(2 * N)
             + (height - b) as u64 * (c(MASTER_SECRET_LEN) + c(2 * N))
     }
 
-    /// Every configuration of the note, per hash: a pruned key per height (at `b = max(h / 2, 12)`, so
-    /// that key generation and grinding both stay small) and every layered key, the lifetimes `2^24`
-    /// and `2^26` with their lighter FORS included. A signature has the configuration's size,
-    /// verifies at the configuration's cost, and is rejected under another message, a tampered value,
-    /// or another public parameter.
+    /// Every configuration of the note: a pruned key per height (at `b = max(h / 2, 12)`, so that key
+    /// generation and grinding both stay small) and every layered key, the lifetimes `2^24` and `2^26`
+    /// with their lighter FORS included. A signature has the configuration's size, verifies at the
+    /// configuration's cost, and is rejected under another message, a tampered value, or another
+    /// public parameter.
     #[test]
     fn every_configuration_signs_and_verifies() {
-        for hash in HashFn::ALL {
-            let pruned = HEIGHTS.map(|h| Config::new(hash, h, Shape::Pruned { b: (h / 2).max(12) }));
-            let layered = UNIFORM.map(|(lifetime, ..)| Config::uniform(hash, lifetime));
-            for cfg in pruned.into_iter().chain(layered) {
+        let pruned_keys = HEIGHTS.map(|h| pruned(h, (h / 2).max(12)));
+        let layered_keys = UNIFORM.map(|(lifetime, ..)| Config::uniform(lifetime));
+        for cfg in pruned_keys.into_iter().chain(layered_keys) {
+            let before = Counted::start();
+            let (sk, pk) = key_gen(&cfg, &seed(cfg.h() as u8 + cfg.k() as u8));
+            // the configured seed is one hash outside the cost model
+            assert_eq!(before.spent_besides(1), keygen_permutations(&cfg), "{cfg:?}");
+            for t in 0..2u8 {
+                let m: Message = std::array::from_fn(|i| t ^ i as u8);
                 let before = Counted::start();
-                let (sk, pk) = key_gen(&cfg, &seed(cfg.h() as u8 + cfg.k() as u8));
-                // the configured seed is one hash outside the cost model
-                assert_eq!(before.spent_besides(1), keygen_compressions(&cfg), "{cfg:?}");
-                for t in 0..2u8 {
-                    let m: Message = std::array::from_fn(|i| t ^ i as u8);
-                    let before = Counted::start();
-                    let sig = sign(&sk, &m);
-                    before.spent();
-                    let bytes = sig.to_bytes();
-                    assert_eq!(bytes.len(), cfg.sig_size(), "{cfg:?}");
-                    assert_eq!(Signature::from_bytes(&cfg, &bytes).unwrap(), sig);
-                    let before = Counted::start();
-                    assert_eq!(verify(&cfg, &pk, &m, &sig), Ok(()), "{cfg:?}");
-                    assert_eq!(before.spent(), cfg.verify_compressions(), "{cfg:?}");
-                    let mut other = m;
-                    other[0] ^= 1;
-                    assert!(verify(&cfg, &pk, &other, &sig).is_err());
+                let sig = sign(&sk, &m);
+                before.spent();
+                let bytes = sig.to_bytes();
+                assert_eq!(bytes.len(), cfg.sig_size(), "{cfg:?}");
+                assert_eq!(Signature::from_bytes(&cfg, &bytes).unwrap(), sig);
+                let before = Counted::start();
+                assert_eq!(verify(&cfg, &pk, &m, &sig), Ok(()), "{cfg:?}");
+                assert_eq!(before.spent(), cfg.verify_permutations(), "{cfg:?}");
+                let mut other = m;
+                other[0] ^= 1;
+                assert!(verify(&cfg, &pk, &other, &sig).is_err());
+                let mut bad = sig.clone();
+                bad.fors[3].secret[0] ^= 1;
+                assert!(verify(&cfg, &pk, &m, &bad).is_err());
+                for layer in 0..bad.layers.len() {
                     let mut bad = sig.clone();
-                    bad.fors[3].secret[0] ^= 1;
-                    assert!(verify(&cfg, &pk, &m, &bad).is_err());
-                    for layer in 0..bad.layers.len() {
-                        let mut bad = sig.clone();
-                        bad.layers[layer].wots[11][5] ^= 4;
-                        assert!(verify(&cfg, &pk, &m, &bad).is_err(), "{cfg:?} layer {layer}");
-                        let mut bad = sig.clone();
-                        bad.layers[layer].path[0][0] ^= 1;
-                        assert!(verify(&cfg, &pk, &m, &bad).is_err(), "{cfg:?} layer {layer}");
-                    }
-                    let mut other = pk;
-                    other.public_param[0] ^= 1;
-                    assert!(verify(&cfg, &other, &m, &sig).is_err());
+                    bad.layers[layer].wots[11][5] ^= 4;
+                    assert!(verify(&cfg, &pk, &m, &bad).is_err(), "{cfg:?} layer {layer}");
+                    let mut bad = sig.clone();
+                    bad.layers[layer].path[0][0] ^= 1;
+                    assert!(verify(&cfg, &pk, &m, &bad).is_err(), "{cfg:?} layer {layer}");
                 }
+                let mut other = pk;
+                other.public_param[0] ^= 1;
+                assert!(verify(&cfg, &other, &m, &sig).is_err());
             }
         }
     }
 
-    /// The sizes and verification costs of the ten shapes, per hash, as Lean proves them
-    /// (formal/sphincs/FORS/Configurations.lean): `(h, layered, k, a, bytes, Keccak-f, BLAKE2s,
-    /// SHA-256)`. The digest is 2 permutations with 24 trees of height 10 (two calls), 1 with 19 or 23
-    /// trees of height 9, and with SHA-256 and BLAKE2s its shared block plus one per call: 3 and 2.
+    /// The sizes and verification costs of the ten shapes, as Lean proves them
+    /// (formal/sphincs/FORS/Configurations.lean): `(h, layered, k, a, bytes, Keccak-f)`. The digest is
+    /// 2 permutations with 24 trees of height 10 (two calls), 1 with 19 or 23 trees of height 9.
     #[test]
     fn sizes_and_verification_costs() {
-        let table: [(usize, bool, usize, usize, usize, [u64; 3]); 10] = [
-            (20, false, 24, 10, 5588, [363, 377, 377]),
-            (22, false, 24, 10, 5620, [365, 379, 379]),
-            (24, false, 24, 10, 5652, [367, 381, 381]),
-            (26, false, 24, 10, 5684, [369, 383, 383]),
-            (28, false, 24, 10, 5716, [371, 385, 385]),
-            (24, true, 19, 9, 6524, [437, 469, 469]),
-            (24, true, 23, 9, 7164, [478, 510, 510]),
-            (24, true, 24, 10, 7708, [513, 545, 545]),
-            (26, true, 24, 10, 7740, [515, 547, 547]),
-            (28, true, 24, 10, 7772, [517, 549, 549]),
+        let table: [(usize, bool, usize, usize, usize, u64); 10] = [
+            (20, false, 24, 10, 5588, 363),
+            (22, false, 24, 10, 5620, 365),
+            (24, false, 24, 10, 5652, 367),
+            (26, false, 24, 10, 5684, 369),
+            (28, false, 24, 10, 5716, 371),
+            (24, true, 19, 9, 6524, 437),
+            (24, true, 23, 9, 7164, 478),
+            (24, true, 24, 10, 7708, 513),
+            (26, true, 24, 10, 7740, 515),
+            (28, true, 24, 10, 7772, 517),
         ];
-        for (h, layered, k, a, bytes, costs) in table {
-            for (hash, cost) in HashFn::ALL.into_iter().zip(costs) {
-                let cfg = if layered {
-                    let lifetime = UNIFORM.iter().find(|u| (u.1, u.2, u.3) == (h, k, a)).unwrap().0;
-                    Config::uniform(hash, lifetime)
-                } else {
-                    Config::new(hash, h, Shape::Pruned { b: h })
-                };
-                assert_eq!((cfg.h(), cfg.k(), cfg.a()), (h, k, a));
-                assert_eq!(cfg.sig_size(), bytes, "{cfg:?}");
-                assert_eq!(cfg.verify_compressions(), cost, "{cfg:?}");
-            }
+        for (h, layered, k, a, bytes, cost) in table {
+            let cfg = if layered {
+                let lifetime = UNIFORM.iter().find(|u| (u.1, u.2, u.3) == (h, k, a)).unwrap().0;
+                Config::uniform(lifetime)
+            } else {
+                pruned(h, h)
+            };
+            assert_eq!((cfg.h(), cfg.k(), cfg.a()), (h, k, a));
+            assert_eq!(cfg.sig_size(), bytes, "{cfg:?}");
+            assert_eq!(cfg.verify_permutations(), cost, "{cfg:?}");
         }
-        let full = keccak(24, 24);
-        assert_eq!((full.sig_size(), full.verify_compressions()), (BASELINE_SIG_SIZE, BASELINE_VERIFY_PERMUTATIONS));
+        let full = pruned(24, 24);
+        assert_eq!((full.sig_size(), full.verify_permutations()), (BASELINE_SIG_SIZE, BASELINE_VERIFY_PERMUTATIONS));
         // The digest: two calls with 24 trees of height 10 (33 to 35 bytes), one with 19 or 23 trees of
         // height 9 (26 and 30 bytes).
-        assert_eq!(keccak(24, 24).digest_parts(), (30, 0, 3));
-        assert_eq!(keccak(28, 28).digest_parts(), (30, 0, 4));
-        assert_eq!(Config::uniform(HashFn::Keccak256, 30).digest_parts(), (30, 3, 1));
-        assert_eq!(Config::uniform(HashFn::Keccak256, 24).digest_bytes(), 26);
-        assert_eq!(Config::uniform(HashFn::Keccak256, 26).digest_bytes(), 30);
+        assert_eq!(pruned(24, 24).digest_parts(), (30, 0, 3));
+        assert_eq!(pruned(28, 28).digest_parts(), (30, 0, 4));
+        assert_eq!(Config::uniform(30).digest_parts(), (30, 3, 1));
+        assert_eq!(Config::uniform(24).digest_bytes(), 26);
+        assert_eq!(Config::uniform(26).digest_bytes(), 30);
         for (lifetime, h, ..) in UNIFORM {
-            let layered = Config::uniform(HashFn::Keccak256, lifetime);
+            let layered = Config::uniform(lifetime);
             let heights = layered_heights(h);
             assert_eq!(heights.iter().sum::<usize>(), h);
             assert!(heights.len() == 3 && heights[1] == heights[2] && heights[1] >= 6 && heights[0] <= 12);
@@ -562,23 +559,23 @@ mod tests {
     fn unsupported_configurations_are_rejected() {
         for (h, b, ok) in [(24, 11, false), (24, 25, false), (18, 10, false), (21, 21, false), (20, 20, true),
                            (20, 14, true), (22, 22, true), (28, 20, true), (28, 9, false)] {
-            assert_eq!(std::panic::catch_unwind(|| keccak(h, b)).is_ok(), ok, "h = {h}, b = {b}");
+            assert_eq!(std::panic::catch_unwind(|| pruned(h, b)).is_ok(), ok, "h = {h}, b = {b}");
         }
         for (h, ok) in [(20, false), (22, false), (24, true), (25, false), (26, true), (28, true)] {
-            let layered = std::panic::catch_unwind(|| Config::new(HashFn::Keccak256, h, Shape::Layered));
+            let layered = std::panic::catch_unwind(|| Config::new(h, Shape::Layered));
             assert_eq!(layered.is_ok(), ok, "layered h = {h}");
         }
         for (lifetime, ok) in [(22, false), (24, true), (25, false), (26, true), (28, true), (30, true), (32, true), (34, false)] {
-            let uniform = std::panic::catch_unwind(|| Config::uniform(HashFn::Keccak256, lifetime));
+            let uniform = std::panic::catch_unwind(|| Config::uniform(lifetime));
             assert_eq!(uniform.is_ok(), ok, "uniform 2^{lifetime}");
         }
-        assert_eq!(Config::pruned(HashFn::Keccak256, 24, 12), keccak(20, 12));
-        assert_eq!(Config::new(HashFn::Keccak256, 24, Shape::Layered), Config::uniform(HashFn::Keccak256, 28));
+        assert_eq!(Config::pruned(24, 12), pruned(20, 12));
+        assert_eq!(Config::new(24, Shape::Layered), Config::uniform(28));
     }
 
     #[test]
     fn tampered_signatures_are_rejected() {
-        let cfg = keccak(24, 10);
+        let cfg = pruned(24, 10);
         let (sk, pk) = key_gen(&cfg, &seed(9));
         let m: Message = std::array::from_fn(|i| i as u8);
         let sig = sign(&sk, &m);
@@ -630,34 +627,23 @@ mod tests {
         short.fors[5].path.pop();
         assert_eq!(verify(&cfg, &pk, &m, &short), Err(VerifyError::Malformed));
         // A signature of another configuration of the same key bytes is not accepted.
-        let other = Config::new(HashFn::Blake2s, 24, Shape::Pruned { b: 10 });
-        assert!(verify(&other, &pk, &m, &sig).is_err());
+        assert_eq!(verify(&pruned(26, 10), &pk, &m, &sig), Err(VerifyError::Malformed));
+        assert_eq!(verify(&Config::uniform(28), &pk, &m, &sig), Err(VerifyError::Malformed));
     }
 
-    /// Pins the key and the signature bytes of one small pruned key per hash, and of a layered
-    /// key, so that a change to the addresses, the hash inputs or the serialization cannot pass
-    /// unnoticed.
+    /// Pins the key and the signature bytes of a small pruned key, and of the layered keys, so that a
+    /// change to the addresses, the hash inputs or the serialization cannot pass unnoticed.
     #[test]
     fn known_answers() {
         let m: Message = std::array::from_fn(|i| (7 * i) as u8);
-        let pinned = [
-            (HashFn::Keccak256, "5fe4fd0d83beacbe0dc121039f58372471b7f0aeb69520a5ef35474643dc1441",
-             "908e271fdfd0c0c1684870b939fe1e28333f97d91997d61a74c963b8616a5ae3", 11145),
-            (HashFn::Blake2s, "63ea5fe12ecd46431a633f42bc5cfebcd3991760b87e04b3807ec08d64427494",
-             "2172da11b4220b936351c7f5faead2fb65f21930c5860cacf36cd1808b12aa63", 4162),
-            (HashFn::Sha256, "5c35863349d3fe2fd1d097784fb4d2499440bbac3ad8384d620ccc041585c775",
-             "ba9628416666e42ecf7e2fdd8e1f7f4108b2499ca1cc48c10644fa922e5a2b80", 10134),
-        ];
-        for (hash, pk_hex, sig_hex, counter) in pinned {
-            // `b = 11` is not in `PRUNED`: a small key, quick to build.
-            let cfg = Config { hash, h: 24, shape: Shape::Pruned { b: 11 }, k: FORS_TREES, a: FORS_HEIGHT };
-            let (sk, pk) = key_gen(&cfg, &seed(1));
-            let sig = sign(&sk, &m);
-            let digest = keccak::hash(&sig.to_bytes());
-            assert_eq!(hex(&pk.to_bytes()), pk_hex, "{hash:?}");
-            assert_eq!(hex(&digest), sig_hex, "{hash:?}");
-            assert_eq!(sig.layers[0].counter, counter, "{hash:?}");
-        }
+        // `b = 11` is not in `PRUNED`: a small key, quick to build.
+        let cfg = Config { h: 24, shape: Shape::Pruned { b: 11 }, k: FORS_TREES, a: FORS_HEIGHT };
+        let (sk, pk) = key_gen(&cfg, &seed(1));
+        let sig = sign(&sk, &m);
+        let digest = keccak::hash(&sig.to_bytes());
+        assert_eq!(hex(&pk.to_bytes()), "5fe4fd0d83beacbe0dc121039f58372471b7f0aeb69520a5ef35474643dc1441");
+        assert_eq!(hex(&digest), "908e271fdfd0c0c1684870b939fe1e28333f97d91997d61a74c963b8616a5ae3");
+        assert_eq!(sig.layers[0].counter, 11145);
         // the layered key of height 24 with 24 trees, then the layered keys of 2^24 and 2^26
         let layered = [
             (28, "52f50eb113e6c24f2bfe87df6a36a2a6344d9aea3259bde83c6c9108106fc585",
@@ -668,7 +654,7 @@ mod tests {
              "f9552f1f72284e02c953ac851861c33d4a30b43db60820bcaca7a3498f472d2e"),
         ];
         for (lifetime, pk_hex, sig_hex) in layered {
-            let cfg = Config::uniform(HashFn::Keccak256, lifetime);
+            let cfg = Config::uniform(lifetime);
             let (sk, pk) = key_gen(&cfg, &seed(1));
             let digest = keccak::hash(&sign(&sk, &m).to_bytes());
             assert_eq!(hex(&pk.to_bytes()), pk_hex, "2^{lifetime}");
@@ -680,38 +666,39 @@ mod tests {
     /// the nodes and the surrogates of a pruned key do not collide.
     #[test]
     fn keygen_addresses_are_distinct() {
-        for hash in HashFn::ALL {
-            let addresses = addresses_of(|| {
-                key_gen(&Config::new(hash, 20, Shape::Pruned { b: 8 }), &seed(3));
-            });
-            let distinct: std::collections::BTreeSet<_> = addresses.iter().collect();
-            assert_eq!(distinct.len(), addresses.len(), "{hash:?}");
-        }
+        let addresses = addresses_of(|| {
+            key_gen(&pruned(20, 8), &seed(3));
+        });
+        let distinct: std::collections::BTreeSet<_> = addresses.iter().collect();
+        assert_eq!(distinct.len(), addresses.len());
     }
 
     /// One seed under two configurations gives unrelated keys: two pruning heights, two heights, two
-    /// shapes, two hashes or two FORS shapes.
+    /// shapes or two FORS shapes. Pins the configuration's bytes, the fixed domain byte first.
     #[test]
     fn configurations_do_not_share_keys() {
-        let a = configured_seed(&keccak(24, 12), &seed(5));
-        assert_ne!(a, configured_seed(&keccak(24, 13), &seed(5)));
-        assert_ne!(a, configured_seed(&keccak(22, 12), &seed(5)));
-        assert_ne!(a, configured_seed(&Config::new(HashFn::Keccak256, 24, Shape::Layered), &seed(5)));
-        assert_ne!(a, configured_seed(&Config::new(HashFn::Blake2s, 24, Shape::Pruned { b: 12 }), &seed(5)));
-        let layered = UNIFORM.map(|(lifetime, ..)| configured_seed(&Config::uniform(HashFn::Keccak256, lifetime), &seed(5)));
+        let a = configured_seed(&pruned(24, 12), &seed(5));
+        assert_ne!(a, configured_seed(&pruned(24, 13), &seed(5)));
+        assert_ne!(a, configured_seed(&pruned(22, 12), &seed(5)));
+        assert_ne!(a, configured_seed(&Config::new(24, Shape::Layered), &seed(5)));
+        let layered = UNIFORM.map(|(lifetime, ..)| configured_seed(&Config::uniform(lifetime), &seed(5)));
         let distinct: std::collections::BTreeSet<_> = layered.iter().collect();
         assert_eq!(distinct.len(), UNIFORM.len(), "2^24, 2^26 and 2^28 share the height 24, not the key");
+        let input = |configuration: &[u8]| [b"leanSPHINCS seed".as_slice(), configuration, &seed(5)].concat();
+        assert_eq!(a, keccak::hash(&input(&[0, 24, 0, 12])));
+        assert_eq!(layered[0], keccak::hash(&input(&[0, 24, 1, 24, 19, 9])), "2^24: 19 trees of height 9");
+        assert_eq!(layered[2], keccak::hash(&input(&[0, 24, 1, 24])), "2^28: 24 trees of height 10");
     }
 
     /// The signature's randomizer is the first attempt of the message's walk that lands, and the
     /// attempts before it are not `R - 1, R - 2, ...`. A layered key takes `R_0`.
     #[test]
     fn the_signer_takes_the_first_landing_attempt() {
-        let cfg = keccak(24, 10);
+        let cfg = pruned(24, 10);
         let (sk, pk) = key_gen(&cfg, &seed(4));
         for t in 0..4u8 {
             let m: Message = std::array::from_fn(|i| t.wrapping_mul(17) ^ i as u8);
-            let walk = randomizer_walk(cfg.hash(), &sk.prf, &pk.public_param, &m);
+            let walk = randomizer_walk(&sk.prf, &pk.public_param, &m);
             assert_eq!(walk.step[0] & 1, 1);
             let lands = |rho: &Randomizer| sk.top.contains(message_digest(&cfg, &pk, rho, &m).0);
             let i = (0u32..).find(|&i| lands(&randomizer(&walk, i))).unwrap();
@@ -723,31 +710,28 @@ mod tests {
                 assert_ne!(previous, u128::from_le_bytes(sig.randomizer).wrapping_sub(1));
             }
         }
-        let cfg = Config::uniform(HashFn::Sha256, 24);
-        let (sk, pk) = key_gen(&cfg, &seed(4));
+        let (sk, pk) = key_gen(&Config::uniform(24), &seed(4));
         let m = [3u8; MESSAGE_LEN];
-        assert_eq!(sign(&sk, &m).randomizer, randomizer_walk(cfg.hash(), &sk.prf, &pk.public_param, &m).base);
+        assert_eq!(sign(&sk, &m).randomizer, randomizer_walk(&sk.prf, &pk.public_param, &m).base);
     }
 
-    /// A grinding attempt is one compression with every hash and every FORS shape: call 0 alone,
-    /// after `P | root | m` (one block with SHA-256 and BLAKE2s), absorbed once per message.
+    /// A grinding attempt is one permutation with every FORS shape: call 0 alone, after `P | root | m`,
+    /// absorbed once per message.
     #[test]
-    fn a_randomizer_attempt_costs_one_compression() {
-        for hash in HashFn::ALL {
-            for cfg in [Config::new(hash, 24, Shape::Pruned { b: 12 }), Config::uniform(hash, 24)] {
-                let pk = PublicKey { root: [1; N], public_param: [3; PUBLIC_PARAM_LEN] };
-                let m = [5; MESSAGE_LEN];
-                let walk = randomizer_walk(hash, &[2; 32], &pk.public_param, &m);
+    fn a_randomizer_attempt_costs_one_permutation() {
+        for cfg in [pruned(24, 12), Config::uniform(24)] {
+            let pk = PublicKey { root: [1; N], public_param: [3; PUBLIC_PARAM_LEN] };
+            let m = [5; MESSAGE_LEN];
+            let walk = randomizer_walk(&[2; 32], &pk.public_param, &m);
+            let before = Counted::start();
+            let state = digest_state(&pk, &m);
+            assert_eq!(before.spent(), 0, "`P | root | m` is less than a block");
+            for i in 0..4 {
+                let rho = randomizer(&walk, i);
                 let before = Counted::start();
-                let state = digest_state(&cfg, &pk, &m);
-                assert_eq!(before.spent(), hash.caches_p() as u64, "{hash:?}");
-                for i in 0..4 {
-                    let rho = randomizer(&walk, i);
-                    let before = Counted::start();
-                    let index = digest_index(&cfg, &digest_call(&state, 0, &rho));
-                    assert_eq!(before.spent(), 1, "{hash:?}");
-                    assert_eq!(index, message_digest(&cfg, &pk, &rho, &m).0);
-                }
+                let index = digest_index(&cfg, &digest_call(&state, 0, &rho));
+                assert_eq!(before.spent(), 1);
+                assert_eq!(index, message_digest(&cfg, &pk, &rho, &m).0);
             }
         }
     }
@@ -757,13 +741,13 @@ mod tests {
     #[test]
     fn derivation_randomizer_and_digest_inputs() {
         let s = seed(2);
-        let (p, prf) = derive_key(HashFn::Keccak256, &s);
+        let (p, prf) = derive_key(&s);
         let input = |domain: u8| [b"leanSPHINCS".as_slice(), &s, &[domain]].concat();
         assert_eq!(input(0).len(), 44);
         assert_eq!(p[..], keccak::hash(&input(0))[..N]);
         assert_eq!(prf, keccak::hash(&input(1)));
         let m = [5u8; MESSAGE_LEN];
-        let walk = randomizer_walk(HashFn::Keccak256, &prf, &p, &m);
+        let walk = randomizer_walk(&prf, &p, &m);
         let input = [&prf[..], &p, &[0, 11], b"leanSPHINCS", &m].concat();
         assert_eq!(input.len(), 93);
         let output = keccak::hash(&input);
@@ -784,13 +768,11 @@ mod tests {
         let (base, step) = (u128::from_le_bytes(walk.base), u128::from_le_bytes(walk.step));
         assert_eq!(rho, base.wrapping_add(step.wrapping_mul(7)).to_le_bytes(), "R_0 + 7 delta");
         let pk = PublicKey { root: [9; N], public_param: p };
-        for hash in HashFn::ALL {
-            let cfg = Config::new(hash, 24, Shape::Pruned { b: 12 });
-            let call = |i: u32| [&p[..], &pk.root, &m, &i.to_be_bytes(), &rho].concat();
-            assert_eq!((call(0).len(), DIGEST_INPUT_LEN, DIGEST_FIXED_LEN), (84, 84, 64));
-            let expected = [hash_bytes(hash, &call(0)), hash_bytes(hash, &call(1))].concat();
-            assert_eq!(h_msg(&cfg, &digest_state(&cfg, &pk, &m), &rho), expected, "{hash:?}");
-        }
+        let cfg = pruned(24, 12);
+        let call = |i: u32| [&p[..], &pk.root, &m, &i.to_be_bytes(), &rho].concat();
+        assert_eq!((call(0).len(), DIGEST_INPUT_LEN, DIGEST_FIXED_LEN), (84, 84, 64));
+        let expected = [keccak::hash(&call(0)), keccak::hash(&call(1))].concat();
+        assert_eq!(h_msg(&cfg, &digest_state(&pk, &m), &rho), expected);
     }
 
     /// Pins where the digest's fields are: the bottom layer's tree and leaf first, as big-endian
@@ -801,7 +783,7 @@ mod tests {
         let bits = |from: usize, len: usize| -> u64 {
             (from..from + len).fold(0, |v, p| v << 1 | u64::from(digest[p / 8] >> (7 - p % 8) & 1))
         };
-        for cfg in [keccak(24, 24), keccak(28, 12), Config::uniform(HashFn::Keccak256, 24), Config::uniform(HashFn::Keccak256, 30)] {
+        for cfg in [pruned(24, 24), pruned(28, 12), Config::uniform(24), Config::uniform(30)] {
             let (md, tb, lb) = cfg.digest_parts();
             let bottom = cfg.layers()[0];
             let (idx, leaves) = digest_fields(&cfg, &digest);
@@ -817,37 +799,30 @@ mod tests {
         }
     }
 
-    /// Pins the encoding's input, `P | ADRS(WOTS_ENC, e) | message | counter` (68 bytes with
-    /// Keccak-256; the block of `P`, then `ADRSc` with SHA-256 and BLAKE2s), and its costs: the
-    /// signer pays the whole blocks once and 1 per counter.
+    /// Pins the encoding's input, `P | ADRS(WOTS_ENC, e) | message | counter` (68 bytes), and its
+    /// costs: the message and the counter share one block, so a counter costs one permutation.
     #[test]
     fn encoding_absorbs_the_message_and_the_counter() {
         let message = [7u8; N];
         let ots = OtsKey { layer: 1, tree: 3, leaf: 77 };
-        let pp = Pp::new(HashFn::Keccak256, [3u8; PUBLIC_PARAM_LEN]);
-        let input = [&pp.bytes()[..], &adrs(&ots.tweak(WOTS_ENC)), &message, &5u32.to_be_bytes()].concat();
+        let pp = [3u8; PUBLIC_PARAM_LEN];
+        let input = [&pp[..], &adrs(&ots.tweak(WOTS_ENC)), &message, &5u32.to_be_bytes()].concat();
         assert_eq!(input.len(), 68);
-        assert_eq!(encode(&pp, &ots, &message, 5), codeword(keccak::hash(&input)[..N].try_into().unwrap()));
-        let sha = Pp::new(HashFn::Sha256, [3u8; PUBLIC_PARAM_LEN]);
-        let input = [&sha.bytes()[..], &[0; 48], &adrs_c(&ots.tweak(WOTS_ENC)), &message, &5u32.to_be_bytes()].concat();
-        assert_eq!(encode(&sha, &ots, &message, 5), codeword(sha256::hash(&input)[..N].try_into().unwrap()));
-        for hash in HashFn::ALL {
-            let pp = Pp::new(hash, [3u8; PUBLIC_PARAM_LEN]);
-            let before = Counted::start();
-            let expected = encode(&pp, &ots, &message, 5);
-            assert_eq!(before.spent(), hash.call(N + COUNTER_LEN));
-            let before = Counted::start();
-            let state = encoding_midstate(&pp, &ots, &message);
-            assert_eq!(before.spent(), 0, "{hash:?}: the message and the counter share one block");
-            let before = Counted::start();
-            assert_eq!(encode_from(&state, 5), expected);
-            assert_eq!(before.spent(), 1, "one compression per counter, {hash:?}");
-        }
+        let expected = codeword(keccak::hash(&input)[..N].try_into().unwrap());
+        let before = Counted::start();
+        assert_eq!(encode(&pp, &ots, &message, 5), expected);
+        assert_eq!(before.spent(), th_permutations(N + COUNTER_LEN));
+        let before = Counted::start();
+        let state = encoding_midstate(&pp, &ots, &message);
+        assert_eq!(before.spent(), 0, "the message and the counter share one block");
+        let before = Counted::start();
+        assert_eq!(encode_from(&state, 5), expected);
+        assert_eq!(before.spent(), 1, "one permutation per counter");
     }
 
     #[test]
     fn wots_encoding_takes_about_14670_tries() {
-        let pp = Pp::new(HashFn::Keccak256, [7u8; PUBLIC_PARAM_LEN]);
+        let pp = [7u8; PUBLIC_PARAM_LEN];
         let tries: u64 = (0..100u32)
             .map(|e| u64::from(wots_encode(&pp, &OtsKey { layer: 0, tree: 0, leaf: e }, &[e as u8; N]).unwrap().0) + 1)
             .sum();

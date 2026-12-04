@@ -33,7 +33,7 @@ impl OtsKey {
 /// The starts of the `v` chains of a one-time key. One seed derivation, `P | ADRS | S` untruncated,
 /// gives two of them: chains `2 t` and `2 t + 1` are the two halves of the derivation at address `t`
 /// (FIPS 205's `PRF` takes one per hash: this halves the derivations of key generation).
-pub fn wots_secrets(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
+pub fn wots_secrets(pp: &PublicParam, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
     let mut secrets = [[0u8; N]; V];
     for t in 0..V / 2 {
         [secrets[2 * t], secrets[2 * t + 1]] = th_pair(pp, &wots_secret_tweak(key, t), master);
@@ -54,19 +54,19 @@ pub fn chain_tweak(key: &OtsKey, i: usize, to: usize) -> Tweak {
 }
 
 /// `steps` chain steps of chain `i` from position `start`.
-pub fn chain(pp: &Pp, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
+pub fn chain(pp: &PublicParam, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
     (start + 1..=start + steps).fold(value, |current, to| th(pp, &chain_tweak(key, i, to), &current))
 }
 
 /// The Merkle leaf of a one-time key: `Th` over its 64 chain ends.
-pub fn wots_leaf_hash(pp: &Pp, key: &OtsKey, ends: &[Digest; V]) -> Digest {
+pub fn wots_leaf_hash(pp: &PublicParam, key: &OtsKey, ends: &[Digest; V]) -> Digest {
     th_digests(pp, &key.tweak(WOTS_PK), ends)
 }
 
 /// The encoding hash after its fixed part, `P | ADRS(WOTS_ENC, key) | message`, the message being
-/// 16 bytes. The counter falls in the last block, so each counter costs one compression.
-pub fn encoding_midstate(pp: &Pp, key: &OtsKey, message: &Digest) -> Midstate {
+/// 16 bytes. The counter falls in the same block, so each counter costs one permutation.
+pub fn encoding_midstate(pp: &PublicParam, key: &OtsKey, message: &Digest) -> Midstate {
     Midstate::new(pp, &key.tweak(WOTS_ENC), message, COUNTER_LEN)
 }
 
@@ -77,7 +77,7 @@ pub fn encode_from(state: &Midstate, c: u32) -> Option<[u8; V]> {
 
 /// `Enc(P, key, message, c)`: `Th(P, ADRS(WOTS_ENC, key), message | BE32(c))` decoded, or `None` if it is not a
 /// codeword.
-pub fn encode(pp: &Pp, key: &OtsKey, message: &Digest, c: u32) -> Option<[u8; V]> {
+pub fn encode(pp: &PublicParam, key: &OtsKey, message: &Digest, c: u32) -> Option<[u8; V]> {
     encode_from(&encoding_midstate(pp, key, message), c)
 }
 
@@ -91,13 +91,13 @@ pub fn codeword(digest: &Digest) -> Option<[u8; V]> {
 
 /// The least admissible counter and its codeword. Deterministic in its inputs, which keeps one
 /// key to one codeword.
-pub fn wots_encode(pp: &Pp, key: &OtsKey, message: &Digest) -> Option<(u32, [u8; V])> {
+pub fn wots_encode(pp: &PublicParam, key: &OtsKey, message: &Digest) -> Option<(u32, [u8; V])> {
     let state = encoding_midstate(pp, key, message);
     (0..MAX_ENCODING_ATTEMPTS).find_map(|c| encode_from(&state, c as u32).map(|x| (c as u32, x)))
 }
 
 /// `Ots.sign` from the master secret: the counter and the chain value each chunk opens.
-pub fn wots_sign(pp: &Pp, master: &MasterSecret, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
+pub fn wots_sign(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let (c, x) = wots_encode(pp, key, message)?;
     let secrets = wots_secrets(pp, master, key);
     let signature = std::array::from_fn(|i| chain(pp, key, i, 0, x[i] as usize, secrets[i]));
@@ -105,7 +105,7 @@ pub fn wots_sign(pp: &Pp, master: &MasterSecret, key: &OtsKey, message: &Digest)
 }
 
 /// `Ots.leaf`: the leaf a claimed signature recovers, or `None` if the counter is not admissible.
-pub fn wots_recover(pp: &Pp, key: &OtsKey, message: &Digest, c: u32, signature: &[Digest; V]) -> Option<Digest> {
+pub fn wots_recover(pp: &PublicParam, key: &OtsKey, message: &Digest, c: u32, signature: &[Digest; V]) -> Option<Digest> {
     let x = encode(pp, key, message, c)?;
     let ends = std::array::from_fn(|i| {
         let start = x[i] as usize;
@@ -115,13 +115,13 @@ pub fn wots_recover(pp: &Pp, key: &OtsKey, message: &Digest, c: u32, signature: 
 }
 
 /// The chain ends of a one-time key, from the master secret.
-pub fn wots_ends(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
+pub fn wots_ends(pp: &PublicParam, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
     let secrets = wots_secrets(pp, master, key);
     std::array::from_fn(|i| chain(pp, key, i, 0, CHAIN_LEN - 1, secrets[i]))
 }
 
 /// The leaf of a one-time key, from the master secret.
-pub fn wots_leaf(pp: &Pp, master: &MasterSecret, key: &OtsKey) -> Digest {
+pub fn wots_leaf(pp: &PublicParam, master: &MasterSecret, key: &OtsKey) -> Digest {
     wots_leaf_hash(pp, key, &wots_ends(pp, master, key))
 }
 

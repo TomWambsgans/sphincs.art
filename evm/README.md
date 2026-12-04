@@ -1,7 +1,7 @@
 # EVM verifiers
 
-The source of the site's "EVM gas" figures: one verifier per Keccak-256 configuration (both parameter sets,
-every lifetime, pruned and uniform; 20 in all), and the gas of a call to each.
+The source of the site's "EVM gas" figures: one verifier per configuration (both parameter sets, every
+lifetime, pruned and uniform; 20 in all), and the gas of a call to each.
 
 - `gen.py` writes the verifiers (`src/`, inline assembly, the parameters as literals) and their tests
   (`test/`), taking the configurations from `scripts/scheme.py` and checking its signature sizes and hash

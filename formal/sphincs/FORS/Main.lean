@@ -31,9 +31,8 @@ Layered keys are at `h ∈ {24, 26, 28}`:
 * `.layered (h := h) (d := 3) (ℓ := ℓ) (k := k) (a := a) (N := N)`: a **layered key**, three layers,
   the two lower ones of height `ℓ` and the top one of height `h - 2ℓ`.
 
-**The hash** is not a parameter: the random oracle stands for Keccak-256, BLAKE2s and SHA-256
-alike, so each theorem covers the three hashes. Sizes and verification costs, which depend on the
-hash, are in `Configurations.lean`.
+**The hash** is Keccak-256: the random oracle stands for it. Signature sizes and verification costs
+(Keccak-f permutations) are in `Configurations.lean`.
 -/
 
 namespace FORS

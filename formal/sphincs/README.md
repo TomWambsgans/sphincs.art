@@ -41,8 +41,8 @@ FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain st
 secrets are derived two per hash (32 derivations per one-time key, 16 for the compact code, `2^(a-1)`
 per FORS tree), the
 digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
-randomizer last, and the digest puts the index first, so that a grinding attempt is one hash and
-P ‖ root ‖ m one SHA-256 or BLAKE2s block per message ([FORS.md](FORS.md)). The signer derives R0 and the step δ from
+randomizer last, and the digest puts the index first, so that a grinding attempt is one hash
+([FORS.md](FORS.md)). The signer derives R0 and the step δ from
 one randomizer hash H(SK.prf ‖ P ‖ M') per message and tries R0, R0 + δ, R0 + 2δ, … until the digest
 index lands in the kept subtree, so a repeated request returns the same signature. δ is odd, so the
 walk does not come back within 2^128 attempts (`walk_iterate_ne`), and secret, so a signature does
@@ -51,12 +51,12 @@ not tell which randomizers were rejected before it. The SUF-CMA game is
 queries in total (the adversary's, and those of keygen, signing and verification), a forgery has
 probability at most q / 2^127.
 
-The proof is the same for every hash: the random oracle stands for Keccak-256, BLAKE2s or SHA-256,
-and only the costs depend on the hash ([Scheme/VerificationCost.lean](FORS/Scheme/VerificationCost.lean),
-[Configurations.lean](FORS/Configurations.lean)). So the 30 configurations of the scheme
-(5 lifetimes, 2 shapes, 3 hashes) take 39 lifetime theorems (per lifetime: the full key, six kept subtree
-heights, five at 2^24, and the layered key, below), 10 size theorems and 30 cost theorems. The 10 configurations
-of the compact parameters (5 lifetimes, 2 shapes, Keccak-256) take 20 lifetime theorems (per lifetime: the
+The hash is Keccak-256: the random oracle stands for it, and the verification costs count its
+Keccak-f permutations ([Scheme/VerificationCost.lean](FORS/Scheme/VerificationCost.lean),
+[Configurations.lean](FORS/Configurations.lean)). The 10 configurations of the signer-friendly
+parameters (5 lifetimes, 2 shapes) take 39 lifetime theorems (per lifetime: the full key, six kept subtree
+heights, five at 2^24, and the layered key, below), 10 size theorems and 10 cost theorems. The 10 configurations
+of the compact parameters (5 lifetimes, 2 shapes) take 20 lifetime theorems (per lifetime: the
 full key, the kept subtrees of height 20 and 12, and the layered key), 10 size theorems and 10 cost theorems.
 
 The scheme, its hash inputs, the digest layout and the costs are documented in [FORS.md](FORS.md);
@@ -195,8 +195,8 @@ Limits at 100 bits (the small route alone, as above):
 | A successful seeded signature verifies | `Completeness.correct`, [Scheme/Correctness](FORS/Scheme/Correctness.lean) |
 | Computed subtree and surrogate path recover the root, at every layer | `Completeness.eval_treeFold_pruned_path`, [Scheme/Pruning](FORS/Scheme/Pruning.lean) |
 | Serialized signature length = 16 + 16·k·(a + 1) + (4 + 16·v)·d + 16·h bytes (v = 64 chains: 1028·d) | `signature_size`, [Scheme/Layout](FORS/Scheme/Layout.lean) |
-| An accepted verification costs exactly `verifyCost` compressions of each hash (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](FORS/Scheme/VerificationCost.lean) |
-| The size and the three verification costs of each of the 10 signer-friendly shapes, and the size and the Keccak-256 verification cost of each of the 10 compact shapes | [Configurations](FORS/Configurations.lean) |
+| An accepted verification costs exactly `verifyCost` Keccak-f permutations (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](FORS/Scheme/VerificationCost.lean) |
+| The size and the verification cost of each of the 10 signer-friendly shapes and of each of the 10 compact shapes | [Configurations](FORS/Configurations.lean) |
 
 ## Build
 

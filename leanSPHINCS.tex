@@ -40,7 +40,7 @@
 \section{The scheme}
 \label{sec:scheme}
 
-A SPHINCS-style scheme with three toggles, 30 configurations in all. Its components:
+A SPHINCS-style scheme over Keccak-256 with two toggles, 10 configurations in all. Its components:
 \begin{itemize}
   \item few-time signature (FTS): FORS~\cite{FIPS205} (\cref{sec:fts}), 24 trees of height 10; the layered keys of
         $2^{24}$ and $2^{26}$ take 19 and 23 trees of height 9
@@ -50,7 +50,7 @@ A SPHINCS-style scheme with three toggles, 30 configurations in all. Its compone
   \item the scheme follows leanVM's leanSPHINCS~\cite{leanvm} except for two changes, made for speed: one
         derivation gives two WOTS$^+$C chain starts or the secrets of two sibling FORS leaves (half the
         derivations at key generation and in a FORS instance), and the digest puts the index first and the
-        randomizer last (one compression per grinding attempt)
+        randomizer last (one Keccak-f permutation per grinding attempt)
 \end{itemize}
 
 \paragraph{The toggles.}
@@ -65,7 +65,6 @@ A SPHINCS-style scheme with three toggles, 30 configurations in all. Its compone
         key). \emph{Layered}: a hypertree of three layers (table below); key generation builds the top layer only,
         the signer builds the lower trees on the fly and does not grind. At $2^{24}$ and $2^{26}$ signatures its
         24-high tree uses each FTS instance less often, so it takes a lighter FORS.
-  \item[T3, hash.] Keccak-256, BLAKE2s or SHA-256.
 \end{description}
 
 \begin{center}
@@ -80,26 +79,16 @@ A SPHINCS-style scheme with three toggles, 30 configurations in all. Its compone
 \end{tabular}
 \end{center}
 Against a one-layer key of the same height and FORS, the two lower layers add two WOTS$^+$C signatures with their
-counters, 2\,056 bytes, and 146 Keccak-f permutations
-of verification (164 compressions with BLAKE2s or SHA-256).
+counters, 2\,056 bytes, and 146 Keccak-f permutations of verification.
 
-\paragraph{Hash inputs.} $\hash$ is truncated to 16 bytes except where noted. As in FIPS~205~\cite{FIPS205}, every
-input is $P \concat \mathit{ADRS} \concat \mathit{data}$: $P$ is the 16-byte public parameter, $\mathit{ADRS}$ the
-32-byte address (layer from the bottom, tree, type, key pair, chain or height, hash or index; big endian) or its
-22-byte compression $\mathit{ADRS^c}$. Types 0--6 are FIPS~205's, 7 is leanVM's WOTS$^+$C encoding and 11 the
-surrogates of a pruned key (8--10 are unused). An FTS instance takes the address of the bottom WOTS$^+$C key that
-signs it. Block cost of $\ell$ bytes:
-\begin{itemize}
-  \item \textbf{Keccak-256} (Ethereum's \texttt{keccak256}, FIPS~205's SHAKE layout): $P$ and $\mathit{ADRS}$
-        inline; $\lfloor\ell/136\rfloor+1$ Keccak-f[1600] permutations.
-  \item \textbf{SHA-256} and \textbf{BLAKE2s} (FIPS~205's SHA2 layout): $P$ alone in a zero-padded first block,
-        compressed once per key and cached, then $\mathit{ADRS^c}$; the $\ell$ bytes after it cost
-        $\lceil(\ell+9)/64\rceil$ compressions with SHA-256, $\lceil\ell/64\rceil$ with BLAKE2s.
-\end{itemize}
-With all three, a chain step, a tree node and a WOTS$^+$C counter try each cost one compression (the counter comes
-last). A digest call, 84 bytes with no address, costs one Keccak-f permutation; with SHA-256 or BLAKE2s its first
-64 bytes, $P\concat\mathit{root}\concat m$, are one block compressed once per message, then each call costs one
-compression. Counters are big endian, the encoding's digest is read most significant chunk first (FIPS~205's
+\paragraph{Hash inputs.} $\hash$ is Keccak-256 (Ethereum's \texttt{keccak256}), truncated to 16 bytes except where
+noted. As in FIPS~205's SHAKE layout~\cite{FIPS205}, every input is $P \concat \mathit{ADRS} \concat \mathit{data}$:
+$P$ is the 16-byte public parameter, $\mathit{ADRS}$ the 32-byte address (layer from the bottom, tree, type, key
+pair, chain or height, hash or index; big endian). Types 0--6 are FIPS~205's, 7 is leanVM's WOTS$^+$C encoding and
+11 the surrogates of a pruned key (8--10 are unused). An FTS instance takes the address of the bottom WOTS$^+$C key
+that signs it. An input of $\ell$ bytes costs $\lfloor\ell/136\rfloor+1$ Keccak-f[1600] permutations: one for a
+chain step, a tree node, a WOTS$^+$C counter try (the counter comes last) and a digest call (84 bytes with no
+address). Counters are big endian, the encoding's digest is read most significant chunk first (FIPS~205's
 $\mathrm{base}_{2^b}$), and a public key is $P\concat\mathit{root}$. Also:
 \begin{itemize}
   \item a pruned signer tries $R = R_0 + i\Delta$ for $i = 0, 1, \dots$ (modulo $2^{128}$), the lowest bit of
@@ -118,28 +107,27 @@ $\mathrm{base}_{2^b}$), and a public key is $P\concat\mathit{root}$. Also:
   \item unlike leanVM, the digest is FIPS~205's $H_{\mathrm{msg}}$ in counter mode with the randomizer last,
         $\hash(P\concat\mathit{root}\concat m\concat\mathrm{BE}_{32}(i)\concat R)$ for its calls $i$ (leanVM puts
         $R$ first), 32 bytes each, read index first (\cref{sec:fts}). The index lies in call 0, so a grinding
-        attempt computes call 0 only: one compression with every hash
+        attempt computes call 0 only: one permutation
 \end{itemize}
 
-\paragraph{The configurations.} Signature size and verification cost in compressions (Keccak-f[1600]
-permutations for Keccak-256), with FORS $24\times10$ unless stated; public and secret keys are 32 bytes each. A
-pruned key has the size and verification cost of the full key of its height. Throughout, costs are rounded up and
-lifetimes down.
+\paragraph{The configurations.} Signature size and verification cost in Keccak-f[1600] permutations, with FORS
+$24\times10$ unless stated; public and secret keys are 32 bytes each. A pruned key has the size and verification
+cost of the full key of its height. Throughout, costs are rounded up and lifetimes down.
 \begin{center}
-\begin{tabular}{llrrrr}
+\begin{tabular}{llrr}
   \toprule
-  lifetime & key & size (bytes) & Keccak-256 & BLAKE2s & SHA-256 \\
+  lifetime & key & size (bytes) & Keccak-f \\
   \midrule
-  $2^{24}$ & one tree, $h=20$ & 5\,588 & 363 & 377 & 377 \\
-   & layered ($10+7+7$), $19\times9$ & 6\,524 & 437 & 469 & 469 \\
-  $2^{26}$ & one tree, $h=22$ & 5\,620 & 365 & 379 & 379 \\
-   & layered ($10+7+7$), $23\times9$ & 7\,164 & 478 & 510 & 510 \\
-  $2^{28}$ & one tree, $h=24$ & 5\,652 & 367 & 381 & 381 \\
-   & layered ($10+7+7$) & 7\,708 & 513 & 545 & 545 \\
-  $2^{30}$ & one tree, $h=26$ & 5\,684 & 369 & 383 & 383 \\
-   & layered ($10+8+8$) & 7\,740 & 515 & 547 & 547 \\
-  $2^{32}$ & one tree, $h=28$ & 5\,716 & 371 & 385 & 385 \\
-   & layered ($10+9+9$) & 7\,772 & 517 & 549 & 549 \\
+  $2^{24}$ & one tree, $h=20$ & 5\,588 & 363 \\
+   & layered ($10+7+7$), $19\times9$ & 6\,524 & 437 \\
+  $2^{26}$ & one tree, $h=22$ & 5\,620 & 365 \\
+   & layered ($10+7+7$), $23\times9$ & 7\,164 & 478 \\
+  $2^{28}$ & one tree, $h=24$ & 5\,652 & 367 \\
+   & layered ($10+7+7$) & 7\,708 & 513 \\
+  $2^{30}$ & one tree, $h=26$ & 5\,684 & 369 \\
+   & layered ($10+8+8$) & 7\,740 & 515 \\
+  $2^{32}$ & one tree, $h=28$ & 5\,716 & 371 \\
+   & layered ($10+9+9$) & 7\,772 & 517 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -150,7 +138,7 @@ lifetimes of \cref{sec:lifetimes}, and $\approx 64$ bits in the QROM (TODO proof
 aggregation: after Glamsterdam a transaction pays at least 64 gas per calldata byte (EIP-7976), so a byte costs
 more than a hash. WOTS$^+$C has 32 chains of length $w=16$ and target sum 301 (about 1\,000 counter tries),
 the FORS trees are taller, a pruned key is one tree of height $h=\min(\text{lifetime}-2,\,28)$ and a layered
-key has a top layer of 10 or 12; Keccak-256 only. Key generation and signing cost more: about a minute to sign on
+key has a top layer of 10 or 12. Key generation and signing cost more: about a minute to sign on
 a Ledger, and 6 minutes to generate a layered key ($2^{26}$ and above). Gas: the floor, what a transaction carrying
 the signature pays at least (15\,000 and 64 per calldata byte), and what the signature adds to a transaction over
 that floor (its calldata at 16 and 4 gas per byte and its verification, measured on the verifiers of
@@ -158,7 +146,7 @@ that floor (its calldata at 16 and 4 gas per byte and its verification, measured
 \begin{center}
 \begin{tabular}{lllrrrr}
   \toprule
-  lifetime & key & FORS & bytes & Keccak-256 & gas (floor) & gas (over) \\
+  lifetime & key & FORS & bytes & Keccak-f & gas (floor) & gas (over) \\
   \midrule
   $2^{24}$ & one tree, $h=22$ & $13\times13$ & 3\,796 & 392 & 267\,160 & 110\,023 \\
    & layered ($10+8+8$) & $13\times11$ & 4\,476 & 740 & 310\,168 & 155\,461 \\
@@ -179,13 +167,12 @@ Its lifetimes are proved in Lean as those of the first parameter set are, 20 con
 \section{Lifetimes}
 \label{sec:lifetimes}
 
-Proved in Lean~\cite{proofs}, in the random-oracle model, for any hash (the model hashes
-$P\concat\mathit{ADRS}\concat\mathit{data}$; $\mathit{ADRS^c}$ and the padded block of $P$ are an injective
-re-encoding, argued in the proofs' documentation): if the whole game makes $q$ hash
+Proved in Lean~\cite{proofs}, in the random-oracle model (the model hashes
+$P\concat\mathit{ADRS}\concat\mathit{data}$): if the whole game makes $q$ hash
 queries in total (the adversary's, and those of key generation, signing and verification), a forgery has
 probability at most $q\cdot2^{-127}$, up to the
 signature limits below. One proof, for any height, shape, kept subtree height and number and height of FORS trees,
-gives the 39 limits, each with its certificate checked by the Lean kernel; the size and the three verification costs
+gives the 39 limits, each with its certificate checked by the Lean kernel; the size and the verification cost
 of each of the 10 shapes are separate theorems. The table gives the limits, then their ratio to the cover attack
 (\cref{sec:fts}). The layered key of each lifetime is the one of \cref{sec:scheme}: at $2^{24}$ and $2^{26}$, 24 high
 with the lighter FORS. The proof bounds small query budgets and large ones by two routes; for the key of $2^{24}$
@@ -221,7 +208,7 @@ A pruned key loses less than the pruning factor $2^{h-b}$: a forger's digest mus
 \section{Usage}
 \label{sec:usage}
 
-Costs in Keccak-f permutations at $2^{28}$ signatures, $h=24$ (\texttt{scripts/scheme.py} gives every configuration and hash).
+Costs in Keccak-f permutations at $2^{28}$ signatures, $h=24$ (\texttt{scripts/scheme.py} gives every configuration).
 A laptop CPU computes around $2^{27}$ per second, a server $2^{29}$, a Ledger Nano S+ about $5.8$
 thousand~\cite{hwbench}.
 \begin{center}
@@ -339,29 +326,23 @@ of $F$; keys, trees and the FORS key are hashed in the clear): key generation is
 height of the kept subtree or top layer, and preprocessing $k\,2^a$ leaf hashes ($24\,576$ for $24\times10$; plus
 the lower trees' chains of a layered key, and $\hash(s)$). Only the leaf layer touches the shared secrets: once the
 leaves leave the MPC they are public, and the $k(2^a-1)$ nodes above them and $T_k$ are a public computation. AND gates
-per compression: $36.3\cdot10^3$ for Keccak-f[1600] (1\,600 per round,
-less the public part of the first and most of the truncated last), $22.6\cdot10^3$ for SHA-256 (Bristol circuit),
-$14.9\cdot10^3$ for BLAKE2s (10 rounds of 8 functions of 6 additions modulo $2^{32}$, 31 AND gates each). Traffic per
-operator at $2^{28}$ signatures ($h=24$), 2-of-3:
+per Keccak-f[1600] permutation: $36.3\cdot10^3$ (1\,600 per round, less the public part of the first and most of
+the truncated last). Traffic per operator at $2^{28}$ signatures ($h=24$), 2-of-3:
 \begin{center}
-\begin{tabular}{lrrr}
+\begin{tabular}{lr}
   \toprule
-  & Keccak-256 & BLAKE2s & SHA-256 \\
-  \midrule
-  keygen, pruned $b=12$ & 3.6~GB & 1.5~GB & 2.3~GB \\
-  keygen, layered & 0.9~GB & 0.4~GB & 0.6~GB \\
-  preprocessing, pruned (one instance) & 112~MB & 46~MB & 70~MB \\
-  preprocessing, layered (and two lower trees) & 335~MB & 138~MB & 209~MB \\
+  keygen, pruned $b=12$ & 3.6~GB \\
+  keygen, layered & 0.9~GB \\
+  preprocessing, pruned (one instance) & 112~MB \\
+  preprocessing, layered (and two lower trees) & 335~MB \\
   \bottomrule
 \end{tabular}
 \end{center}
 Rounds: one per layer of AND gates for 2-of-3 (two, through a collector, from 3-of-5 on): 24 per Keccak-f
-permutation, and with ripple-carry adders 884 per BLAKE2s and 1\,607 per SHA-256 compression. Chains run in parallel,
-their steps in sequence (3 at key generation, 1 for a FORS leaf and 3 for the lower trees of a layered key), then
-one round opens them: 73, 2\,653 and 4\,822 rounds at key generation, and per preprocessing 25, 885 and 1\,608 for a
-pruned key, 73, 2\,653 and 4\,822 for a layered key (Keccak-256, BLAKE2s, SHA-256). Online, signing grinds about
-$2^h$ digests in the clear ($1.68\cdot10^7$ at $h=24$) and opens the $k$ FORS secrets (24), one part per signer per
-value.
+permutation. Chains run in parallel, their steps in sequence (3 at key generation, 1 for a FORS leaf and 3 for the
+lower trees of a layered key), then one round opens them: 73 rounds at key generation, and per preprocessing 25 for
+a pruned key, 73 for a layered key. Online, signing grinds about $2^h$ digests in the clear ($1.68\cdot10^7$ at
+$h=24$) and opens the $k$ FORS secrets (24), one part per signer per value.
 
 \paragraph{Remark.} The Lean proof covers the single deterministic signer. The prepared instances are uniform and each
 is used once, so the indices of threshold signatures are distributed as the single signer's, and the lifetime is
@@ -375,8 +356,7 @@ $\hash(m, J, c, r_1,\dots,r_t)$, each signer committing to $r_i$ before revealin
 $J$; it grinds the $2^{h-b}$ attempts in the clear and opens $F$ at the selected addresses. A signer advances $c$ (the
 session counts as a signature) when it reveals its own $r_i$, and each quorum has its own counter range, so there are
 at most $N$ in all. Traffic per operator at $h=24$, $b=12$, 2-of-3:
-0.46~TB once with Keccak-256 (0.19 and 0.29~TB with BLAKE2s and SHA-256), against 11.3~TB (4.6 and 7.0~TB) of
-preprocessing over the lifetime.
+0.46~TB once, against 11.3~TB of preprocessing over the lifetime.
 
 \subsection{Hardware wallets}
 \label{sec:ledger}
@@ -385,9 +365,7 @@ Grinding about $2^h$ randomizers onto a few prepared instances is too slow on a 
 Labs~\cite{riva}, the device delegates it to the untrusted host, which proves it with a STARK:
 \begin{enumerate}
   \item in its idle time, the device prepares $p$ uniformly random instances (from its secure randomness), as in
-        \cref{sec:threshold}: 16 at $h\le24$, 64 at $h=26$ and $h=28$, doubled with BLAKE2s or SHA-256 until
-        assisted signing is visibly faster than signing alone (up to 256 for a pruned key with $b=12$, 16 to 64 for a layered key;
-        \texttt{scripts/scheme.py}); where signing alone beats the 3~s of the STARK below, the device signs alone
+        \cref{sec:threshold}: 16 at $h\le24$, 64 at $h=26$ and $h=28$ (\texttt{scripts/scheme.py})
   \item to sign $m$, it derives $R_0$ and $\Delta$ in one hash of its secret key and $m$, and sends $m$, $R_0$,
         $\Delta$ and the $p$ indices to the host
   \item the host finds the least $i$ such that the index of $R_0 + i\Delta$ is one of the $p$, $\approx2^h/p$
@@ -402,10 +380,9 @@ it.
 Minimality makes $R$ a function of $(m, \text{secret key})$ and the prepared set, as for the deterministic signer;
 this flow is not covered by the Lean proof.
 
-\paragraph{Costs.} At $h=24$ and $26$ the host hashes $\approx2^{20}$ digests (call 0 only, one compression each)
-and proves them at 500 thousand Keccak-f permutations per second (750 thousand SHA-256, 1 million BLAKE2s
-compressions), 2.1~s with Keccak-256 (8.4~s at $h=28$).
-The device verifies the STARK: its hashing alone is about $10^4$ compressions (1.8~s with Keccak-256 at 5.8 thousand
+\paragraph{Costs.} At $h=24$ and $26$ the host hashes $\approx2^{20}$ digests (call 0 only, one permutation each)
+and proves them at 500 thousand Keccak-f permutations per second, 2.1~s (8.4~s at $h=28$).
+The device verifies the STARK: its hashing alone is about $10^4$ permutations (1.8~s at 5.8 thousand
 per second on a Ledger Nano S+~\cite{hwbench}), and we count the whole verification, optimistically, as 3~s: 5.2~s in all (12~s at $h=28$), less where more
 instances are prepared. Preparing an instance costs the device $79\cdot10^3$ Keccak-f permutations for a pruned
 key with $b=12$ and $167\cdot10^3$ for a layered one at $2^{28}$ ($345\cdot10^3$
@@ -483,7 +460,7 @@ is 33 to 35: two calls, the index in the first. With 19 and 23 trees of height 9
 
 \paragraph{Costs.} An opening is, per tree, the secret of the selected leaf and its $a$ authentication nodes:
 $16k(a+1)$ bytes, 4\,224 at $24\times10$. Verification hashes, per tree, the leaf and $a$ nodes, then $T_k$ over the
-$16k$ bytes of the roots: 268 Keccak-f permutations at $24\times10$ (271 compressions with BLAKE2s or SHA-256).
+$16k$ bytes of the roots: 268 Keccak-f permutations at $24\times10$.
 Signing builds the instance, per tree $2^{a-1}$ derivations (two secrets each), $2^a$ leaves and $2^a-1$ nodes,
 then $T_k$: $62\cdot10^3$ permutations at $24\times10$ ($74\cdot10^3$ with one derivation per secret, as in leanVM). Opening a
 secret alone still costs one derivation. Every signature has the same size and verification cost.

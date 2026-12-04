@@ -87,22 +87,15 @@ the derivation of the opened leaf's pair, which gives its secret and its sibling
 hash (the path node at height 0), then a path node at height `z ≥ 1` in `5 · 2^(z-1) - 1`
 (`hashCalls_treeOpen_exact`).
 
-**Verification cost** (`Scheme/VerificationCost.lean`, `Configurations.lean`). A tweakable model
-input of `n` bytes costs `n / 136 + 1` Keccak-f permutations; SHA-256 and BLAKE2s take FIPS 205's SHA2
-layout, `P || 0^48` compressed once per key and verification, then the 22-byte compressed address
-ADRSc and the payload: `⌈(n - 26 + 9) / 64⌉` SHA-256 compressions per call (its padding takes at
-least 9 bytes), `⌈(n - 26) / 64⌉` BLAKE2s compressions. A digest call has no address; its first 64
-bytes `P || root || m` are the same for every call and randomizer of a message, one SHA-256 or
-BLAKE2s block compressed once per message (`HashFn.messageBlocks`), and its last 20 bytes cost one
-compression (`HashFn.digestCallCost`); Keccak-256 hashes its 84 bytes as they are, 1 Keccak-f
-permutation. A digest of `c` calls costs `c` Keccak-f permutations and `1 + c` SHA-256 or BLAKE2s
-compressions. No tweakable input has 84 bytes, so the length tells a digest call
-(`HashFn.callCost`). An accepted signature costs `verifyCost`: the key's block of `P` and the
-message's block (SHA-256, BLAKE2s), the digest calls, per tree the 64-byte leaf and `a` 80-byte nodes,
+**Verification cost** (`Scheme/VerificationCost.lean`, `Configurations.lean`). The hash is
+Keccak-256, which hashes a model input as it is: an input of `n` bytes costs `n / 136 + 1` Keccak-f
+permutations (`callCost`: the rate is 136 bytes and the padding takes at least one byte). A tweakable
+input has `48 + payload` bytes. A digest call has no address and 84 bytes, 1 Keccak-f permutation,
+so a digest of `c` calls costs `c`. An accepted signature costs `verifyCost`
+(`Cost.verification_compressions`): the digest calls, per tree the 64-byte leaf and `a` 80-byte nodes,
 T_k over `48 + 16 k` bytes, and at every layer the 68-byte encoding, 64 chain steps of 64 bytes, the
 1,072-byte one-time leaf and one 80-byte node per level. With 24 trees of height 10, one layer of
-height 24 and two digest calls that is 367 Keccak-f permutations, 381 BLAKE2s and 381 SHA-256
-compressions.
+height 24 and two digest calls that is 367 Keccak-f permutations (`keccak256_h24_pruned_k24`).
 
 **Key generation** (`GraphView/HashCalls.lean`). The 64 chain starts of a one-time key are 32
 derivations, so a one-time key costs 224 hash calls (32 derivations and 192 chain steps,
@@ -165,9 +158,8 @@ With 19 and 23 trees of height 9 (10 + 7 + 7) it is 26 and 30 bytes: one call.
 
 Why this order: with `TB + LB ≤ 4` the index always lies in call 0, so a grinding attempt computes
 call 0 alone and tests landing on it; the other calls are computed once, for the landing randomizer.
-With the randomizer last, the first 64 bytes `P || root || m` of every call are one SHA-256 or BLAKE2s
-block, compressed once per message, so an attempt is one compression with every hash and a digest of
-`c` calls costs `1 + c` compressions with SHA-256 and BLAKE2s.
+A call has 84 bytes, less than Keccak-256's rate of 136 bytes, wherever the randomizer is: an attempt
+is one Keccak-f permutation and a digest of `c` calls costs `c`.
 
 The fields read disjoint bits, so the view (the index and the `k` leaves) and the unread bits are a
 bijection of the digest (`digestSplit_bijective`): a uniform digest gives a uniform view

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EVM verifiers of every Keccak-256 configuration of the site, with test vectors, and their measured gas.
+"""EVM verifiers of every configuration of the site, with test vectors, and their measured gas.
 
 For each configuration (scripts/scheme.py: both parameter sets, every lifetime, pruned and uniform) this
 writes src/<Name>.sol, a verifier in inline assembly with the parameters as literals, and test/<Name>.t.sol,
@@ -12,7 +12,7 @@ below (Python, slow, any parameter set) and, for the signer-friendly configurati
 well (vectors/<Name>.json, written by its example evm_vectors), so those verifiers are checked against the
 Rust implementation.
 
-The scheme is the one of crates/sphincs with Keccak-256 (Th = Keccak-256(P || ADRS || payload) truncated
+The scheme is the one of crates/sphincs (Th = Keccak-256(P || ADRS || payload) truncated
 to 16 bytes, FIPS 205's 32-byte address; the digest calls are P || root || m || BE32(i) || R, read index
 first), with the WOTS+C code as a parameter: chains of 2^w positions (128 / w chains) and target sum T.
 
@@ -251,7 +251,7 @@ def configs():
             s = Scheme(name_of(var, L, shape), list(lay)[::-1], var.q.bit_length() - 1, var.t, k, a,
                        kept=8 if shape == "pruned" else None, note=note)
             s.variant, s.lifetime, s.shape = var.name, L, shape
-            C = scheme.Costs(scheme.HASHES[0], (k, a), var, lay)
+            C = scheme.Costs((k, a), var, lay)
             assert (s.v, s.c) == (var.v, var.q) and s.sig_size == scheme.size(h, shape, (k, a), var, lay), s.name
             s.expected_calls = C.verify_calls(h, shape)
             out.append(s)

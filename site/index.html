@@ -1023,15 +1023,15 @@ footer .versions a + a { margin-left: 0; }
 </script>
 <script>
 // The figures: every number comes from data.json (python3 scripts/scheme.py --json > site/data.json),
-// for the configuration chosen with the three toggles (lifetime, shape, parameter set); the hash is Keccak-256.
+// for the configuration chosen with the three toggles (lifetime, shape, parameter set).
 (function () {
   // every load starts from the defaults: choices are not remembered
   // lt: log2 of the lifetime; the pruned key of a lifetime is lt - 4 high, the layered key 24 to 28 (its config's h)
   // variant: the parameter set, 'signer' (signer-friendly) or 'compact'
-  var S = { lt: 30, shape: 'layered', variant: 'signer' }, D = null, HASH = 'Keccak-256';
+  var S = { lt: 30, shape: 'layered', variant: 'signer' }, D = null;
   try { localStorage.removeItem('leanSphincs.config'); } catch (e) {}   // a choice saved by an earlier version
-  // the devices: hashes per second, from data.json (rates[device][hash])
-  function rate(dev) { return D.rates[dev][HASH]; }
+  // the devices: Keccak-f permutations per second, from data.json (rates[device])
+  function rate(dev) { return D.rates[dev]; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
@@ -1083,23 +1083,23 @@ footer .versions a + a { margin-left: 0; }
   function pow2t(e) { return '2' + String(e).replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }   // in a tip
   function unit() { return 'permutations'; }
   // the STARK prover's rate, as written: 500K Keccak-f permutations
-  function prover() { return fmt(D.wallet.host_rate[HASH]) + ' Keccak‑f permutations'; }
+  function prover() { return fmt(D.wallet.host_rate) + ' Keccak‑f permutations'; }
   function units() { return 'Keccak-f permutations'; }
   // the configuration of the chosen lifetime: the layered key, or the pruned key keeping 2^b leaves (the full
   // key when b is not given)
   function cfg(shape, b) {
     for (var i = 0; i < D.configs.length; i++) {
       var c = D.configs[i];
-      if (c.variant === S.variant && c.hash === HASH && c.lt === S.lt && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
+      if (c.variant === S.variant && c.lt === S.lt && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
     }
-    throw new Error('no configuration ' + [HASH, S.lt, shape, b].join(' '));
+    throw new Error('no configuration ' + [S.variant, S.lt, shape, b].join(' '));
   }
   function thr(shape, b) {
     for (var i = 0; i < D.threshold.length; i++) {
       var t = D.threshold[i];
-      if (t.variant === S.variant && t.lt === S.lt && t.hash === HASH && t.shape === shape && (b === undefined || t.b === b)) return t;
+      if (t.variant === S.variant && t.lt === S.lt && t.shape === shape && (b === undefined || t.b === b)) return t;
     }
-    throw new Error('no threshold figures for 2^' + S.lt + ', ' + HASH + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
+    throw new Error('no threshold figures for 2^' + S.lt + ', ' + S.variant + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
   }
   function set(f, html) { [].forEach.call(document.querySelectorAll('[data-f="' + f + '"]'), function (e) { e.innerHTML = html; }); }
   // on a phone card, the row's name with its (i), as on the desktop row header (cells of class lab)
@@ -1111,7 +1111,7 @@ footer .versions a + a { margin-left: 0; }
   // Kept across the other toggles. Where signing alone is faster than the STARK check alone, assisted signing never pays.
   var offChosen = null, OFF_MAX = 2 * 3600;
   function assistCell(cell, tt, d, W, assist, alone) {
-    var per = tt.ledger_prep / d.rate, host = W.host_rate[HASH], fixed = W.stark_verify_s + tt.device_online / d.rate;
+    var per = tt.ledger_prep / d.rate, host = W.host_rate, fixed = W.stark_verify_s + tt.device_online / d.rate;
     // the host proves every digest call of each randomizer it tries (grind_attempt permutations)
     var online = function (np) { return Math.max(1, Math.round(Math.pow(2, tt.h) / np)) * tt.grind_attempt / host + fixed; };
     // the least count that beats signing alone, visibly (as displayed, the online time is below the signing time):
@@ -1184,7 +1184,7 @@ footer .versions a + a { margin-left: 0; }
       comma(G.above) + ' gas: what the signature adds to a transaction over that floor, priced by its execution.', ' w'));
     // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations per second (rounded down)
     var ver = main.verify;
-    set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate[HASH] / ver)) + ' signatures aggregated per second, at ' +
+    set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate / ver)) + ' signatures aggregated per second, at ' +
       prover() + ' proven per second, neglecting glue overhead'));
     set('dia-h', String(main.h));
 

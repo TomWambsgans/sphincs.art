@@ -1,20 +1,20 @@
 // CREDIT: adapted from leanVM's SPHINCS crate (https://github.com/leanEthereum/leanVM, crates/lean_sphincs),
 // MIT OR Apache-2.0, see licenses/leanVM-LICENSE-MIT and licenses/leanVM-LICENSE-APACHE.
 // Re-parameterized to the leanSphincs candidate (leanSPHINCS.tex): FORS as the few-time signature,
-// WOTS+C with 64 chains of length 4 and target sum 128, and three toggles: the lifetime (about 2^24 to
-// 2^32 signatures), the shape (one pruned tree of height 20 to 28, or a hypertree of height 24 to 28
-// whose key builds the top layer only) and the hash (Keccak-256, BLAKE2s or SHA-256).
+// WOTS+C with 64 chains of length 4 and target sum 128, over Keccak-256, and two toggles: the lifetime
+// (about 2^24 to 2^32 signatures) and the shape (one pruned tree of height 20 to 28, or a hypertree of
+// height 24 to 28 whose key builds the top layer only).
 
 //! The leanSphincs candidate.
 //!
-//! Every tweakable hash is FIPS 205's (SLH-DSA) `Th(P, ADRS, M)`, the hash of `P | ADRS | M` truncated
-//! to `n = 16` bytes: with Keccak-256 the full 32-byte address `ADRS` (FIPS 205's SHAKE layout), with
-//! SHA-256 and BLAKE2s a cached block of `P`, then the 22-byte compressed address `ADRSc` (its SHA2
-//! layout). The key derivations, the randomizer and the message digest have no address, after leanVM's
-//! leanSPHINCS, with two changes for speed: one derivation gives two secrets (two WOTS+C chain starts, or
-//! the secrets of two sibling FORS leaves), and the digest puts the index first and the randomizer last,
-//! so that a grinding attempt is one compression.
-//! Every hash call goes through the module `hash`, which also counts compressions
+//! The one hash function is Keccak-256 (Ethereum's `keccak256`). Every tweakable hash is FIPS 205's
+//! (SLH-DSA) `Th(P, ADRS, M)`, Keccak-256 of `P | ADRS | M` truncated to `n = 16` bytes, with the full
+//! 32-byte address `ADRS` (FIPS 205's SHAKE layout). The key derivations, the randomizer and the
+//! message digest have no address, after leanVM's leanSPHINCS, with two changes for speed: one
+//! derivation gives two secrets (two WOTS+C chain starts, or the secrets of two sibling FORS leaves),
+//! and the digest puts the index first and the randomizer last, so that a grinding attempt is one
+//! permutation.
+//! Every hash call goes through the module `hash`, which also counts Keccak-f permutations
 //! (thread-local) so tests can check the note's costs.
 
 mod hash;
@@ -73,7 +73,7 @@ pub const MAX_H: usize = 28;
 pub const PRUNED: [usize; 6] = [8, 10, 12, 13, 14, 20];
 
 /// The layer heights of a layered key of height `h`, top layer first: three layers, a top layer of 10
-/// (about 41 s of key generation on a Ledger with Keccak-256) and two equal bottom layers of 7 to 9.
+/// (about 41 s of key generation on a Ledger) and two equal bottom layers of 7 to 9.
 pub fn layered_heights(h: usize) -> &'static [usize] {
     match h {
         24 => &[10, 7, 7],
@@ -100,10 +100,9 @@ pub enum Shape {
     Layered,
 }
 
-/// One of the configurations: a hash, a height, a shape and the FORS shape (`k` trees of height `a`).
+/// One of the configurations: a height, a shape and the FORS shape (`k` trees of height `a`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Config {
-    hash: HashFn,
     h: usize,
     shape: Shape,
     k: usize,
@@ -113,7 +112,7 @@ pub struct Config {
 impl Config {
     /// A key with FORS of 24 trees of height 10. Panics unless a pruned key has `h` in [`HEIGHTS`]
     /// and keeps `b = h` or `b` in [`PRUNED`], and a layered key has `h` = 24, 26 or 28.
-    pub fn new(hash: HashFn, h: usize, shape: Shape) -> Self {
+    pub fn new(h: usize, shape: Shape) -> Self {
         match shape {
             Shape::Pruned { b } => {
                 assert!(HEIGHTS.contains(&h), "h = {h}");
@@ -123,19 +122,19 @@ impl Config {
                 assert!(UNIFORM.iter().any(|&(_, hh, k, a)| hh == h && (k, a) == (FORS_TREES, FORS_HEIGHT)), "h = {h}")
             }
         }
-        Self { hash, h, shape, k: FORS_TREES, a: FORS_HEIGHT }
+        Self { h, shape, k: FORS_TREES, a: FORS_HEIGHT }
     }
 
     /// The pruned key of lifetime about `2^log2_lifetime` (`h = log2_lifetime - 4`) keeping `2^b` leaves.
-    pub fn pruned(hash: HashFn, log2_lifetime: usize, b: usize) -> Self {
-        Self::new(hash, log2_lifetime.checked_sub(4).expect("lifetime"), Shape::Pruned { b })
+    pub fn pruned(log2_lifetime: usize, b: usize) -> Self {
+        Self::new(log2_lifetime.checked_sub(4).expect("lifetime"), Shape::Pruned { b })
     }
 
     /// The layered key of lifetime about `2^log2_lifetime` ([`UNIFORM`]): `2^24` and `2^26` have
     /// height 24 and FORS of 19 and 23 trees of height 9.
-    pub fn uniform(hash: HashFn, log2_lifetime: usize) -> Self {
+    pub fn uniform(log2_lifetime: usize) -> Self {
         let &(_, h, k, a) = UNIFORM.iter().find(|u| u.0 == log2_lifetime).expect("lifetime");
-        Self { hash, h, shape: Shape::Layered, k, a }
+        Self { h, shape: Shape::Layered, k, a }
     }
 
     /// `k`, the number of FORS trees.
@@ -146,10 +145,6 @@ impl Config {
     /// `a`, the height of a FORS tree.
     pub fn a(&self) -> usize {
         self.a
-    }
-
-    pub fn hash(&self) -> HashFn {
-        self.hash
     }
 
     pub fn h(&self) -> usize {
@@ -211,17 +206,12 @@ impl Config {
         RANDOMIZER_LEN + self.fors_size() + self.layers().len() * LAYER_SIZE + self.h * N
     }
 
-    /// Compressions of one verification of an accepted signature: the cached block of `P` (SHA-256,
-    /// BLAKE2s), the digest (its shared first block `P | root | m` once with SHA-256 and BLAKE2s, then
-    /// one compression per call), per FORS tree the leaf and `a` nodes, `T_k` over the roots, and per
-    /// layer the encoding, the chain steps that complete the 128 signed positions, the one-time leaf
-    /// and the path.
-    pub fn verify_compressions(&self) -> u64 {
-        let c = |payload: usize| self.hash.call(payload);
-        let pp = self.hash.caches_p() as u64;
-        let block = self.hash.block();
-        let digest = (DIGEST_FIXED_LEN / block) as u64
-            + self.digest_calls() as u64 * self.hash.cost(DIGEST_FIXED_LEN % block + DIGEST_TAIL_LEN);
+    /// Permutations of one verification of an accepted signature: the digest (one per call), per FORS
+    /// tree the leaf and `a` nodes, `T_k` over the roots, and per layer the encoding, the chain steps
+    /// that complete the 128 signed positions, the one-time leaf and the path.
+    pub fn verify_permutations(&self) -> u64 {
+        let c = th_permutations;
+        let digest = self.digest_calls() as u64 * keccak::permutations(DIGEST_INPUT_LEN);
         let fors = self.k as u64 * (c(N) + self.a as u64 * c(2 * N)) + c(self.k * N);
         let layers: u64 = self
             .layers()
@@ -230,11 +220,11 @@ impl Config {
                 c(N + COUNTER_LEN) + (V * (CHAIN_LEN - 1) - TARGET_SUM) as u64 * c(N) + c(V * N) + height as u64 * c(2 * N)
             })
             .sum();
-        pp + digest + fors + layers
+        digest + fors + layers
     }
 }
 
-/// The baseline: Keccak-256, one tree of height 24, a full key.
+/// The baseline: one tree of height 24, a full key.
 pub const BASELINE_SIG_SIZE: usize = 5652;
 /// Permutations of one baseline verification: digest 2, FORS 24 * 11 and `T_k` 4, encoding 1,
 /// chains 192 - 128, leaf 8, path 24.

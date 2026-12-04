@@ -263,20 +263,10 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
 
 ## Modeling differences and obligations
 
-- The model input of a tweakable hash is P ‖ ADRS ‖ payload with FIPS 205's 32-byte address, which
-  Keccak-256 hashes as it is (FIPS 205's SHAKE instance). SHA-256 and BLAKE2s take FIPS 205's SHA2
-  instance: P padded with zeros to a 64-byte block (compressed once per key and verification), then
-  the 22-byte compressed address ADRSc (the low byte of the layer, the low 8 bytes of the tree, the low
-  byte of the type, the three words) and the payload. The address-less inputs (the key derivations,
-  the randomizer and the digest calls) are hashed as they are; SHA-256 and BLAKE2s compress the first
-  64 bytes `P ‖ root ‖ m` of a message's digest calls once, a cached state that changes the cost, not
-  the bytes hashed. On the inputs of the scheme's own
-  formats this re-encoding is injective: their addresses are zero in the bytes ADRSc drops (layer <
-  256, tree < 2^28, type < 256), and a re-encoded tweakable input has at least 102 bytes (the block of
-  P, ADRSc and a payload of at least 16 bytes), more than the address-less inputs (44, 84 and 93
-  bytes). Every query of the key generation, the signer and the verifier has such a format, so
-  distinct scheme inputs stay distinct; real queries outside the image of these inputs get fresh
-  answers, which the model adversary can sample itself. This is argued here, not proved in Lean.
+- The model input of a tweakable hash is P ‖ ADRS ‖ payload with FIPS 205's 32-byte address; the
+  key derivations, the randomizer and the digest calls have no address. Keccak-256 hashes each of
+  these inputs as it is (FIPS 205's SHAKE instance, Keccak-256 standing in for SHAKE256): the bytes
+  hashed are the model's input, with no re-encoding.
 - Strong unforgeability is stated over the model's signatures. It carries over to byte strings for a
   deserializer that inverts `serializeSignature` at the configuration's length (fixed widths, no
   padding, every counter value accepted).
@@ -292,7 +282,7 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
   mechanized refinement of an implementation or an exact hash-trace equivalence.
 - The Rust crate ([crates/sphincs](../../crates/sphincs)) implements `Seeded.keygenFromSeed` (its
   key_gen_from_sk_seed), `Seeded.sign` and the verifier; its tests check its sizes and verification costs against
-  [Configurations.lean](FORS/Configurations.lean) for the three hashes and its compressions against the
+  [Configurations.lean](FORS/Configurations.lean) and its Keccak-f permutation counts against the
   hashes it computes. Its key_gen first hashes the configuration into the seed (configured_seed), so that one seed under two
   configurations gives unrelated keys: the model's seed S is that configured seed, uniform when the
   user's seed is. The Rust signer stops (panics) where the formal one returns `none`.
@@ -301,7 +291,7 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
 - The random oracle stands for the hash: its outputs are uniform 32-byte strings, of which the scheme
   keeps 16 bytes for a tweakable hash and a surrogate, both halves (two secrets) of a WOTS+C or FORS
   derivation, and the digest all 32 bytes of each call.
-  `Scheme/VerificationCost.lean` counts compressions on the model inputs ([FORS.md](FORS.md)).
+  `Scheme/VerificationCost.lean` counts Keccak-f permutations on the model inputs ([FORS.md](FORS.md)).
 - Every tweakable hash input is P ‖ ADRS ‖ payload, with FIPS 205's 32-byte address
   ADRS = layer ‖ tree ‖ type ‖ key pair ‖ chain address or tree height ‖ hash address or tree index, big
   endian (`fieldBytes`), the layer counted from the bottom (`layerAddress`). The FORS addresses are

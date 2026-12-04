@@ -32,33 +32,33 @@ fn node_tweak(inst: &OtsKey, a: usize, c: usize, z: usize, j: usize) -> Tweak {
 
 /// The secrets of the sibling leaves `2u` and `2u + 1` of tree `c`: the two halves of one derivation,
 /// `P | ADRS(FORS_PRF, tree index c 2^a + 2u) | S`.
-pub fn fors_secret_pair(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, u: usize) -> [Digest; 2] {
+pub fn fors_secret_pair(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, u: usize) -> [Digest; 2] {
     th_pair(pp, &inst.tweak(FORS_PRF).word3(((c << a) + 2 * u) as u32), master)
 }
 
 /// The secret of leaf `s` of tree `c`: its half of its pair's derivation.
-pub fn fors_secret(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, s: usize) -> Digest {
+pub fn fors_secret(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usize, c: usize, s: usize) -> Digest {
     fors_secret_pair(pp, master, inst, a, c, s / 2)[s & 1]
 }
 
 /// Leaf `s` of tree `c`: `F` of its secret.
-fn fors_leaf(pp: &Pp, inst: &OtsKey, a: usize, c: usize, s: usize, secret: &Digest) -> Digest {
+fn fors_leaf(pp: &PublicParam, inst: &OtsKey, a: usize, c: usize, s: usize, secret: &Digest) -> Digest {
     th(pp, &node_tweak(inst, a, c, 0, s), secret)
 }
 
 /// Node `j` at height `z` of tree `c`, from its two children.
-fn fors_node(pp: &Pp, inst: &OtsKey, a: usize, c: usize, z: usize, j: usize, left: &Digest, right: &Digest) -> Digest {
+fn fors_node(pp: &PublicParam, inst: &OtsKey, a: usize, c: usize, z: usize, j: usize, left: &Digest, right: &Digest) -> Digest {
     th_digests(pp, &node_tweak(inst, a, c, z, j), &[*left, *right])
 }
 
 /// `T_k` over the roots, in tree order: the FORS key.
-fn fors_key(pp: &Pp, inst: &OtsKey, roots: &[Digest]) -> Digest {
+fn fors_key(pp: &PublicParam, inst: &OtsKey, roots: &[Digest]) -> Digest {
     th_digests(pp, &inst.tweak(FORS_ROOTS), roots)
 }
 
 /// `fors_sign` and the key it opens, each tree built once: the FORS key of the instance signed by the
 /// bottom WOTS+C key `inst`, with `leaves.len()` trees of height `a`, and its opening at `leaves`.
-pub fn fors_open(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, leaves: &[usize]) -> (Digest, ForsOpening) {
+pub fn fors_open(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usize, leaves: &[usize]) -> (Digest, ForsOpening) {
     let (roots, opening): (Vec<Digest>, ForsOpening) = leaves
         .iter()
         .enumerate()
@@ -78,7 +78,7 @@ pub fn fors_open(pp: &Pp, master: &MasterSecret, inst: &OtsKey, a: usize, leaves
 }
 
 /// `fors_pkFromSig`: the FORS key an opening reaches at `leaves`; one tree per leaf.
-pub fn fors_recover(pp: &Pp, inst: &OtsKey, a: usize, leaves: &[usize], opening: &[ForsTreeOpening]) -> Digest {
+pub fn fors_recover(pp: &PublicParam, inst: &OtsKey, a: usize, leaves: &[usize], opening: &[ForsTreeOpening]) -> Digest {
     assert_eq!(leaves.len(), opening.len());
     let roots: Vec<Digest> = leaves
         .iter()
@@ -107,43 +107,39 @@ mod tests {
         let master = [9u8; MASTER_SECRET_LEN];
         let inst = OtsKey { layer: 0, tree: 0, leaf: 3 };
         let (k, a) = (FORS_TREES, FORS_HEIGHT);
-        for hash in HashFn::ALL {
-            let pp = Pp::new(hash, [5u8; PUBLIC_PARAM_LEN]);
-            let c = |payload: usize| hash.call(payload);
-            let leaves: Vec<usize> = (0..k).map(|t| (t * 97 + 5) % (1 << a)).collect();
-            let before = Counted::start();
-            let (key, opening) = fors_open(&pp, &master, &inst, a, &leaves);
-            let per_tree = (1u64 << (a - 1)) * c(MASTER_SECRET_LEN) + (1u64 << a) * c(N) + ((1u64 << a) - 1) * c(2 * N);
-            assert_eq!(before.spent(), k as u64 * per_tree + c(k * N), "{hash:?}");
-            if hash == HashFn::Keccak256 {
-                assert_eq!(before.spent(), (k * (512 + 2 * 1024 - 1) + 1 + 3) as u64, "T_k over 24 roots is 4 permutations");
-            }
-            assert!(opening.iter().all(|tree| tree.path.len() == a));
-            for (c, (tree, &s)) in opening.iter().zip(&leaves).enumerate() {
-                assert_eq!(tree.secret, fors_secret(&pp, &master, &inst, a, c, s), "the opened secret, tree {c}");
-            }
-
-            let before = Counted::start();
-            assert_eq!(fors_recover(&pp, &inst, a, &leaves, &opening), key);
-            assert_eq!(before.spent(), k as u64 * (c(N) + a as u64 * c(2 * N)) + c(k * N), "{hash:?}");
-
-            let mut bad = opening.clone();
-            bad[2].secret[0] ^= 1;
-            assert_ne!(fors_recover(&pp, &inst, a, &leaves, &bad), key);
-            let mut bad = opening.clone();
-            bad[k - 1].path[a - 1][0] ^= 1;
-            assert_ne!(fors_recover(&pp, &inst, a, &leaves, &bad), key);
-            let mut other = leaves.clone();
-            other[0] ^= 1;
-            assert_ne!(fors_recover(&pp, &inst, a, &other, &opening), key);
+        let pp = [5u8; PUBLIC_PARAM_LEN];
+        let c = th_permutations;
+        let leaves: Vec<usize> = (0..k).map(|t| (t * 97 + 5) % (1 << a)).collect();
+        let before = Counted::start();
+        let (key, opening) = fors_open(&pp, &master, &inst, a, &leaves);
+        let per_tree = (1u64 << (a - 1)) * c(MASTER_SECRET_LEN) + (1u64 << a) * c(N) + ((1u64 << a) - 1) * c(2 * N);
+        assert_eq!(before.spent(), k as u64 * per_tree + c(k * N));
+        assert_eq!(before.spent(), (k * (512 + 2 * 1024 - 1) + 1 + 3) as u64, "T_k over 24 roots is 4 permutations");
+        assert!(opening.iter().all(|tree| tree.path.len() == a));
+        for (c, (tree, &s)) in opening.iter().zip(&leaves).enumerate() {
+            assert_eq!(tree.secret, fors_secret(&pp, &master, &inst, a, c, s), "the opened secret, tree {c}");
         }
+
+        let before = Counted::start();
+        assert_eq!(fors_recover(&pp, &inst, a, &leaves, &opening), key);
+        assert_eq!(before.spent(), k as u64 * (c(N) + a as u64 * c(2 * N)) + c(k * N));
+
+        let mut bad = opening.clone();
+        bad[2].secret[0] ^= 1;
+        assert_ne!(fors_recover(&pp, &inst, a, &leaves, &bad), key);
+        let mut bad = opening.clone();
+        bad[k - 1].path[a - 1][0] ^= 1;
+        assert_ne!(fors_recover(&pp, &inst, a, &leaves, &bad), key);
+        let mut other = leaves.clone();
+        other[0] ^= 1;
+        assert_ne!(fors_recover(&pp, &inst, a, &other, &opening), key);
     }
 
     /// Building an instance hashes every FORS call once, each at its own address (with the instance
     /// of a layered key, whose tree is not 0).
     #[test]
     fn fors_addresses_are_distinct() {
-        let pp = Pp::new(HashFn::Keccak256, [5u8; PUBLIC_PARAM_LEN]);
+        let pp = [5u8; PUBLIC_PARAM_LEN];
         let inst = OtsKey { layer: 0, tree: 0x1234, leaf: 77 };
         let leaves = vec![0usize; FORS_TREES];
         let addresses = addresses_of(|| {

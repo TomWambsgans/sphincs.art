@@ -2,7 +2,7 @@ import FORS
 
 /-!
 Axiom guards. The `#print axioms` below pin the main theorems (127 and 100 bits, and the 250 bits of
-the seed, `seed_secure`), the 60 size and cost theorems of
+the seed, `seed_secure`), the 20 size and 20 cost theorems of
 `Configurations` and the theorems the documentation cites. The last command checks
 every declaration of every `FORS` module (`FORS.lean` imports all of them) and fails if
 one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`, such as the
@@ -117,46 +117,6 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Configurations.size_compact_h28_pruned_k16
 
-/-- info: 'FORS.Configurations.blake2s_h20_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h20_pruned_k24
-
-/-- info: 'FORS.Configurations.blake2s_h22_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h22_pruned_k24
-
-/-- info: 'FORS.Configurations.blake2s_h24_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h24_layered_k19
-
-/-- info: 'FORS.Configurations.blake2s_h24_layered_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h24_layered_k23
-
-/-- info: 'FORS.Configurations.blake2s_h24_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h24_layered_k24
-
-/-- info: 'FORS.Configurations.blake2s_h24_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h24_pruned_k24
-
-/-- info: 'FORS.Configurations.blake2s_h26_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h26_layered_k24
-
-/-- info: 'FORS.Configurations.blake2s_h26_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h26_pruned_k24
-
-/-- info: 'FORS.Configurations.blake2s_h28_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h28_layered_k24
-
-/-- info: 'FORS.Configurations.blake2s_h28_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.blake2s_h28_pruned_k24
-
 /-- info: 'FORS.Configurations.keccak256_h20_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Configurations.keccak256_h20_pruned_k24
@@ -196,46 +156,6 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 /-- info: 'FORS.Configurations.keccak256_h28_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.Configurations.keccak256_h28_pruned_k24
-
-/-- info: 'FORS.Configurations.sha256_h20_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h20_pruned_k24
-
-/-- info: 'FORS.Configurations.sha256_h22_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h22_pruned_k24
-
-/-- info: 'FORS.Configurations.sha256_h24_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h24_layered_k19
-
-/-- info: 'FORS.Configurations.sha256_h24_layered_k23' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h24_layered_k23
-
-/-- info: 'FORS.Configurations.sha256_h24_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h24_layered_k24
-
-/-- info: 'FORS.Configurations.sha256_h24_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h24_pruned_k24
-
-/-- info: 'FORS.Configurations.sha256_h26_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h26_layered_k24
-
-/-- info: 'FORS.Configurations.sha256_h26_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h26_pruned_k24
-
-/-- info: 'FORS.Configurations.sha256_h28_layered_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h28_layered_k24
-
-/-- info: 'FORS.Configurations.sha256_h28_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FORS.Configurations.sha256_h28_pruned_k24
 
 /-- info: 'FORS.Configurations.size_h20_pruned_k24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

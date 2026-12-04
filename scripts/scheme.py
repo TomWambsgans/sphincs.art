@@ -1,31 +1,22 @@
 #!/usr/bin/env python3
-"""Sizes and compression counts of the leanSphincs candidate in its configurations (leanSPHINCS.tex).
+"""Sizes and hash costs of the leanSphincs candidate in its configurations (leanSPHINCS.tex).
 
-Three toggles: the lifetime (about 2^24, 2^26, ..., 2^32 signatures), the shape (pruned: one tree of height
+Two toggles: the lifetime (about 2^24, 2^26, ..., 2^32 signatures) and the shape (pruned: one tree of height
 h = log2(lifetime) - 4 of which the key builds a kept subtree of 2^b leaves, b = h being the full key, the
 signer grinding the randomizer into it; layered: a hypertree of height 24 to 28 whose key builds the top layer
-only, UNIFORM) and the hash. The few-time signature (FTS) is FORS. Every call hashes P (16 B, FIPS 205's
-PK.seed) || address || payload after FIPS 205 (SLH-DSA), the address being FIPS 205's, whole (ADRS, 32 B) or
-compressed (ADRSc, 22 B):
-
-  Keccak-256  FIPS 205's SHAKE instance (Keccak-256 for SHAKE256): P || ADRS inline; l bytes cost
-              floor(l / 136) + 1 Keccak-f permutations.
-  SHA-256     FIPS 205's SHA2 instance: P alone in a zero-padded 64-byte block, compressed once per key, then
-              ADRSc; the l bytes after the block cost ceil((l + 9) / 64) compressions (the 0x80 byte and the
-              8-byte length), so a node, ADRSc || left || right, is one block.
-  BLAKE2s     no FIPS 205 instance; the SHA2 instance's layout: P in a cached block, then ADRSc; l bytes after
-              it cost ceil(l / 64) compressions (no padding byte).
+only, UNIFORM). The few-time signature (FTS) is FORS. The hash is Keccak-256 (Ethereum's keccak256), laid out
+as FIPS 205's SHAKE instance: every call hashes P (16 B, FIPS 205's PK.seed) || ADRS (32 B, FIPS 205's
+address) || payload, and l bytes cost floor(l / 136) + 1 Keccak-f permutations, the unit of every cost here.
 
 The digest is FIPS 205's H_msg in counter mode with the randomizer last and the index first: every call is
-P || root || m || BE32(i) || R, whose first 64 bytes are one SHA-256/BLAKE2s block absorbed once per message,
-and the index lies in call 0, so a grinding attempt costs one compression with every hash. The WOTS+C encoding
-ends with its counter: a counter costs one compression, with every hash. One derivation gives two secrets (the two
-halves of its output): two WOTS+C chain starts, or the secrets of two sibling FORS leaves.
+P || root || m || BE32(i) || R, one permutation, and the index lies in call 0, so a grinding attempt costs one
+permutation. A WOTS+C counter costs one permutation too. One derivation gives two secrets (the two halves of
+its output): two WOTS+C chain starts, or the secrets of two sibling FORS leaves.
 
 The lifetimes are the ones proved in Lean (the PARAMS and LAYERED tables of
 formal/sphincs/scripts/fors_certificates.py) and, for comparison, the cover attack they are measured against
 (ATTACK); the site also shows the limits proved at 100 bits (PARAMS_BITS). The sizes and verification costs
-are also pinned by the Rust tests (crates/sphincs, `Config::verify_compressions`).
+are also pinned by the Rust tests (crates/sphincs, `Config::verify_permutations`).
 
 The FTS is FIPS 205's FORS, as in leanVM's leanSPHINCS: k trees of height a hashed up to their roots, which T_k
 compresses into the 16-byte FORS key that the bottom WOTS+C key signs. k = 24, a = 10 for every pruned key,
@@ -45,7 +36,7 @@ import fors_certificates as vc
 from fors_security import forgery_bits_exact
 
 N = 16  # bytes per hash value
-P_LEN, ADRS, ADRSC = 16, 32, 22  # FIPS 205's PK.seed, address and compressed address
+P_LEN, ADRS = 16, 32  # FIPS 205's PK.seed and address
 LIFETIMES = (24, 26, 28, 30, 32)  # log2 of the nominal lifetime
 HEIGHTS = (20, 22, 24, 26, 28)  # the pruned key of each lifetime: h = L - 4
 LAYERED = {24: (10, 7, 7), 26: (10, 8, 8), 28: (10, 9, 9)}  # top layer first
@@ -54,30 +45,18 @@ PRUNED = (8, 10, 12, 13, 14, 20)  # kept subtree heights b < h with a certificat
 UNIFORM = {24: (24, (19, 9)), 26: (24, (23, 9)), 28: (24, (24, 10)), 30: (26, (24, 10)), 32: (28, (24, 10))}
 
 
-class Hash:
-    def __init__(self, name, block, inline_p, padding):
-        self.name, self.block, self.inline_p, self.padding = name, block, inline_p, padding
-        self.prefix = P_LEN + ADRS if inline_p else ADRSC  # hashed per call before the payload
-        self.per_key = 0 if inline_p else 1  # the block of P of SHA-256 and BLAKE2s
-
-    def cost(self, length):
-        """Compressions of `length` bytes after the cached part."""
-        if self.name == "Keccak-256":
-            return length // self.block + 1
-        return max(1, -(-(length + self.padding) // self.block))
-
-    def call(self, payload):
-        return self.cost(self.prefix + payload)
-
-    def midstate(self, fixed, tail):
-        """(whole blocks of prefix || fixed, absorbed once; cost of the rest with each tail): the WOTS+C
-        encoding, a 16-byte message then the 4-byte counter, whose tail never straddles two blocks."""
-        n = self.prefix + fixed
-        assert self.cost(n % self.block + tail) == 1
-        return n // self.block, self.cost(n % self.block + tail)
+RATE = 136  # bytes Keccak-256 absorbs per Keccak-f permutation
 
 
-HASHES = [Hash("Keccak-256", 136, True, 0), Hash("BLAKE2s", 64, False, 0), Hash("SHA-256", 64, False, 9)]
+def cost(length):
+    """Keccak-f permutations of a hash of `length` bytes."""
+    return length // RATE + 1
+
+
+def call(payload):
+    """Keccak-f permutations of a tweakable hash call: P || ADRS || payload."""
+    return cost(P_LEN + ADRS + payload)
+
 
 # WOTS+C: 64 chains of length 4, target sum 128.
 V, Q, T = 64, 4, 128
@@ -101,12 +80,12 @@ ALPHA = n_sum(V, Q, T) / Q**V  # probability that a counter gives sum T
 
 class Variant:
     """A parameter set: the WOTS+C code (v chains of length q, target sum t), the uniform key of each lifetime
-    (its layers, top first, and FORS (k, a)), the pruned key of each lifetime (its height and
-    its FORS shape), and the hashes it is defined with."""
+    (its layers, top first, and FORS (k, a)) and the pruned key of each lifetime (its height and
+    its FORS shape)."""
 
-    def __init__(self, name, v, q, t, uniform, pruned_height, pruned_fors, hashes):
+    def __init__(self, name, v, q, t, uniform, pruned_height, pruned_fors):
         self.name, self.v, self.q, self.t, self.uniform = name, v, q, t, uniform
-        self.pruned_height, self.pruned_fors, self.hashes = pruned_height, pruned_fors, hashes
+        self.pruned_height, self.pruned_fors = pruned_height, pruned_fors
         self.alpha = n_sum(v, q, t) / q**v          # probability that a counter gives sum t
         self.layer_bytes = 4 + v * N                # counter and chain values; the path adds h_l nodes
 
@@ -114,7 +93,7 @@ class Variant:
 
 # Signer-friendly: the first parameters.
 SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFORM.items()}, lambda L: L - 4,
-                 lambda L: (24, 10), ("Keccak-256", "BLAKE2s", "SHA-256"))
+                 lambda L: (24, 10))
 # Compact: sized for the EVM after Glamsterdam (EIP-7976: a transaction pays at least 64 gas per calldata byte),
 # where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, then the
 # certificate generator; gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
@@ -134,8 +113,7 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFO
 COMPACT = Variant("compact", 32, 16, 301,
                   {24: ((10, 8, 8), (13, 11)), 26: ((12, 8, 8), (13, 11)), 28: ((12, 8, 8), (15, 11)),
                    30: ((12, 8, 8), (17, 11)), 32: ((12, 8, 8), (21, 11))},
-                  lambda L: min(L - 2, 28), lambda L: (16, 13) if L == 32 else (13, 13),
-                  ("Keccak-256",))
+                  lambda L: min(L - 2, 28), lambda L: (16, 13) if L == 32 else (13, 13))
 VARIANTS = (SIGNER, COMPACT)
 # The EVM after Glamsterdam. A transaction that sends no ETH has a base of 15,000 gas (EIP-2780) and pays at
 # least 64 gas per calldata byte (the floor of EIP-7976), else 16 gas per non-zero byte, 4 per zero byte, and its
@@ -202,28 +180,26 @@ def size(h, shape, ka, var=SIGNER, lay=None):
 
 
 class Costs:
-    """Per-call and per-component compressions of one hash, with a FORS of k trees of height a (`fts`), for a
+    """Per-call and per-component Keccak-f permutations, with a FORS of k trees of height a (`fts`), for a
     parameter set `var` and, for a uniform key, its layers `lay` (top first; those of the signer-friendly key of
     its height by default)."""
 
-    def __init__(self, H, fts, var=SIGNER, lay=None):
-        c = H.call
-        self.H, self.fts, self.var, self.lay = H, fts, var, lay
+    def __init__(self, fts, var=SIGNER, lay=None):
+        self.fts, self.var, self.lay = fts, var, lay
         V, Q = var.v, var.q
-        self.derive, self.step, self.node = c(32), c(N), c(2 * N)
-        self.wots_pk = c(V * N)
+        self.derive, self.step, self.node = call(32), call(N), call(2 * N)
+        self.wots_pk = call(V * N)
         # after leanVM's: PRF_msg over SK.prf || PK.seed || M' (93 bytes), PK.seed and SK.prf hashed from
-        # SK.seed (44 bytes each); H_msg in 84-byte calls PK.seed || PK.root || M || BE32(i) || R, whose first
-        # 64 bytes are absorbed once per message (one SHA-256/BLAKE2s block), then one compression per call;
+        # SK.seed (44 bytes each); H_msg in 84-byte calls PK.seed || PK.root || M || BE32(i) || R;
         # one derivation per two WOTS+C chains (and per two sibling FORS leaves, fts_sign)
-        self.rnd = H.cost(93)
-        self.digest_state, self.digest = 64 // H.block, H.cost(64 % H.block + 20)
+        self.rnd = cost(93)
+        self.digest = cost(84)
         self.wots_derive = V // 2 * self.derive
-        self.keys = H.per_key + 2 * H.cost(44)
+        self.keys = 2 * cost(44)
         self.leaf = self.wots_derive + V * (Q - 1) * self.step + self.wots_pk
         # FIPS 205's FORS: k trees hashed up to their roots, then T_k over the k roots, the 16-byte key
         k, a = fts
-        self.roots = c(k * N)
+        self.roots = call(k * N)
         # one derivation per two sibling leaves (the two halves of its output)
         self.fts_sign = k * (2 ** (a - 1) * self.derive + 2**a * self.step + (2**a - 1) * self.node) + self.roots
         self.fts_verify = k * (self.step + a * self.node) + self.roots
@@ -248,22 +224,20 @@ class Costs:
         return -(-self.fors_digest_bytes(h, shape)[0] // 32)
 
     def grind_attempt(self, h, shape):
-        """Compressions of one grinding attempt: call 0, which holds the index, after the block absorbed once."""
+        """Permutations of one grinding attempt: call 0, which holds the index."""
         assert self.fors_digest_bytes(h, shape)[1] <= 32
         return self.digest
 
     def encoding(self):
-        """(verifier's cost, signer's whole blocks absorbed once, cost of one counter) of the WOTS+C encoding of
-        what a WOTS+C key signs: the FORS key or a root, N bytes."""
-        fixed, per = self.H.midstate(N, 4)
-        return self.H.call(N + 4), fixed, per
+        """Permutations of the WOTS+C encoding of what a WOTS+C key signs, the FORS key or a root, N bytes, then
+        the 4-byte counter: what the verifier pays, and the signer per counter it tries."""
+        return call(N + 4)
 
     def verify(self, h, shape):
         var = self.var
-        total = self.H.per_key + self.digest_state + self.digest_calls(h, shape) * self.digest + self.fts_verify
+        total = self.digest_calls(h, shape) * self.digest + self.fts_verify
         for height in reversed(self.layers(h, shape)):
-            enc, _, _ = self.encoding()
-            total += enc + ((var.q - 1) * var.v - var.t) * self.step + self.wots_pk + height * self.node
+            total += self.encoding() + ((var.q - 1) * var.v - var.t) * self.step + self.wots_pk + height * self.node
         return total
 
     def verify_calls(self, h, shape):
@@ -273,8 +247,7 @@ class Costs:
         return self.digest_calls(h, shape) + k * (a + 1) + 1 + d * (2 + (var.q - 1) * var.v - var.t) + h
 
     def wots_sign(self):
-        _, fixed, per = self.encoding()
-        return fixed + per / self.var.alpha + self.wots_derive + self.var.t * self.step
+        return self.encoding() / self.var.alpha + self.wots_derive + self.var.t * self.step
 
     def keygen(self, h, shape, b):
         top, bb = self.layers(h, shape)[0], self.kept(h, shape, b)
@@ -320,14 +293,14 @@ class Costs:
         return best
 
     def sign(self, h, shape, b, cache_bytes):
-        """Expected compressions of one signature with a cache of the top tree's nodes."""
+        """Expected permutations of one signature with a cache of the top tree's nodes."""
         ls = self.layers(h, shape)
         bb = self.kept(h, shape, b)
         attempt = self.grind_attempt(h, shape)
         # the randomizer is ground into the kept subtree (a pruned key)
         grind = 2 ** (h - bb if shape == "pruned" else 0) * attempt
         # the landing digest is computed once more in full, then the FORS instance is built
-        total = self.rnd + self.digest_state + grind + self.digest_calls(h, shape) * self.digest + self.fts_sign
+        total = self.rnd + grind + self.digest_calls(h, shape) * self.digest + self.fts_sign
         total += len(ls) * self.wots_sign()
         total += sum(2**hl * self.leaf + (2**hl - 1) * self.node for hl in ls[1:])  # the lower trees
         return total, grind, self.tree_cost(bb, cache_bytes // N)
@@ -342,14 +315,12 @@ def fmt(x):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--hash", choices=[H.name for H in HASHES], nargs="+", default=[H.name for H in HASHES])
     ap.add_argument("--lt", type=int, nargs="+", default=list(LIFETIMES), choices=LIFETIMES, help="log2 lifetimes")
     ap.add_argument("--pruned", type=int, nargs="+", default=[12, 20], help="log2 kept leaves of pruned keys")
     ap.add_argument("--cache-kib", type=float, nargs="+", default=[16, 1024], help="signer cache sizes (KiB)")
     ap.add_argument("--table", action="store_true", help="one line per configuration: size, verification, lifetime")
     ap.add_argument("--json", action="store_true", help="every figure of the site, as JSON (site/data.json)")
     x = ap.parse_args()
-    hashes = [H for H in HASHES if H.name in x.hash]
     chosen = [c for c in configurations() if c[0] in x.lt and (c[2] == "layered" or c[3] == c[1] or c[3] in x.pruned)]
 
     if x.json:
@@ -358,41 +329,37 @@ def main():
         return
 
     if x.table:
-        print("hash       2^L  h  shape                size  verify  keygen    proved N   (cover attack)")
-        for H in hashes:
-            for L, h, shape, b, ka in chosen:
-                C = Costs(H, ka)
-                n, attack = proved(L, h, shape, b)
-                label = f"layered {ka[0]}x{ka[1]}" if shape == "layered" else ("full" if b == h else f"pruned {b}")
-                life = "not certified" if n is None else f"{n:>11,} ({fmt(attack) if attack else '?'})"
-                print(f"{H.name:<10} {L:>2} {h:>2}  {label:<16} {size(h, shape, ka):>8,} {C.verify(h, shape):>7} "
-                      f"{fmt(C.keygen(h, shape, b)):>7}  {life}")
+        print("2^L  h  shape                size  verify  keygen    proved N   (cover attack)")
+        for L, h, shape, b, ka in chosen:
+            C = Costs(ka)
+            n, attack = proved(L, h, shape, b)
+            label = f"layered {ka[0]}x{ka[1]}" if shape == "layered" else ("full" if b == h else f"pruned {b}")
+            life = "not certified" if n is None else f"{n:>11,} ({fmt(attack) if attack else '?'})"
+            print(f" {L:>2} {h:>2}  {label:<16} {size(h, shape, ka):>8,} {C.verify(h, shape):>7} "
+                  f"{fmt(C.keygen(h, shape, b)):>7}  {life}")
         return
 
     print(f"leanSphincs candidate: FORS of {FORS_TREES} trees of height {FORS_HEIGHT} (19x9 and 23x9 for the layered "
           f"keys of 2^24 and 2^26) under WOTS+C with {V} chains of "
           f"length {Q} and T={T}; {math.log2(n_sum(V, Q, T)):.2f} bits of valid encodings, expected "
-          f"{1 / ALPHA:.0f} counters; costs in compressions (Keccak-f permutations for Keccak-256)")
-    for H in hashes:
-        C = Costs(H, (FORS_TREES, FORS_HEIGHT))
-        enc, fixed, _ = C.encoding()
-        print(f"\n{H.name}: per call derive {C.derive}, chain {C.step}, node {C.node}, WOTS+C leaf {C.wots_pk}, "
-              f"digest {C.digest} per call, encoding of the FORS key or a root {enc} ({fixed} once + 1 per counter)"
-              + (", the block of P once per key" if H.per_key else ""))
-        print(f"  FORS {FORS_TREES}x{FORS_HEIGHT}: {C.fts_verify} to verify, {fmt(C.fts_sign)} per instance to sign")
-        for L, h, shape, b, ka in chosen:
-            C = Costs(H, ka)
-            if b == h:
-                desc = "one tree" if shape == "pruned" else "layers " + "+".join(map(str, layers(h, shape))) + f", FORS {ka[0]}x{ka[1]}"
-                print(f"  2^{L}, h={h} {shape} ({desc}): signature {size(h, shape, ka):,} B, verification {C.verify(h, shape)}")
-            n, attack = proved(L, h, shape, b)
-            life = "not certified" if n is None else f"lifetime {fmt(n)} (cover attack {fmt(attack)})"
-            signs = []
-            for kib in x.cache_kib:
-                base, grind, tree = C.sign(h, shape, b, int(kib * 1024))
-                signs.append(f"{fmt(base + tree)} with {kib:g} KiB")
-            label = "" if shape == "layered" else ("full key: " if b == h else f"pruned b={b}: ")
-            print(f"    {label}{life}, keygen {fmt(C.keygen(h, shape, b))}, signing {', '.join(signs)}")
+          f"{1 / ALPHA:.0f} counters; costs in Keccak-f permutations (Keccak-256)")
+    C = Costs((FORS_TREES, FORS_HEIGHT))
+    print(f"\nper call: derive {C.derive}, chain {C.step}, node {C.node}, WOTS+C leaf {C.wots_pk}, "
+          f"digest {C.digest}, encoding of the FORS key or a root {C.encoding()} per counter")
+    print(f"  FORS {FORS_TREES}x{FORS_HEIGHT}: {C.fts_verify} to verify, {fmt(C.fts_sign)} per instance to sign")
+    for L, h, shape, b, ka in chosen:
+        C = Costs(ka)
+        if b == h:
+            desc = "one tree" if shape == "pruned" else "layers " + "+".join(map(str, layers(h, shape))) + f", FORS {ka[0]}x{ka[1]}"
+            print(f"  2^{L}, h={h} {shape} ({desc}): signature {size(h, shape, ka):,} B, verification {C.verify(h, shape)}")
+        n, attack = proved(L, h, shape, b)
+        life = "not certified" if n is None else f"lifetime {fmt(n)} (cover attack {fmt(attack)})"
+        signs = []
+        for kib in x.cache_kib:
+            base, grind, tree = C.sign(h, shape, b, int(kib * 1024))
+            signs.append(f"{fmt(base + tree)} with {kib:g} KiB")
+        label = "" if shape == "layered" else ("full key: " if b == h else f"pruned b={b}: ")
+        print(f"    {label}{life}, keygen {fmt(C.keygen(h, shape, b))}, signing {', '.join(signs)}")
 
     print()
     threshold(x.lt)
@@ -440,57 +407,53 @@ def proved100(L, h, shape, b):
 
 
 def site_data():
-    """Every configuration (parameter set, lifetime, shape, kept subtree, hash) with its figures, and the threshold
+    """Every configuration (parameter set, lifetime, shape, kept subtree) with its figures, and the threshold
     and hardware-wallet figures, for the site."""
     out = {"configs": [], "threshold": [], "wallet": {}}
     for var in VARIANTS:
-        for H in HASHES:
-            if H.name not in var.hashes:
-                continue
-            ands = ANDS[H.name]
-            for L, h, shape, b, ka, lay in variant_configurations(var):
-                C = Costs(H, ka, var, lay)
-                if var is SIGNER:
-                    (lifetime, attack), lifetime100 = proved(L, h, shape, b), proved100(L, h, shape, b)
-                else:
-                    lifetime, attack, lifetime100 = proved_compact(h, shape, b, ka)
-                signs = {}
-                for kib in (16, 1024, 16 * 1024):
-                    base, grind, tree = C.sign(h, shape, b, kib * 1024)
-                    signs[str(kib)] = round(base + tree)
-                nbytes, calls = size(h, shape, ka, var, lay), C.verify_calls(h, shape)
-                gas = evm_gas(var, L, shape, nbytes, calls, len(lay)) if H.name == "Keccak-256" else None
-                out["configs"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b,
-                                           layers=list(lay), k=ka[0], a=ka[1],
-                                           wots=dict(v=var.v, len=var.q, t=var.t, tries=round(1 / var.alpha)),
-                                           size=nbytes, verify=C.verify(h, shape), verify_calls=calls, gas=gas,
-                                           keygen=round(C.keygen(h, shape, b)), sign=signs,
-                                           grind=2 ** (h - b if shape == "pruned" else 0),
-                                           lifetime=lifetime, attack=attack, lifetime100=lifetime100))
-                if shape == "pruned" and b == h:
-                    continue  # the full key is not for threshold signing
-                keygen, prep = C.mpc_keygen(h, shape, b), C.mpc_prep(h, shape)
-                # the Ledger signs with a 16 KiB cache: alone, or assisted from prepared instances
-                base, grind, tree = C.sign(h, shape, b, 16 * 1024)
-                attempt = C.grind_attempt(h, shape)
-                np_ = ledger_prepared(h, H.name, C.device_online(), base + tree, b if shape == "pruned" else h, attempt)
-                out["threshold"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b, lifetime=lifetime,
-                                             lifetime100=lifetime100,
-                                             keygen=round(keygen), prep=round(prep),
-                                             grind=2**h // THRESHOLD_PREPARED, grind_attempt=attempt, and_depth=and_depth(H.name),
-                                             keygen_rounds=rounds(H.name, var.q - 1),
-                                             prep_rounds=rounds(H.name, 1 if shape == "pruned" else var.q - 1),
-                                             ledger_prep=math.ceil(C.ledger_prep(h, shape, b)), device_online=C.device_online(),
-                                             ledger_prepared=np_, ledger_grind=2**h // np_,
-                                             keygen_gb=keygen * ands * BITS_PER_AND / 8 / 1e9,
-                                             prep_mb=prep * ands * BITS_PER_AND / 8 / 1e6))
+        for L, h, shape, b, ka, lay in variant_configurations(var):
+            C = Costs(ka, var, lay)
+            if var is SIGNER:
+                (lifetime, attack), lifetime100 = proved(L, h, shape, b), proved100(L, h, shape, b)
+            else:
+                lifetime, attack, lifetime100 = proved_compact(h, shape, b, ka)
+            signs = {}
+            for kib in (16, 1024, 16 * 1024):
+                base, grind, tree = C.sign(h, shape, b, kib * 1024)
+                signs[str(kib)] = round(base + tree)
+            nbytes, calls = size(h, shape, ka, var, lay), C.verify_calls(h, shape)
+            gas = evm_gas(var, L, shape, nbytes, calls, len(lay))
+            out["configs"].append(dict(variant=var.name, lt=L, h=h, shape=shape, b=b,
+                                       layers=list(lay), k=ka[0], a=ka[1],
+                                       wots=dict(v=var.v, len=var.q, t=var.t, tries=round(1 / var.alpha)),
+                                       size=nbytes, verify=C.verify(h, shape), verify_calls=calls, gas=gas,
+                                       keygen=round(C.keygen(h, shape, b)), sign=signs,
+                                       grind=2 ** (h - b if shape == "pruned" else 0),
+                                       lifetime=lifetime, attack=attack, lifetime100=lifetime100))
+            if shape == "pruned" and b == h:
+                continue  # the full key is not for threshold signing
+            keygen, prep = C.mpc_keygen(h, shape, b), C.mpc_prep(h, shape)
+            # the Ledger signs with a 16 KiB cache: alone, or assisted from prepared instances
+            base, grind, tree = C.sign(h, shape, b, 16 * 1024)
+            attempt = C.grind_attempt(h, shape)
+            np_ = ledger_prepared(h, C.device_online(), base + tree, b if shape == "pruned" else h, attempt)
+            out["threshold"].append(dict(variant=var.name, lt=L, h=h, shape=shape, b=b, lifetime=lifetime,
+                                         lifetime100=lifetime100,
+                                         keygen=round(keygen), prep=round(prep),
+                                         grind=2**h // THRESHOLD_PREPARED, grind_attempt=attempt, and_depth=AND_DEPTH,
+                                         keygen_rounds=rounds(var.q - 1),
+                                         prep_rounds=rounds(1 if shape == "pruned" else var.q - 1),
+                                         ledger_prep=math.ceil(C.ledger_prep(h, shape, b)), device_online=C.device_online(),
+                                         ledger_prepared=np_, ledger_grind=2**h // np_,
+                                         keygen_gb=keygen * KECCAK_ANDS * BITS_PER_AND / 8 / 1e9,
+                                         prep_mb=prep * KECCAK_ANDS * BITS_PER_AND / 8 / 1e6))
     out["rates"] = DEVICES
     out["wallet"] = dict(prepared=THRESHOLD_PREPARED, stark_verify=STARK_VERIFY, stark_verify_s=STARK_VERIFY_SECONDS,
                          host_rate=HOST_RATE, device_rate=DEVICE_RATE)
     return out
 
 
-# Threshold signing (DKG, no dealer) and hardware wallets, with Keccak-256. The MPC builds the XMSS part only
+# Threshold signing (DKG, no dealer) and hardware wallets. The MPC builds the XMSS part only
 # (the top layer, or the kept subtree); before a message it prepares a random instance (its FORS key,
 # WOTS+C signatures, lower trees and path), one per signature, and online the signers grind onto it in the
 # clear, about 2^h attempts (cheap in the clear), and open only the k FORS secrets the message selects.
@@ -519,108 +482,56 @@ def shown_time(s):
     return sig2(s / units[i][0]) + " " + units[i][1]
 
 
-def ledger_prepared(h, name, device_online, alone, instance_bits, attempt):
+def ledger_prepared(h, device_online, alone, instance_bits, attempt):
     """The instances the Ledger prepares for a configuration: wallet_prepared(h), doubled while assisted signing is
     slower online than the Ledger signing alone, if it can win visibly at all (`device_online` and `alone`, in
-    compressions; the STARK verification alone takes STARK_VERIFY_SECONDS), up to the 2^instance_bits instances
-    there are (2^b for a pruned key, 2^h for a layered one). The host proves `attempt` compressions per digest it
-    grinds (Costs.grind_attempt: every digest call, the index ending the digest)."""
-    rate = DEVICES["Ledger Nano S+"][name]
+    permutations; the STARK verification alone takes STARK_VERIFY_SECONDS), up to the 2^instance_bits instances
+    there are (2^b for a pruned key, 2^h for a layered one). The host proves `attempt` permutations per digest it
+    grinds (Costs.grind_attempt: call 0, which holds the index)."""
+    rate = DEVICES["Ledger Nano S+"]
     p = min(wallet_prepared(h), 2**instance_bits)
     o, a = device_online, alone
     if not (STARK_VERIFY_SECONDS + o / rate < a / rate
             and shown_time(STARK_VERIFY_SECONDS + o / rate) != shown_time(a / rate)):
         return p
     def slower(p):  # not faster as the site shows the two times (shown_time)
-        online = max(1, round(2**h / p)) * attempt / HOST_RATE[name] + STARK_VERIFY_SECONDS + o / rate
+        online = max(1, round(2**h / p)) * attempt / HOST_RATE + STARK_VERIFY_SECONDS + o / rate
         return online >= a / rate or shown_time(online) == shown_time(a / rate)
     while p < 2**instance_bits and slower(p):
         p *= 2
     return p
 
 KECCAK_ANDS = 36_300  # AND gates of one Keccak-f[1600] call with a public part and a truncated output
-# AND gates of one compression in a binary MPC: Keccak-f as above; SHA-256, the Bristol-format circuit (22,573);
-# BLAKE2s, 10 rounds of 8 G functions of 6 additions modulo 2^32 at 31 AND gates each (14,880).
-ANDS = {"Keccak-256": KECCAK_ANDS, "SHA-256": 22_573, "BLAKE2s": 10 * 8 * 6 * 31}
+AND_DEPTH = 24  # of one Keccak-f call: one layer of AND gates per round (XOR and rotations are free)
 # Traffic of honest-majority MPC with malicious security (with abort), per AND gate and per operator: about 1 bit,
 # the semi-honest cost of replicated sharing among three parties (Araki et al., CCS 2016), the malicious check
 # being sublinear (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020).
 BITS_PER_AND = 1
 
 
-def and_depth(name):
-    """AND-depth of one compression in the circuits counted in ANDS (XOR and rotations are free): Keccak-f has
-    one layer of AND gates per round; for BLAKE2s and SHA-256, the depth of every bit is followed through the
-    ripple-carry adders, c[i+1] = c[i] ^ ((a[i] ^ c[i]) & (b[i] ^ c[i]))."""
-    if name == "Keccak-256":
-        return 24
-    z = [0] * 32
-    def add(a, b):
-        out, c = [], 0
-        for i in range(32):
-            out.append(max(a[i], b[i], c))
-            c = max(a[i], b[i], c) + 1
-        return out
-    def xor(*ws): return [max(t) for t in zip(*ws)]
-    def rot(w, r): return w[r:] + w[:r]
-    def shr(w, r): return w[r:] + [0] * r
-    def and_(a, b): return [max(x, y) + 1 for x, y in zip(a, b)]
-    if name == "BLAKE2s":
-        v = [z] * 16
-        def g(a, b, c, d):
-            for r1, r2 in ((16, 12), (8, 7)):
-                v[a] = add(add(v[a], v[b]), z); v[d] = rot(xor(v[d], v[a]), r1)
-                v[c] = add(v[c], v[d]); v[b] = rot(xor(v[b], v[c]), r2)
-        for _ in range(10):
-            for q in ((0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15),
-                      (0, 5, 10, 15), (1, 6, 11, 12), (2, 7, 8, 13), (3, 4, 9, 14)):
-                g(*q)
-        return max(map(max, v))
-    w = [z] * 16
-    for t in range(16, 64):
-        s0 = xor(rot(w[t - 15], 7), rot(w[t - 15], 18), shr(w[t - 15], 3))
-        s1 = xor(rot(w[t - 2], 17), rot(w[t - 2], 19), shr(w[t - 2], 10))
-        w.append(add(add(add(s1, w[t - 7]), s0), w[t - 16]))
-    a = b = c = d = e = f = g_ = h = z
-    for t in range(64):
-        t1 = add(add(add(h, xor(rot(e, 6), rot(e, 11), rot(e, 25))), xor(g_, and_(e, xor(f, g_)))), w[t])
-        t2 = add(xor(rot(a, 2), rot(a, 13), rot(a, 22)), xor(and_(xor(a, b), xor(a, c)), a))
-        h, g_, f, e, d, c, b, a = g_, f, e, add(d, t1), c, b, a, add(t1, t2)
-    return max(map(max, (a, b, c, d, e, f, g_, h)))
-
-
 # Communication rounds of the MPC: one per layer of AND gates, the hash chains of every key in parallel and their
 # steps one after another (Q - 1 at key generation; in preprocessing, 1 for the FORS leaves of a pruned key,
 # Q - 1 with the lower layers of a layered key), then one to open.
-def rounds(name, steps):
-    return steps * and_depth(name) + 1
-STARK_VERIFY = 10_000  # compressions to verify the STARK of a least grinding index on the device
-STARK_VERIFY_SECONDS = 3  # assumed time of that verification on the device, whatever the hash
-# hashes per second a STARK prover proves, per hash: the host's proof of the grinding, and signature aggregation
-HOST_RATE = {"Keccak-256": 500_000, "SHA-256": 750_000, "BLAKE2s": 1_000_000}
+def rounds(steps):
+    return steps * AND_DEPTH + 1
+STARK_VERIFY = 10_000  # permutations to verify the STARK of a least grinding index on the device
+STARK_VERIFY_SECONDS = 3  # assumed time of that verification on the device
+# Keccak-f permutations per second a STARK prover proves: the host's proof of the grinding, and signature aggregation
+HOST_RATE = 500_000
 DEVICE_RATE = 5.8e3  # Keccak-f permutations per second of a Ledger Nano S+ (hwbench)
 
-# Compressions per second of each device, per hash. The Ledger Nano S+ is measured for each hash (hwbench:
-# github.com/TomWambsgans/hardware-wallet-benchmark). The CPUs are given for Keccak-f (a laptop and a server,
-# all cores, 2^27 and 2^29 per second); the other hashes scale by the single-core ratio measured with
-# `openssl speed -bytes 16384 -evp` on an AMD Ryzen 7 PRO 8700GE (SHA-NI): SHA-256 2.43 GB/s, BLAKE2s
-# 0.731 GB/s, SHA3-256 0.666 GB/s, i.e. 38.0M, 11.4M and 4.90M compressions (64, 64 and 136 bytes) per second.
-# On the CPUs, SHA-256 is counted at the BLAKE2s rate.
-OPENSSL = {"Keccak-256": 666.18e6 / 136, "BLAKE2s": 730.52e6 / 64, "SHA-256": 730.52e6 / 64}
-DEVICES = {
-    "Ledger Nano S+": {"Keccak-256": 5.8e3, "BLAKE2s": 32.6e3, "SHA-256": 23.6e3},
-    "laptop": {name: 2**27 * OPENSSL[name] / OPENSSL["Keccak-256"] for name in OPENSSL},
-    "server": {name: 2**29 * OPENSSL[name] / OPENSSL["Keccak-256"] for name in OPENSSL},
-}
+# Keccak-f permutations per second of each device. The Ledger Nano S+ is measured (hwbench:
+# github.com/TomWambsgans/hardware-wallet-benchmark); the CPUs are a laptop and a server, all cores.
+DEVICES = {"Ledger Nano S+": DEVICE_RATE, "laptop": 2**27, "server": 2**29}
 
 
 def threshold(lts):
-    print("threshold (Keccak-256): the k FORS secrets the message selects opened per signature")
+    print("threshold: the k FORS secrets the message selects opened per signature")
     for L in lts:
         for shape in ("pruned", "layered"):
             h, ka = (L - 4, (FORS_TREES, FORS_HEIGHT)) if shape == "pruned" else UNIFORM[L]
             b = 12 if shape == "pruned" else h
-            C = Costs(HASHES[0], ka)
+            C = Costs(ka)
             keygen, prep = C.mpc_keygen(h, shape, b), C.mpc_prep(h, shape)
             ledger = C.ledger_prep(h, shape, b)
             gb = keygen * KECCAK_ANDS * BITS_PER_AND / 8 / 1e9
@@ -630,19 +541,18 @@ def threshold(lts):
                   f"preprocessing {fmt(prep)} per signature ({pm:.0f} MB; on a hardware wallet, which also signs with "
                   f"WOTS+C, {fmt(ledger)}); online grinding {fmt(2 ** h / THRESHOLD_PREPARED)} attempts")
     # The alternative for a pruned key: every FORS instance of the kept subtree prepared at key generation, once.
-    for H in HASHES:
-        C = Costs(H, (FORS_TREES, FORS_HEIGHT))
-        instances = 2**12 * (C.mpc_prep(24, "pruned") - C.step) * ANDS[H.name] * BITS_PER_AND / 8 / 1e12
-        lifetime = vc.lifetime(24, "pruned", 12) * C.mpc_prep(24, "pruned") * ANDS[H.name] * BITS_PER_AND / 8 / 1e12
-        # rounded against the alternative: its cost up, the preprocessing it saves down
-        print(f"threshold, every FORS instance at keygen (h=24, b=12, {H.name}): {math.ceil(instances * 100) / 100:.2f} TB per operator "
-              f"once, against {math.floor(lifetime * 10) / 10:.1f} TB of preprocessing over the lifetime")
-    att = Costs(HASHES[0], (FORS_TREES, FORS_HEIGHT)).grind_attempt(20, "pruned")
+    C = Costs((FORS_TREES, FORS_HEIGHT))
+    instances = 2**12 * (C.mpc_prep(24, "pruned") - C.step) * KECCAK_ANDS * BITS_PER_AND / 8 / 1e12
+    lifetime = vc.lifetime(24, "pruned", 12) * C.mpc_prep(24, "pruned") * KECCAK_ANDS * BITS_PER_AND / 8 / 1e12
+    # rounded against the alternative: its cost up, the preprocessing it saves down
+    print(f"threshold, every FORS instance at keygen (h=24, b=12): {math.ceil(instances * 100) / 100:.2f} TB per operator "
+          f"once, against {math.floor(lifetime * 10) / 10:.1f} TB of preprocessing over the lifetime")
+    att = C.grind_attempt(20, "pruned")
     print(f"hardware wallet: the device prepares max({PREPARED}, 2^h / 2^{HOST_GRIND.bit_length() - 1}) instances (2^h / 2^{HOST_GRIND_TOP.bit_length() - 1} at h = {max(HEIGHTS)}) and the host grinds "
-          f"2^h / that many digests, {att} permutation{"s" if att > 1 else ""} each with Keccak-256 and FORS {FORS_TREES}x{FORS_HEIGHT} "
+          f"2^h / that many digests, {att} permutation{"s" if att > 1 else ""} each with FORS {FORS_TREES}x{FORS_HEIGHT} "
           f"({', '.join(f'h={h}: {wallet_prepared(h)} prepared, {fmt(2 ** h / wallet_prepared(h))} digests, '
-          f'{2 ** h / wallet_prepared(h) * att / HOST_RATE["Keccak-256"]:.2g} s to prove' for h in HEIGHTS)});"
-          f" the device verifies the STARK in about {fmt(STARK_VERIFY)} compressions, counted as {STARK_VERIFY_SECONDS} s")
+          f'{2 ** h / wallet_prepared(h) * att / HOST_RATE:.2g} s to prove' for h in HEIGHTS)});"
+          f" the device verifies the STARK in about {fmt(STARK_VERIFY)} permutations, counted as {STARK_VERIFY_SECONDS} s")
 
 if __name__ == "__main__":
     main()

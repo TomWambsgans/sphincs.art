@@ -4,18 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "The leanSphincs candidate: FORS (24 trees of height 10; 19 and 23 of height 9 for the layered keys of 2^24 and 2^26) under WOTS+C (64 chains of length 4, T = 128), pruned (heights 20 to 28) or layered (24 to 28), over Keccak-256, BLAKE2s or SHA-256"
+description = "The leanSphincs candidate: FORS (24 trees of height 10; 19 and 23 of height 9 for the layered keys of 2^24 and 2^26) under WOTS+C (64 chains of length 4, T = 128), pruned (heights 20 to 28) or layered (24 to 28), over Keccak-256"
 
 [lints]
 workspace = true
 
 [dependencies]
 keccak.workspace = true
-blake2s.workspace = true
-sha256.workspace = true
 
 [dev-dependencies]
-# The tests check the cost model's counts against the compressions the hashes actually compute.
+# The tests check the cost model's counts against the permutations Keccak-256 actually computes.
 keccak = { workspace = true, features = ["count"] }
-blake2s = { workspace = true, features = ["count"] }
-sha256 = { workspace = true, features = ["count"] }
