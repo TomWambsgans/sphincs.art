@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%2726 -86 372 372%27%3E%3Cpath d=%27M54%20176%20C42%20150%2054%20114%2096%20108%20C150%20102%20200%20106%20236%20104%20C246%2080%20252%2052%20262%2038%20C272%2024%20296%2026%20302%2042%20L305%2055%20L317%2072%20L310%2075%20L312%2083%20L306%2094%20L296%2097%20L302%20134%20C304%20146%20302%20150%20308%20152%20L382%20152%20C394%20152%20394%20176%20382%20176%20Z%27 fill=%27%23111%27/%3E%3C/svg%3E">
 <meta name="color-scheme" content="light">
 <title>leanSphincs exploration</title>
-<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with FORS and WOTS+C, uniform or pruned keys, three hashes, threshold and hardware-wallet signing, proved in Lean.">
+<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with FORS and WOTS+C, uniform or pruned keys, Keccak-256, threshold and hardware-wallet signing, proved in Lean.">
 <style>
 :root {
   color-scheme: light;
@@ -209,7 +209,7 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .thr .cmp thead tr:first-child th { padding-bottom: 0; }
 .tables p { margin: 0 0 0.6rem; }
 
-/* The toggles of the scheme: segmented buttons (the hash at the bottom of the page) */
+/* The toggles of the scheme: segmented buttons */
 .toggles { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0.8rem; align-items: center; margin: 0 0 1rem; font-size: 0.99rem; }
 .toggles .sl { color: var(--muted); }
 .seg { display: inline-flex; flex-wrap: wrap; justify-self: start; border: 1px solid var(--tree); border-radius: 7px; overflow: hidden; }
@@ -220,10 +220,9 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .seg button:disabled { opacity: 0.35; cursor: not-allowed; }
 .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* the footer: the links on the left, the hash in the middle, the versions on the right */
-footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2rem; margin-top: 1.5rem; color: var(--muted); }
+/* the footer: the links on the left, the versions on the right */
+footer { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; margin-top: 1.5rem; color: var(--muted); }
 footer .versions { justify-self: end; }
-.hashrow { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 footer p { margin: 0; }
 footer a + a { margin-left: 1.25rem; }
 footer .versions a + a { margin-left: 0; }
@@ -926,7 +925,7 @@ footer .versions a + a { margin-left: 0; }
 
       <h2>Threshold, <i>t</i>-of-(2<i>t</i>&nbsp;&minus;&nbsp;1)</h2>
       <div class="thr-pair" data-stable>
-      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its FORS key<span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> attempts, one compression each), and open via the context-aware threshold PRF only the <i>k</i> FORS secrets the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
+      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its FORS key<span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> attempts, one permutation each), and open via the context-aware threshold PRF only the <i>k</i> FORS secrets the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
       <div class="thr">
         <div class="scroll">
         <table class="cmp plain">
@@ -943,7 +942,6 @@ footer .versions a + a { margin-left: 0; }
 
 <footer>
   <p><a href="https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf">Note</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main">Code</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs">Proofs</a></p>
-  <div class="hashrow"><span class="sl" id="tl-hash">Hash</span><div class="seg" role="radiogroup" aria-labelledby="tl-hash" data-key="hash"><button type="button" role="radio" data-val="Keccak-256">Keccak-256</button><button type="button" role="radio" data-val="SHA-256">SHA-256</button><button type="button" role="radio" data-val="BLAKE2s">BLAKE2s</button></div></div>
   <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><a class="ver" href="/">v2.1</a><span class="ver cur" aria-current="page">v3-beta</span><span class="ver info" tabindex="0" role="button" aria-label="v4?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v4?</span></div>
 </footer>
 
@@ -1025,15 +1023,15 @@ footer .versions a + a { margin-left: 0; }
 </script>
 <script>
 // The figures: every number comes from data.json (python3 scripts/scheme.py --json > site/data.json),
-// for the configuration chosen with the three toggles (lifetime, shape, hash).
+// for the configuration chosen with the three toggles (lifetime, shape, parameter set); the hash is Keccak-256.
 (function () {
   // every load starts from the defaults: choices are not remembered
   // lt: log2 of the lifetime; the pruned key of a lifetime is lt - 4 high, the layered key 24 to 28 (its config's h)
-  // variant: the parameter set, 'signer' (signer-friendly) or 'compact' (Keccak-256 only)
-  var S = { lt: 30, shape: 'layered', hash: 'Keccak-256', variant: 'signer' }, D = null;
+  // variant: the parameter set, 'signer' (signer-friendly) or 'compact'
+  var S = { lt: 30, shape: 'layered', variant: 'signer' }, D = null, HASH = 'Keccak-256';
   try { localStorage.removeItem('leanSphincs.config'); } catch (e) {}   // a choice saved by an earlier version
-  // the devices: hashes per second for each hash, from data.json (rates[device][hash])
-  function rate(dev) { return D.rates[dev][S.hash]; }
+  // the devices: hashes per second, from data.json (rates[device][hash])
+  function rate(dev) { return D.rates[dev][HASH]; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
@@ -1083,26 +1081,25 @@ footer .versions a + a { margin-left: 0; }
     return r(gb * 1000) + '&nbsp;MB';
   }
   function pow2t(e) { return '2' + String(e).replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }   // in a tip
-  function keccak() { return S.hash === 'Keccak-256'; }
-  function unit() { return keccak() ? 'permutations' : 'compressions'; }
-  // the STARK prover's rate, as written: 500K Keccak‑f permutations, 750K SHA-256 or 1M BLAKE2s compressions
-  function prover() { return fmt(D.wallet.host_rate[S.hash]) + ' ' + (keccak() ? 'Keccak‑f permutations' : S.hash + ' compressions'); }
-  function units() { return keccak() ? 'Keccak-f permutations' : S.hash + ' compressions'; }
-  // the configuration of the chosen lifetime and hash: the layered key, or the pruned key keeping 2^b leaves (the full
+  function unit() { return 'permutations'; }
+  // the STARK prover's rate, as written: 500K Keccak-f permutations
+  function prover() { return fmt(D.wallet.host_rate[HASH]) + ' Keccak‑f permutations'; }
+  function units() { return 'Keccak-f permutations'; }
+  // the configuration of the chosen lifetime: the layered key, or the pruned key keeping 2^b leaves (the full
   // key when b is not given)
   function cfg(shape, b) {
     for (var i = 0; i < D.configs.length; i++) {
       var c = D.configs[i];
-      if (c.variant === S.variant && c.hash === S.hash && c.lt === S.lt && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
+      if (c.variant === S.variant && c.hash === HASH && c.lt === S.lt && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
     }
-    throw new Error('no configuration ' + [S.hash, S.lt, shape, b].join(' '));
+    throw new Error('no configuration ' + [HASH, S.lt, shape, b].join(' '));
   }
   function thr(shape, b) {
     for (var i = 0; i < D.threshold.length; i++) {
       var t = D.threshold[i];
-      if (t.variant === S.variant && t.lt === S.lt && t.hash === S.hash && t.shape === shape && (b === undefined || t.b === b)) return t;
+      if (t.variant === S.variant && t.lt === S.lt && t.hash === HASH && t.shape === shape && (b === undefined || t.b === b)) return t;
     }
-    throw new Error('no threshold figures for 2^' + S.lt + ', ' + S.hash + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
+    throw new Error('no threshold figures for 2^' + S.lt + ', ' + HASH + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
   }
   function set(f, html) { [].forEach.call(document.querySelectorAll('[data-f="' + f + '"]'), function (e) { e.innerHTML = html; }); }
   // on a phone card, the row's name with its (i), as on the desktop row header (cells of class lab)
@@ -1114,8 +1111,8 @@ footer .versions a + a { margin-left: 0; }
   // Kept across the other toggles. Where signing alone is faster than the STARK check alone, assisted signing never pays.
   var offChosen = null, OFF_MAX = 2 * 3600;
   function assistCell(cell, tt, d, W, assist, alone) {
-    var per = tt.ledger_prep / d.rate, host = W.host_rate[S.hash], fixed = W.stark_verify_s + tt.device_online / d.rate;
-    // the host proves every digest call of each randomizer it tries (grind_attempt compressions)
+    var per = tt.ledger_prep / d.rate, host = W.host_rate[HASH], fixed = W.stark_verify_s + tt.device_online / d.rate;
+    // the host proves every digest call of each randomizer it tries (grind_attempt permutations)
     var online = function (np) { return Math.max(1, Math.round(Math.pow(2, tt.h) / np)) * tt.grind_attempt / host + fixed; };
     // the least count that beats signing alone, visibly (as displayed, the online time is below the signing time):
     // a binary search, the online time falling with the count; none where even 2^h prepared FTS do not beat it
@@ -1168,8 +1165,6 @@ footer .versions a + a { margin-left: 0; }
     [].forEach.call(document.querySelectorAll('.seg'), function (g) {
       [].forEach.call(g.querySelectorAll('button'), function (b) {
         var on = String(S[g.dataset.key]) === b.dataset.val;
-        // the compact parameters are defined with Keccak-256 only
-        b.disabled = g.dataset.key === 'hash' && S.variant === 'compact' && b.dataset.val !== 'Keccak-256';
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         b.tabIndex = on ? 0 : -1;
       });
@@ -1184,14 +1179,12 @@ footer .versions a + a { margin-left: 0; }
     // the EVM after Glamsterdam: what a transaction carrying the signature pays at least (the calldata floor), and
     // the signature's share once the transaction is over the floor
     var kgas = function (x) { return Math.ceil(x / 1000) + 'K'; }, G = main.gas;
-    set('gas', G ? kgas(G.floor) + ' / ' + kgas(G.above) + info(comma(G.floor) + ' gas: the least a transaction with this signature pays after Glamsterdam ' +
+    set('gas', kgas(G.floor) + ' / ' + kgas(G.above) + info(comma(G.floor) + ' gas: the least a transaction with this signature pays after Glamsterdam ' +
       '(64 gas per calldata byte, [EIP-7976](https://eips.ethereum.org/EIPS/eip-7976)).&#10;&#10;' +
-      comma(G.above) + ' gas: what the signature adds to a transaction over that floor, priced by its execution.', ' w') :
-      '<span class="note">Keccak-256 only</span>');
-    // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations, 750K SHA-256 or 1M BLAKE2s
-    // compressions per second (rounded down)
+      comma(G.above) + ' gas: what the signature adds to a transaction over that floor, priced by its execution.', ' w'));
+    // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations per second (rounded down)
     var ver = main.verify;
-    set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate[S.hash] / ver)) + ' signatures aggregated per second, at ' +
+    set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate[HASH] / ver)) + ' signatures aggregated per second, at ' +
       prover() + ' proven per second, neglecting glue overhead'));
     set('dia-h', String(main.h));
 
@@ -1230,7 +1223,7 @@ footer .versions a + a { margin-left: 0; }
       var c = lay_ ? lay : cfg('pruned', d.b), what;
       var dev = d.dev + info((!d.host && Number.isInteger(Math.log2(d.rate)) ? pow2t(Math.log2(d.rate)) : rateK(d.rate)) +   // the exact rate used
      
-        ' ' + units() + ' per second' + (!d.host && S.hash === 'SHA-256' ? ' (counted at the BLAKE2s rate)' : '') +
+        ' ' + units() + ' per second' +
         (d.bench ? ' ([benchmark](' + d.bench + '))' : ''), k > 0 ? ' r' : '');
       set('head-' + k, '<div class="hd"><span>' + dev + '</span></div>');
       if (c.shape === 'layered') what = '';
@@ -1250,11 +1243,11 @@ footer .versions a + a { margin-left: 0; }
       assistCell(document.querySelector('[data-f="assist-' + k + '"]'), tt, d, W, assist, sn / d.rate);
     });
 
-    // threshold, with the chosen hash, for the chosen shape: the layered key, or a pruned key with the Ledger's subtree
+    // threshold, for the chosen shape: the layered key, or a pruned key with the Ledger's subtree
     // traffic per operator at about 1 bit per AND gate
     var MPC = '<th>Traffic' + info('Per operator, for 2-of-3.&#10;Thanks to honest-majority MPC with replicated sharing (Araki et al., CCS 2016), each AND gate costs roughly 1 bit of bandwidth per operator, with malicious security (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020)') + '</th>';
     var th = lay_ ? thr('layered') : thr('pruned', devs[0].b);
-    var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + (keccak() ? 'Keccak-f permutation' : S.hash + ' compression') + '), for 2-of-3') + '</th>';
+    var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per Keccak-f permutation), for 2-of-3') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
     set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
       life1(th.lifetime) + ' signatures' + deg(th) + '.');
@@ -1294,7 +1287,6 @@ footer .versions a + a { margin-left: 0; }
 
   function choose(key, val) {
     S[key] = key === 'lt' ? +val : val;
-    if (S.variant === 'compact') S.hash = 'Keccak-256';
     render();
   }
 
