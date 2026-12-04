@@ -1,15 +1,21 @@
 import FORS.Scheme.VerificationCost
 
-/-! **The FORS configurations: sizes and verification costs.** A configuration is a height `h`
-(20, 22, 24, 26, 28), a shape (pruned: one tree of height `h`, of which key generation builds a kept
-subtree; layered: a hypertree of three layers, a top layer of 10
-over two equal layers of 7 to 9, at heights 24 to 28) and FORS of `k` trees of height `a` (24 trees of height 10, but 19 and
-23 trees of height 9 for the layered keys of the lifetimes `2^24` and `2^26`, both at height 24). The
-hash is Keccak-256. The size of a signature and the Keccak-f permutations of an accepted
-verification depend only on the height, the number of layers and FORS (`Layout.signature_size`,
-`Cost.verification_compressions`) and on the WOTS+C code, here the one of 64 chains of length 4
-(`winternitzBits = 2`): the theorems below hold for every `Params` of the configuration, whatever its
-kept subtree and signature limit. The figures are those of `scripts/scheme.py`. -/
+/-! **The FORS configurations: sizes and verification costs.** A configuration is a WOTS+C code, a
+height `h`, a shape (pruned: one tree of height `h`, of which key generation builds a kept subtree;
+layered: a hypertree of three layers) and FORS of `k` trees of height `a`. The hash is Keccak-256.
+
+* The signer-friendly set (64 chains of length 4, `winternitzBits = 2`), 10 shapes: heights 20, 22,
+  24, 26, 28; a layered key has a top layer of 10 over two equal layers of 7, 8 or 9, at heights 24,
+  26, 28; FORS is 24 trees of height 10, but 19 and 23 trees of height 9 for the layered keys of the
+  lifetimes `2^24` and `2^26`, both at height 24.
+* The compact set (32 chains of length 16, `winternitzBits = 4`), 10 shapes, in the second part of
+  the file: pruned keys of heights 22, 24, 26, 28 with 13 trees of height 13 (also 16 at height 28);
+  layered keys 10 + 8 + 8 (height 26) and 12 + 8 + 8 (height 28) with 13 to 21 trees of height 11.
+
+The size of a signature and the Keccak-f permutations of an accepted verification depend only on the
+code, the height, the layers and FORS (`Layout.signature_size`, `Cost.verification_compressions`): the
+theorems below hold for every `Params` of the configuration, whatever its kept subtree and signature
+limit. The figures are those of `scripts/scheme.py`. -/
 
 open OracleComp
 

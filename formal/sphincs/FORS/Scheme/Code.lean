@@ -157,6 +157,39 @@ theorem digitSlot_lt {i : Nat} (hi : i < numChains) : digitSlot i < numChains :=
   unfold digitSlot
   rcases Params.code with ⟨hw, hv, -⟩ | ⟨hw, hv, -⟩ <;> rw [hw] <;> omega
 
+/-! ### The digit order, pinned on values
+
+The more significant chunk of each byte comes first. Under the compact code (four-bit digits) chains
+0, 1, 2, 3 read the bits of the digest from offsets 4, 0, 12, 8: the high nibble of byte 0, its low
+nibble, the high nibble of byte 1, its low nibble. Under the code of 64 chains (two-bit digits) they
+read from offsets 6, 4, 2, 0, the four chunks of byte 0 from the top. The last two examples read a
+digest whose first bytes are given (`0x2E1F` is byte 0 = `0x1F`, byte 1 = `0x2E`; `0x1B` is
+`0b00011011`). -/
+
+example :
+    @digitOffset (.compactPruned 22 12 13 13 39_830) ⟨0, by decide⟩ = 4 ∧
+    @digitOffset (.compactPruned 22 12 13 13 39_830) ⟨1, by decide⟩ = 0 ∧
+    @digitOffset (.compactPruned 22 12 13 13 39_830) ⟨2, by decide⟩ = 12 ∧
+    @digitOffset (.compactPruned 22 12 13 13 39_830) ⟨3, by decide⟩ = 8 := by decide
+
+example :
+    @digitOffset (.pruned 24 12 24 10 101_900) ⟨0, by decide⟩ = 6 ∧
+    @digitOffset (.pruned 24 12 24 10 101_900) ⟨1, by decide⟩ = 4 ∧
+    @digitOffset (.pruned 24 12 24 10 101_900) ⟨2, by decide⟩ = 2 ∧
+    @digitOffset (.pruned 24 12 24 10 101_900) ⟨3, by decide⟩ = 0 := by decide
+
+example :
+    (@digestEncoding (.compactPruned 22 12 13 13 39_830) 0x2E1F#128 ⟨0, by decide⟩).val = 0x1 ∧
+    (@digestEncoding (.compactPruned 22 12 13 13 39_830) 0x2E1F#128 ⟨1, by decide⟩).val = 0xF ∧
+    (@digestEncoding (.compactPruned 22 12 13 13 39_830) 0x2E1F#128 ⟨2, by decide⟩).val = 0x2 ∧
+    (@digestEncoding (.compactPruned 22 12 13 13 39_830) 0x2E1F#128 ⟨3, by decide⟩).val = 0xE := by decide
+
+example :
+    (@digestEncoding (.pruned 24 12 24 10 101_900) 0x1B#128 ⟨0, by decide⟩).val = 0 ∧
+    (@digestEncoding (.pruned 24 12 24 10 101_900) 0x1B#128 ⟨1, by decide⟩).val = 1 ∧
+    (@digestEncoding (.pruned 24 12 24 10 101_900) 0x1B#128 ⟨2, by decide⟩).val = 2 ∧
+    (@digestEncoding (.pruned 24 12 24 10 101_900) 0x1B#128 ⟨3, by decide⟩).val = 3 := by decide
+
 /-- The digest whose chunk `i` is `x_i`, as a number: chunk `i` is its digit `digitSlot i` in base
 `2^w`. -/
 def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlot j) * chainLength ^ j

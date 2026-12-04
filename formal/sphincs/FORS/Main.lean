@@ -6,19 +6,28 @@ import FORS.LifetimesCompact100
 /-!
 # leanSPHINCS: every security theorem
 
-This file states every security theorem of the library: one theorem per configuration (height,
-shape, kept subtree and FORS), 39 in all, then `requestedSecurity`, which collects them. The proofs live elsewhere
-(`Lifetimes.lean`, from the certificates of `Certificates/`); here each one is a single reference,
-so a statement below that is not exactly the one proved does not typecheck.
+This file states every security theorem of the library: one theorem per configuration (parameter
+set, height, shape, kept subtree and FORS) and per target. At 127 bits there are 39 for the
+signer-friendly parameters, collected by `requestedSecurity`, and 20 for the compact parameters,
+collected by `requestedSecurityCompact`; at 100 bits, at larger limits, as many again
+(`requestedSecurity100`, `requestedSecurityCompact100`): 118 in all. The proofs live elsewhere
+(`Lifetimes.lean`, `Lifetimes100.lean`, `LifetimesCompact.lean`, `LifetimesCompact100.lean`, from the
+certificates of `Certificates/`); here each one is a single reference, so a statement below that is
+not exactly the one proved does not typecheck.
 
 **What is proved.** `Secure127 P` (below) for the scheme with parameters `P`: in the SUF-CMA game
 (`Statement.lean`), the adversary gets the public key, the hash (a random oracle) and a signing
 oracle that it may ask for at most `N` signatures (the signature limit of `P`); it wins if it
 outputs a message and a signature that verify, other than a pair the signing oracle answered. If
 every run of the game makes at most `q ≥ 1` hash queries in total (the adversary's, and those of key
-generation, signing and verification), it wins with probability at most `q / 2^127`.
+generation, signing and verification), it wins with probability at most `q / 2^127`. The signer of
+the game is the model's, which recomputes the kept subtree of its top layer at every signature
+(`Seeded.treePath`), so `q` is at least that work for every signature a run asks for: with few
+signatures and many hash queries of the adversary the bound is 127 bits per query, and with all `N`
+signatures it is at least the honest work over `2^127` (README.md, "What q counts", has the figures).
 
-**The parameters** (`Scheme.lean`). Every key has an index of `h` bits, `h ∈ {20, 22, 24, 26, 28}`,
+**The parameters** (`Scheme.lean`) of the signer-friendly set; the compact set is described at its
+section below. Every key has an index of `h` bits, `h ∈ {20, 22, 24, 26, 28}`,
 and a few-time signature of `k` FORS trees of height `a`: `k = 24` and `a = 10`, the same for every
 pruning of a height so that verification does not depend on it, except the layered keys of the
 lifetimes `2^24` and `2^26`, both at `h = 24`, with 19 and 23 trees of height 9 (`scripts/scheme.py`).
@@ -319,9 +328,10 @@ theorem secure127_iff (P : Params) : Secure127 P ↔ SecurityBits P 127 := Iff.r
 
 The same game at a lower target: `Secure100 P` bounds the forgery probability by `q / 2^100`. Such a
 target constrains only the budgets `q < 2^100`, which the small route alone covers
-(`ForsPotential.det_bitsS`, `Certificates/ClosingBits.lean`), so these limits are within 0.1% of the
-cover attack at 100 bits, the signature count at which a digest query covers a FORS instance with
-probability `2^-100`. -/
+(`ForsPotential.det_bitsS`, `Certificates/ClosingBits.lean`), so the limits of the signer-friendly
+parameters are within 0.1% of the cover attack at 100 bits, the signature count at which a digest
+query covers a FORS instance with probability `2^-100` (the compact parameters, further down, have
+two exceptions). -/
 
 /-- **The claim at 100 bits**, for the scheme with parameters `P`: every adversary whose runs of the
 SUF-CMA game make at most `q ≥ 1` hash queries in total forges with probability at most `q / 2^100`. -/
@@ -489,7 +499,11 @@ theorem requestedSecurity100 : ∀ P ∈ configurations100, Secure100 P := by
     h26_pruned12_100, h26_pruned10_100, h26_pruned8_100, h26_layered_100, h28_full_100, h28_pruned20_100,
     h28_pruned14_100, h28_pruned13_100, h28_pruned12_100, h28_pruned10_100, h28_pruned8_100, h28_layered_100⟩
 
-/-! # The compact parameter set, 100 bits -/
+/-! # The compact parameter set, 100 bits
+
+The small route alone, as for the signer-friendly parameters. 18 of the 20 limits are at least 99.95%
+of the cover attack at 100 bits; the two keys of height 28 with 16 trees that keep a subtree
+(`compact_h28_pruned20_k16_100`, `compact_h28_pruned12_k16_100`) are at 79.9% and 57.8% of it. -/
 
 /-! ## Compact, h = 22, 100 bits -/
 

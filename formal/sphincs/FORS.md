@@ -2,9 +2,9 @@
 
 `FORS` (`lakefile.toml`, namespace `FORS`) is the Lean library of leanSPHINCS: a hypertree of WOTS+C
 keys with FORS as the few-time signature, with leanVM's leanSPHINCS layout (`P` and SK.prf from the
-seed, FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts and the
-FORS secrets are derived two per hash, and the digest puts the randomizer last in its calls and the
-index first in its bytes, so that a grinding attempt is one hash. This file documents the scheme as the library models it
+seed, FIPS 205's PRF, PRF_msg and H_msg) except for two changes: the secrets are derived two per
+hash (the WOTS+C chain starts and the FORS secrets), and the digest's order (its calls put the randomizer
+last, its bytes the index first, so that a grinding attempt is one hash). This file documents the scheme as the library models it
 ([Scheme.lean](FORS/Scheme.lean)); the proof route is in [PROOF.md](PROOF.md).
 
 ## The hypertree
@@ -32,8 +32,12 @@ Pruning: key generation builds the kept subtree of the top layer and, per level 
 surrogate sibling, one hash of the seed (`Seeded.surrogate`), and a node (`Seeded.spineNode`), up to
 the root; the path of an index above the kept subtree is these surrogates. Verification does not
 check that the index lies in the kept subtree: the computed subtree and the surrogate path recover
-the root, at every layer (`Completeness.eval_treeFold_pruned_path`). The signer grinds its randomizer
-until the index lands in the kept subtree (next sections).
+the root, at every layer (`Completeness.eval_treeFold_pruned_path`). The kept subtree is placed by
+`P`: with `s` the 16 bytes of `P` read as a little-endian number, modulo `2^(h - b)`
+(`subtreePosition`: the low `h - b` bits of the first bytes of `P`; 0 for a full or a layered key), it
+is the leaves `s 2^b` to `(s + 1) 2^b - 1` of the tree, and an index lands when `idx >> b = s`
+(`Landed`). The signer grinds its randomizer until the index lands in the kept subtree (next
+sections).
 
 ## The few-time signature
 
@@ -117,12 +121,19 @@ Three inputs have no address, as in leanVM's leanSPHINCS; tag is the 11 ASCII by
 * The key: `P` is the first 16 bytes of `H(tag || S || 0x00)` (`deriveParameter`, FIPS 205's
   PK.seed) and SK.prf all 32 bytes of `H(tag || S || 0x01)` (`derivePrf`), 44-byte inputs
   (`seedHashInput`). `keygenFromSeed` derives both, then builds the root of the top layer; the public
-  key is `P || root` (FIPS 205's `PK.seed || PK.root`; the model keeps the pair, `PublicKey`).
+  key is `P || root` (FIPS 205's `PK.seed || PK.root`; the model keeps the pair, `PublicKey`). The
+  model starts from `S`. The Rust crate's key_gen_from_sk_seed is `keygenFromSeed`; its key_gen makes
+  one hash before it, which the model does not have: `S` is the configured seed, the hash of
+  "leanSPHINCS seed", the configuration (4 bytes, and the 2 bytes of `k` and `a` when they are not 24
+  and 10) and the user's seed, an input of 52 or 54 bytes ([PROOF.md](PROOF.md)).
 * The randomizer: `H(SK.prf || P || M')`, 93 bytes (`randomizerHashInput`, FIPS 205's PRF_msg with
   `opt_rand = P`), with `M' = 0x00 || 11 || tag || m` pure SLH-DSA's framing of the message under the
   tag (`framedMessage`). Its first 16 bytes are the base randomizer `R0`, its last 16 bytes with the
-  lowest bit set the step `δ` (`deriveRandomizer`, `walkStep`). A key that keeps every index signs
-  with `R0`; a pruned key scans `R0 + i δ` (modulo `2^128`, `Seeded.signDigestLoop`, at most `2^32`
+  lowest bit set the step `δ` (`deriveRandomizer`, `walkStep`). Both are 128-bit numbers in
+  little-endian bytes, the first byte the least significant (`bytesLE`): the bit set in `δ` is the
+  lowest bit of byte 16 of the hash output, the sum `R0 + i δ` is taken modulo `2^128`, and the
+  randomizer is written in the same order in the digest calls and in the signature. A key that keeps
+  every index signs with `R0`; a pruned key scans `R0 + i δ` (modulo `2^128`, `Seeded.signDigestLoop`, at most `2^32`
   attempts, `digestAttemptLimit`) and keeps the first whose index lands in the kept subtree, so a
   repeated request returns the same signature. The index lies in the first digest call, so an attempt
   computes that call alone (`Seeded.signAttempt`, `blockIndex`); the whole digest is computed once,
@@ -132,8 +143,10 @@ Three inputs have no address, as in leanVM's leanSPHINCS; tag is the 11 ASCII by
 * The digest calls: `P || root || m || BE32(i) || R`, 84 bytes (`messageDigestInput`, next section).
 
 Their lengths are not those of a tweakable input (`48 + payload`: 64, 68, 80, `48 + 16 k` and
-1,072 bytes) nor of each other, which separates them (`seedHashInput_length`,
+1,072 bytes, 560 for the compact code) nor of each other, which separates them (`seedHashInput_length`,
 `randomizerHashInput_length`, `messageDigestInput_ne_tweakable`, `messageDigestInput_ne_keygen`).
+The 52 or 54 bytes of the Rust crate's configured seed are none of these lengths either, but that
+call is outside the model, which proves nothing about it.
 The signature is the randomizer, the `k` openings, then per layer from the bottom up the 4-byte
 big-endian counter, the 64 chain values and the path (`serializeSignature`, `serializeLayer`). The
 layout is leanVM's leanSPHINCS except for the two chain starts and the two FORS secrets per
@@ -156,8 +169,9 @@ big-endian integer mod `2^(h - h_bottom)` (`digestTree`), its leaf the next `LB`
 (`digestLeaves`). With 24 trees of height 10, `MD = 30` and the digest is 33 to 35 bytes: two calls.
 With 19 and 23 trees of height 9 (10 + 7 + 7) it is 26 and 30 bytes: one call.
 
-Why this order: with `TB + LB ≤ 4` the index always lies in call 0, so a grinding attempt computes
-call 0 alone and tests landing on it; the other calls are computed once, for the landing randomizer.
+Why this order: `TB + LB ≤ 5` since `h ≤ 28` (`indexBytes_le`; 5 for the layers 10 + 9 + 9, at most 4
+for the other configurations of [Main.lean](FORS/Main.lean)), so the index always lies in call 0
+(`digestIndex_truncate`) and a grinding attempt computes call 0 alone and tests landing on it; the other calls are computed once, for the landing randomizer.
 A call has 84 bytes, less than Keccak-256's rate of 136 bytes, wherever the randomizer is: an attempt
 is one Keccak-f permutation and a digest of `c` calls costs `c`.
 

@@ -12,10 +12,41 @@ signer-friendly parameters have 64 chains of length 4 and target sum 128 (`Param
 `Params.layered`), the site's compact parameters 32 chains of length 16 and target sum 301, with FORS trees
 of height up to 13 (`Params.compactPruned`, `Params.compactLayered`).
 
-**Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
-with the public key, signatures and at most q hash queries outputs a seed x with Gen(x) = pk with
-probability at most q / 2^250 (`seed_secure`, [SeedGame/Main.lean](FORS/SeedGame/Main.lean); the
-game is [SeedGame/Statement.lean](FORS/SeedGame/Statement.lean)).
+**What q counts.** In every theorem q bounds, in every run, the hash calls of the whole experiment
+(`HasHashQueryBound`, [Statement.lean](FORS/Statement.lean)): the adversary's, those of key generation
+(K = `Prefix.keygenHashCost`) and those of the model's signer and verifier, repeated calls included.
+The model's signer keeps no tree. At every signature it recomputes the kept subtree of its top layer
+(`Seeded.treePath`): c·(2^b − 1) + h − 2b calls for a one-layer key that keeps 2^b leaves
+(`GraphView.hashCalls_treePath_exact`; c = `Prefix.leafCost`, 226, or 498 for the compact code). And q
+must cover the worst case of its searches, up to 2^32 calls each (`digestAttemptLimit`,
+`encodingAttemptLimit`). A run with many signatures therefore has a large q by itself, and the
+theorems read as follows.
+
+- An adversary that asks for few signatures and makes many hash queries has a q close to its own
+  number of queries: it forges with probability at most about that number over 2^127, the full 127
+  bits per query.
+- An adversary that asks for all N signatures has q ≥ K + N · (the cost of a signature), whatever it
+  computes itself, so the bound q / 2^127 is at least this honest work over 2^127: about 2^68.0 calls
+  and 2^-59.0 for `h28_full` (N = 4,731,000,000), about 2^69.7 and 2^-57.3 for `compact_h28_full_k16`
+  (N = 7,116,000,000), and for a small subtree, `h24_pruned12` (N = 101,900), 2^36.6 and 2^-90.4 from
+  the subtrees alone, 2^49.6 and 2^-77.4 with the worst case of the searches. At 100 bits, with their
+  larger N, the same three keys give at least 2^-30.6, 2^-28.4 and 2^-61.8 (2^-48.8 with the searches).
+  For such an adversary the theorems give no probability below these figures: they give q / 2^127
+  with its own queries added to this work.
+
+An implementation that keeps its tree does far less work per signature than the model, but the
+theorems count the model's work. The limits N are not affected: each theorem holds at its N, which is
+below the cover attack (the shares below).
+
+**Proof of seed.** No one finds a seed of a public key, its own or another: in every configuration,
+an adversary with the public key and a signing oracle outputs a seed x with Gen(x) = pk with
+probability at most q / 2^250, where q bounds the hash calls of the whole game in every run (the
+adversary's, those of key generation and of signing, and those of the final Gen(x)): `seed_secure`,
+[SeedGame/Main.lean](FORS/SeedGame/Main.lean); the game is
+[SeedGame/Statement.lean](FORS/SeedGame/Statement.lean). The seed is the model's S, the input of
+`Seeded.keygenFromSeed`. The Rust crate's key_gen first hashes the configuration and the user's seed
+into S (configured_seed), a call the model does not contain: the theorem is about S, and carrying it
+over to the user's seed is a random-oracle argument on that hash, outside Lean.
 
 **To audit the statement**, read three files: [Main.lean](FORS/Main.lean) (what is proved,
 `Secure127`, and the theorems, e.g. `h24_pruned12` or `compact_h22_pruned12_k13`, then
@@ -37,11 +68,11 @@ layer counted from the bottom, the tree, the type, the key pair, the chain addre
 the hash address or tree index) and the payload; types 0 to 6 are FIPS 205's, 7 is the WOTS+C
 encoding, 11 the surrogate. The key derivations, the randomizer and the digest calls have no address,
 as in leanVM's leanSPHINCS. The layout is leanVM's leanSPHINCS (PK.seed and SK.prf from the seed,
-FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts and the FORS
-secrets are derived two per hash (32 derivations per one-time key, 16 for the compact code, `2^(a-1)`
-per FORS tree), the
-digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
-randomizer last, and the digest puts the index first, so that a grinding attempt is one hash
+FIPS 205's PRF, PRF_msg and H_msg) except for two changes: the secrets are derived two per hash
+(the WOTS+C chain starts, 32 derivations per one-time key or 16 for the compact code, and the FORS
+secrets, `2^(a-1)` derivations per tree), and the digest's order: its calls are
+P ‖ root ‖ m ‖ BE32(i) ‖ R, the randomizer last, and its bytes put the index first, so that a grinding
+attempt is one hash
 ([FORS.md](FORS.md)). The signer derives R0 and the step δ from
 one randomizer hash H(SK.prf ‖ P ‖ M') per message and tries R0, R0 + δ, R0 + 2δ, … until the digest
 index lands in the kept subtree, so a repeated request returns the same signature. δ is odd, so the
@@ -49,7 +80,7 @@ walk does not come back within 2^128 attempts (`walk_iterate_ne`), and secret, s
 not tell which randomizers were rejected before it. The SUF-CMA game is
 [Statement.lean](FORS/Statement.lean): for every adversary, if the whole game makes q ≥ 1 hash
 queries in total (the adversary's, and those of keygen, signing and verification), a forgery has
-probability at most q / 2^127.
+probability at most q / 2^127 (what q counts, above).
 
 The hash is Keccak-256: the random oracle stands for it, and the verification costs count its
 Keccak-f permutations ([Scheme/VerificationCost.lean](FORS/Scheme/VerificationCost.lean),
@@ -65,8 +96,9 @@ the proof route and the modeling differences are in [PROOF.md](PROOF.md).
 ## Proved lifetimes
 
 Signature limits N with 127 bits (one theorem each in [Main.lean](FORS/Main.lean), e.g.
-`h24_pruned12`, collected by `requestedSecurity`). A pruned key has height h = log2(lifetime) − 4 and
-FORS of 24 trees of height 10; the layered key of each lifetime is 10 + 7 + 7 (h = 24) up to 2^28, then
+`h24_pruned12`, collected by `requestedSecurity`): the bound is q / 2^127 with q the hash calls of the
+whole experiment, the model signer's included (what q counts, above). A pruned key has height
+h = log2(lifetime) − 4 and FORS of 24 trees of height 10; the layered key of each lifetime is 10 + 7 + 7 (h = 24) up to 2^28, then
 10 + 8 + 8 and 10 + 9 + 9, with 19 and 23 trees of height 9 at 2^24 and 2^26 (`h24_layered_k19`,
 `h24_layered_k23`) and 24 trees of height 10 otherwise.
 
@@ -168,7 +200,10 @@ As a share of the lifetime in the FORS cover model:
 | 2^32 | 28 | 16×13 | 97.8% | 97.9% | 72.6% | 12+8+8, 21×11 | 98.2% |
 
 The key of 2^32 that keeps 2^12 leaves signs over 40 times per instance, where the proof loses more.
-Limits at 100 bits (the small route alone, as above):
+Limits at 100 bits (the small route alone, as above). They are at least 99.95% of the cover attack at
+100 bits, except those of the two keys of 2^32 that keep a subtree: 79.9% with 2^20 leaves kept and
+57.8% with 2^12. These two sign over 100 times per instance at their limit, where the single option
+of the small route and its tables (n ≤ 255) certify less.
 
 | lifetime | h | FORS | full key (b = h) | b = 20 | b = 12 | layered key | its limit |
 | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
@@ -220,8 +255,9 @@ bits (`Certificates/Bits100/`) and `FORS/Lifetimes.lean`, `FORS/Lifetimes100.lea
 configuration; [Main.lean](FORS/Main.lean), written by hand, states them); and, for the 20 configurations
 of the compact parameter set (chains of length 16: 498 hash calls of key generation per leaf, other
 layers and FORS shapes, all pinned in the script), the same under other names: `FORS/Certificates/Compact/H*`,
-`FORS/Certificates/Compact/Bits100/`, `FORS/Certificates/Compact.lean`, which imports them all, and
-`FORS/LifetimesCompact.lean`, `FORS/LifetimesCompact100.lean` (`--set signer` or `--set compact` writes one
+`FORS/Certificates/Compact/Bits100/`, `FORS/Certificates/Compact.lean`, which only imports these
+certificate modules (`FORS.lean` imports it; the two files that follow import the certificates
+themselves), and `FORS/LifetimesCompact.lean`, `FORS/LifetimesCompact100.lean` (`--set signer` or `--set compact` writes one
 set only). The whole takes about 1.5 min on 128
 cores; the searches are cached in scripts/.fors_cache.json (not committed), so after a change of a constant such as
 the key-generation credit only the cover chains are redone. The float searches can pick different (equally

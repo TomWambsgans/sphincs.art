@@ -47,9 +47,14 @@ randomizer `SK.prf || P || M'` (93 bytes, FIPS 205's `PRF_msg` with `M'` pure SL
 under the tag); and the digest calls `P || root || m || BE32(i) || R` (84 bytes). Their lengths are
 not those of a tweakable input (`48 + payload`: 64, 68, 80, `48 + 16 k` and `48 + 16 v`, 1072 or
 560) nor of each other,
-which separates them. The layout is leanVM's leanSPHINCS except for three changes: the WOTS+C chain
-starts and the FORS secrets are derived two per hash, the digest calls put the randomizer last, and
-the digest puts the index first.
+which separates them. The layout is leanVM's leanSPHINCS except for two changes: the secrets are
+derived two per hash (the WOTS+C chain starts and the FORS secrets), and the digest's order (its calls
+put the randomizer last, its bytes the index first).
+
+The seed `S` is where the model starts (`Seeded.keygenFromSeed`). The Rust crate's `key_gen` makes one
+hash before it, which is not in this model: `S = H("leanSPHINCS seed" || configuration || seed)`, the
+configured seed, an input of 52 or 54 bytes (none of the lengths above); its `key_gen_from_sk_seed` is
+`Seeded.keygenFromSeed`.
 
 The hash is Keccak-256, which hashes these inputs as they are (FIPS 205's SHAKE instance, Keccak-256
 standing in for SHAKE256). The model is one random oracle on them; the verification costs (`Cost`)
@@ -311,7 +316,7 @@ abbrev FLevel := Fin forsHeight
 /-- A pair of sibling leaves `(2u, 2u + 1)` of a FORS tree, `u < 2^(a - 1)`: one seed derivation. -/
 abbrev FPair := Fin (2 ^ (forsHeight - 1))
 
-/-- The height of a layer: `h - 6 (d - 1)` at the top, 6 below. -/
+/-- The height of a layer: `h - ℓ (d - 1)` at the top (`maxLayerHeight`), `ℓ = lowerHeight` below. -/
 def layerHeight (lay : Layer) : Nat := if lay.val = 0 then maxLayerHeight else lowerHeight
 
 def topLayer : Layer := ⟨0, Params.numLayers_pos⟩
@@ -338,8 +343,9 @@ def hashHalf (n : Nat) (output : HashOutput) : Digest :=
 /-! ### The message digest: `DIGEST_BYTES` bytes from `⌈DIGEST_BYTES / 32⌉` calls
 
 The digest is FIPS 205's `H_msg` output with the index first: `TB` bytes of the bottom layer's tree,
-then `LB` bytes of its leaf, then `MD` bytes of FORS leaf indices. With `TB + LB ≤ 4` the index lies in
-the first call. -/
+then `LB` bytes of its leaf, then `MD` bytes of FORS leaf indices. `TB + LB ≤ 5` since `h ≤ 28`
+(`indexBytes_le`, `Scheme/DigestView.lean`; 5 for the layers 10 + 9 + 9, at most 4 for the other
+configurations of `Main.lean`), so the index lies in the first call. -/
 
 /-- `h_bottom`, the height of the bottom layer: `h` for a one-layer key, `lowerHeight` for a layered
 one. The index is the bottom layer's tree, then its leaf. -/
@@ -1170,8 +1176,10 @@ def forsOpen (parameter : PublicParameter) (index : Index) (leaves : FTree → F
     (seed : MasterSeed) : m (FTree → TreeOpening) :=
   sequenceFin fun κ => treeOpen parameter index κ (leaves κ) seed
 
-/-- `Gen` (`key_gen`): derive the public parameter, which places the kept subtree, and `SK.prf`, then
-build the root of the top layer. -/
+/-- `Gen` from the seed `S` (the Rust crate's `key_gen_from_sk_seed`; its `key_gen` first hashes the
+configuration and the user's seed into `S`, the configured seed, a step outside this model): derive
+the public parameter, which places the kept subtree, and `SK.prf`, then build the root of the top
+layer. -/
 def keygenFromSeed (seed : MasterSeed) : OracleComp HashSpec (PublicKey × SecretKey) := do
   let parameter ← deriveParameter seed
   let prf ← derivePrf seed

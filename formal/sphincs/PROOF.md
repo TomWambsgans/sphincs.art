@@ -7,8 +7,9 @@ signature limit `N`, and either WOTS+C code: 64 chains of length 4 or the compac
 only the last step, the certificates, is numeric.
 
 Units: S = 2^128 digests, a budget of q hash queries is x = q/S, and the target is q/2^127 = 2x.
-The layers below the top have height ℓ = `lowerHeight` ≥ 6 (7, 8, 9 for the layered keys of
-h = 24, 26, 28). The top layer has height t = h − ℓ(d − 1) and keeps a subtree of height k = b − ℓ(d − 1) (k = t for a
+The layers below the top have height ℓ = `lowerHeight` ≥ 6 (7, 8, 9 for the signer-friendly layered
+keys of h = 24, 26, 28; 8 for the compact ones, 10 + 8 + 8 at h = 26 and 12 + 8 + 8 at h = 28). The
+top layer has height t = h − ℓ(d − 1) and keeps a subtree of height k = b − ℓ(d − 1) (k = t for a
 layered key, k = b for a pruned one). K = c·2^k + 2(t − k) + 1 is the key-generation cost in hash calls, with c = 226 hash calls per one-time
 leaf and its node (498 for the compact code, `Prefix.leafCost`)
 (`keygenCost`, `Prefix.keygenHashCost`, `Prefix.hashCalls_keygenFromSeed`) and q' = q − K. The
@@ -237,7 +238,10 @@ directory each:
    Each limit is the largest N both routes certify on a grid of lx of step 1/8, rounded down to four
    significant digits. A layered key with 24 trees of height 10 is certified like the full key of its
    height with its own, smaller, keygen credit, which does not change the limit; the layered keys with
-   19 and 23 trees of height 9 have their own search.
+   19 and 23 trees of height 9 have their own search. The 20 compact configurations are certified the
+   same way, on the two routes ([Certificates/Compact](FORS/Certificates/Compact),
+   [LifetimesCompact.lean](FORS/LifetimesCompact.lean)); the table above is that of the
+   signer-friendly ones.
 
 7. **Fewer bits.** At a target of `bits ≤ 127` bits only the budgets q < 2^bits matter: above, q / 2^bits
    ≥ 1. `ForsPotential.det_bitsS` ([Certificates/ClosingBits](FORS/Certificates/ClosingBits.lean))
@@ -247,13 +251,22 @@ directory each:
    [Lifetimes100.lean](FORS/Lifetimes100.lean)) every configuration takes the small route with one
    option of one Chernoff factor, and the generic terms of the small route (ρ ≈ 3/2, the coin and the
    near term) are small against the budget 2^28, so every limit is within 0.1% of the cover attack at
-   100 bits (exact binomial loads). The moment tables run to n = 255.
+   100 bits (exact binomial loads). The moment tables run to n = 255. The compact configurations
+   (`requestedSecurityCompact100`, [LifetimesCompact100.lean](FORS/LifetimesCompact100.lean)) are
+   certified the same way, and 18 of their 20 limits are at least 99.95% of the cover attack at 100
+   bits. The two others are the keys of 2^32 that keep a subtree (16 trees of height 13), which sign
+   over 100 times per instance at their limit: there the one option and the tables certify 79.9% of
+   the cover attack (2^20 leaves kept) and 57.8% (2^12).
 
 ## Gap to the best known attack
 
-The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and the layered keys with
-24 trees of height 10, 85.5% and 88.6% for the layered keys with 19 and 23 trees of height 9, and 82.7% to
-96.2% for pruned keys ([README.md](README.md)). The remaining loss is structural:
+At 127 bits, the proved limits of the signer-friendly parameters are 93.9% to 98.3% of the cover
+lifetime for the full keys and the layered keys with 24 trees of height 10, 85.5% and 88.6% for the
+layered keys with 19 and 23 trees of height 9, and 82.7% to 96.2% for pruned keys. Those of the
+compact parameters are 96.4% to 97.8% for the full keys, 85.3% to 98.2% for the layered keys, and
+72.6% to 97.9% for pruned keys: 85.7% or more, except the key of 2^32 that keeps 2^12 leaves (72.6%),
+which signs over 40 times per instance ([README.md](README.md)). The limits at 100 bits are in step 7.
+The remaining loss is structural:
 
 - **Added strategies.** The potentials charge each attack strategy separately and add the charges,
   while an attacker gets only the best one: the linear potential charges a FORS leaf query as a guess
@@ -280,12 +293,57 @@ The proved limits are 93.9% to 98.3% of the cover lifetime for the full keys and
   and the two FORS secrets per derivation and the digest's order, [FORS.md](FORS.md)) by source
   inspection; this is not a
   mechanized refinement of an implementation or an exact hash-trace equivalence.
+- **What q counts.** The q of the theorems bounds, in every run, all the hash calls of the experiment
+  (`HasHashQueryBound`): the adversary's, the K of key generation, those of the model's signer,
+  which keeps no tree, and those of its verifier. A signature costs the randomizer hash, the attempts
+  of the walk, the digest calls, the opening of every FORS tree (`treeOpenCost`) and, per layer, the
+  message of its key (`keyMessageCost`), the counter search, the published values (`publishedCost`)
+  and the path (`treePathCost`): `hashCalls_signLayer_exact`, `hashCalls_finishSign_exact`. The path
+  of the top layer rebuilds the kept subtree, c·(2^b − 1) + h − 2b calls for a one-layer key that
+  keeps 2^b leaves (`GraphView.hashCalls_treePath_exact`); and a search may run to its limit of 2^32
+  calls (`digestAttemptLimit`, `encodingAttemptLimit`), which a bound on every run has to cover. So an
+  adversary that asks for all N signatures has q ≥ K + N·T, T the least cost of a signature, and the
+  bound q / 2^127 is at least this honest work over 2^127, whatever the adversary computes:
+
+  | theorem | N | T | K + N·T | q / 2^127 at least | with the searches at their limit |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | `h28_full` | 4,731,000,000 | 60,666,535,536 | 2^67.96 | 2^-59.04 | 2^68.06, 2^-58.94 |
+  | `compact_h28_full_k16` | 7,116,000,000 | 133,681,511,988 | 2^69.69 | 2^-57.31 | 2^69.73, 2^-57.27 |
+  | `h24_pruned12` | 101,900 | 1,048,204 | 2^36.64 | 2^-90.36 | 2^49.64, 2^-77.36 |
+
+  (The last column adds 2^32 − 1 calls per signature for the counter search of each layer and, for a
+  pruned key, for the walk.) At 100 bits, with the limits N of that target, q / 2^100 is at least
+  2^-30.57, 2^-28.38 and 2^-61.79 for the same three keys (2^-30.47, 2^-28.33 and 2^-48.79 with the
+  searches). So the theorems give the full 127 bits per query to an adversary that asks for few
+  signatures and makes many hash queries, since its q is then close to its own number of queries;
+  for an adversary that asks for all N signatures they give q / 2^127 with its queries added to the
+  honest work, and no probability below the figures above. An implementation that keeps its tree does
+  far less work per signature than the model; the theorems count the model's. The limits N are not
+  affected: each theorem holds at its N, which is below the cover attack.
 - The Rust crate ([crates/sphincs](../../crates/sphincs)) implements `Seeded.keygenFromSeed` (its
-  key_gen_from_sk_seed), `Seeded.sign` and the verifier; its tests check its sizes and verification costs against
+  key_gen_from_sk_seed), `Seeded.sign` and the verifier for the signer-friendly parameters only (64
+  chains of length 4); its tests check its sizes and verification costs against
   [Configurations.lean](FORS/Configurations.lean) and its Keccak-f permutation counts against the
-  hashes it computes. Its key_gen first hashes the configuration into the seed (configured_seed), so that one seed under two
-  configurations gives unrelated keys: the model's seed S is that configured seed, uniform when the
-  user's seed is. The Rust signer stops (panics) where the formal one returns `none`.
+  hashes it computes. Its key_gen first hashes the configuration and the user's seed into the seed
+  (configured_seed, an input of 52 or 54 bytes), so that one seed under two configurations gives
+  unrelated keys. That call is not in the model: the model's seed S is the configured seed. S is
+  uniform, as the model takes it, when the user's seed is uniform and that hash is a random oracle
+  apart from the model's (no input of the model has its length), an argument that is not in Lean.
+  The Rust signer panics where the formal one returns `none`, after 2^32 randomizers that do not
+  land or 2^32 counters that do not encode.
+- The compact code has no implementation of the model's signer. [evm/](../../evm) holds the EVM
+  verifiers of both parameter sets and a Python reference ([gen.py](../../evm/gen.py)) whose signer
+  draws its randomizers its own way, not by `deriveRandomizer`. The digit order of the compact code,
+  the more significant nibble of each byte first, is pinned on values in
+  [Scheme/Code.lean](FORS/Scheme/Code.lean) (`TargetSum.digitOffset` of chains 0 to 3 is 4, 0, 12, 8).
+- The configuration of a verifier (the height, the shape and its layers, the FORS shape, the WOTS+C
+  code) is not part of the public key, which is P and the root: the model's verifier takes it from
+  `Params`, the Rust one as an argument. The configured seed binds it on the signer's side only. An
+  application must bind the configuration to the key, so that a key is never verified under another
+  configuration than its own; the theorems say nothing of that case.
+- The signature limit N is a condition of the game (`SigningTranscript.Valid`: a forgery counts only
+  if at most N signatures were asked for), not something the signer enforces: `Seeded.sign` and the
+  Rust signer keep signing past it. The application must count the signatures of a key and stop at N.
 - Verification does not enforce membership in the retained subtree. The proof accounts for forgeries
   entering through a surrogate sibling.
 - The random oracle stands for the hash: its outputs are uniform 32-byte strings, of which the scheme

@@ -171,6 +171,7 @@ import FORS.Checkers.SWRoute
 import FORS.Certificates.Build
 import FORS.Certificates.Closing
 import FORS.Certificates.ClosingBits
+import FORS.Certificates.Compact
 import FORS.Certificates.H20
 import FORS.Certificates.H22
 import FORS.Certificates.H24
