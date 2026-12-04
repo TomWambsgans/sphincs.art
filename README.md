@@ -7,9 +7,9 @@ Exploring leanSphincs: a hash-based stateless signature scheme for Post-Quantum 
 - [Slides (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/slides.pdf): the privacy of a pruned key.
 - [Security proofs in Lean 4](formal/sphincs/README.md), for both parameter sets
 - [Rust implementation](crates/sphincs) of the signer-friendly parameters: FORS under WOTS+C, pruned or layered
-  keys, over Keccak-256; leanVM's leanSPHINCS with two changes for speed (two secrets per derivation, for
-  WOTS+C chain starts and FORS leaves, and a digest whose index comes first and randomizer last, so that a
-  grinding attempt is one Keccak-f permutation).
+  keys (the site's Pruning and Uniform modes), over Keccak-256; leanVM's leanSPHINCS with two changes for speed
+  (two secrets per derivation, for WOTS+C chain starts and FORS leaves, and a digest whose index comes first and
+  randomizer last, so that a grinding attempt is one Keccak-f permutation).
 - [EVM verifiers](evm): one per configuration, with the measured gas behind the site's figures.
 
 Two parameter sets, both with lifetimes proved in Lean. Signer-friendly, for aggregation: WOTS+C chains of
