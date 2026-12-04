@@ -72,7 +72,7 @@ figure svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* The FTS variant: FORS or the WOTS forest. Each figure is shown for the selected variant alone. */
 body:not([data-v="forest"]) .forest-only, body[data-v="forest"] .fors-only { display: none !important; }
-/* the versions, at the bottom: v1 (at /v1/), v2.1 (this page, at /v2/), v3 (the current page, at /) */
+/* the versions, at the bottom: v1 (at /v1/), v2.1 (this page, at /), v3-beta (at /v3-beta/) */
 .versions { display: flex; gap: 0.4rem; font-size: 0.85rem; }
 .ver { border: 1px solid var(--tree); border-radius: 6px; padding: 0.05rem 0.55rem; line-height: 1.5; color: var(--muted); }
 a.ver { text-decoration: none; }
@@ -944,7 +944,7 @@ footer a + a { margin-left: 1.25rem; }
 <footer>
   <p><a href="https://github.com/TomWambsgans/sphincs.art/blob/dc4471138afd2359887b49807ca4eb86e533d7a9/leanSPHINCS.tex">Note</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/dc4471138afd2359887b49807ca4eb86e533d7a9">Code</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/dc4471138afd2359887b49807ca4eb86e533d7a9/formal/sphincs">Proofs</a></p>
   <div class="hashrow"><span class="sl" id="tl-hash">Hash</span><div class="seg" role="radiogroup" aria-labelledby="tl-hash" data-key="hash"><button type="button" role="radio" data-val="Keccak-256">Keccak-256</button><button type="button" role="radio" data-val="SHA-256">SHA-256</button><button type="button" role="radio" data-val="BLAKE2s">BLAKE2s</button></div></div>
-  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><span class="ver cur" aria-current="page">v2.1</span><a class="ver" href="/">v3</a></div>
+  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><span class="ver cur" aria-current="page">v2.1</span><a class="ver" href="/v3-beta/">v3-beta</a></div>
 </footer>
 
 </main>

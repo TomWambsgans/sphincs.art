@@ -70,7 +70,7 @@ figure { margin: 0; position: relative; min-height: 18rem; }
 figure svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .titlerow { position: relative; }
 
-/* the versions, at the bottom: v1 (at /v1/), v2.1 (at /v2/), v3 (this page), v4? (a tip asking for feedback) */
+/* the versions, at the bottom: v1 (at /v1/), v2.1 (at /), v3-beta (this page, at /v3-beta/), v4? (a tip asking for feedback) */
 .versions { display: flex; gap: 0.4rem; font-size: 0.85rem; }
 .ver { border: 1px solid var(--tree); border-radius: 6px; padding: 0.05rem 0.55rem; line-height: 1.5; color: var(--muted); }
 a.ver { text-decoration: none; }
@@ -944,7 +944,7 @@ footer .versions a + a { margin-left: 0; }
 <footer>
   <p><a href="https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf">Note</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main">Code</a><a href="https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs">Proofs</a></p>
   <div class="hashrow"><span class="sl" id="tl-hash">Hash</span><div class="seg" role="radiogroup" aria-labelledby="tl-hash" data-key="hash"><button type="button" role="radio" data-val="Keccak-256">Keccak-256</button><button type="button" role="radio" data-val="SHA-256">SHA-256</button><button type="button" role="radio" data-val="BLAKE2s">BLAKE2s</button></div></div>
-  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><a class="ver" href="/v2/">v2.1</a><span class="ver cur" aria-current="page">v3</span><span class="ver info" tabindex="0" role="button" aria-label="v4?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v4?</span></div>
+  <div class="versions" aria-label="Versions"><a class="ver" href="/v1/">v1</a><a class="ver" href="/">v2.1</a><span class="ver cur" aria-current="page">v3-beta</span><span class="ver info" tabindex="0" role="button" aria-label="v4?" data-tip="Feedback welcome, please open an issue in [TomWambsgans/sphincs.art](https://github.com/TomWambsgans/sphincs.art/issues).">v4?</span></div>
 </footer>
 
 </main>
