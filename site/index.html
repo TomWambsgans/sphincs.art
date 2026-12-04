@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%2726 -86 372 372%27%3E%3Cpath d=%27M54%20176%20C42%20150%2054%20114%2096%20108%20C150%20102%20200%20106%20236%20104%20C246%2080%20252%2052%20262%2038%20C272%2024%20296%2026%20302%2042%20L305%2055%20L317%2072%20L310%2075%20L312%2083%20L306%2094%20L296%2097%20L302%20134%20C304%20146%20302%20150%20308%20152%20L382%20152%20C394%20152%20394%20176%20382%20176%20Z%27 fill=%27%23111%27/%3E%3C/svg%3E">
 <meta name="color-scheme" content="light">
-<title>leanSphincs exploration</title>
-<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with FORS and WOTS+C, uniform or pruned keys, Keccak-256, threshold and hardware-wallet signing, proved in Lean.">
+<title>leanSphincs exploration (v3 beta)</title>
+<meta name="description" content="leanSphincs exploration: a stateless hash-based signature for Ethereum with FORS and WOTS+C, in Uniform or Pruning mode, Keccak-256, threshold and hardware-wallet signing, proved in Lean.">
 <style>
 :root {
   color-scheme: light;
@@ -63,6 +63,7 @@ h1 { font-size: 3.15rem; font-weight: 600; letter-spacing: -0.03em; line-height:
 .params table { border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; width: 25rem; }
 .params th { width: 10.5rem; }
 .params th, .params td { text-align: left; padding: 0.22rem 1.5rem 0.22rem 0; font-weight: 400; line-height: 1.35; }
+.params td { padding-right: 0; }
 .params th { color: var(--muted); }
 .params tbody tr:first-child > * { border-top: 1px solid var(--rule); padding-top: 0.5rem; }
 
@@ -90,7 +91,6 @@ svg .stub line { stroke: url(#fade); stroke-width: 1; }
 svg .f0 { stop-color: var(--tree); stop-opacity: 1; }
 svg .f1 { stop-color: var(--tree); stop-opacity: 0; }
 svg .lbody line { stroke-width: 1; }
-svg .base { stroke: var(--tree); stroke-width: 1; }
 svg .path { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 svg .thin, svg .anim .thin { stroke-width: 1.2; }
 svg .anim polyline { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -102,10 +102,11 @@ svg .on circle { fill: var(--ink); }
 svg .conn { stroke: var(--tree); stroke-width: 1; }
 svg .chain line { stroke: var(--tree); stroke-width: 1; }
 svg .dot circle { fill: var(--tree); }
-svg .ell circle { fill: var(--ink); }
 svg .brace { fill: none; stroke: #8a8a8a; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-width: 1; stroke-linejoin: round; }
-
+@media (min-width: 1151px) {   /* beside the text the drawing is scaled down: larger labels, which may pass its frame */
+  figure svg { overflow: visible; }
+  svg .lb, svg .nm, svg .pv { font-size: 18px; }
+}
 
 /* Modes */
 
@@ -134,6 +135,8 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
   cursor: help;
   vertical-align: 0.15em;
 }
+.info::after { content: ""; position: absolute; inset: -7px; }   /* the pointer and the finger get a larger target than the glyph: 24 px at least */
+.ver.info::after { content: none; }
 /* The tip of an (i): one element, placed by the script; links in a tip are written [text](url) */
 #tip {
   position: fixed;
@@ -154,7 +157,7 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 }
 #tip { max-height: calc(100vh - 2.5rem); overflow-y: auto; }   /* a long tip scrolls on a small screen */
 #tip.w { white-space: pre-line; width: max-content; max-width: 32rem; }
-#tip a { color: #fff; text-decoration: underline; }
+#tip a { color: #fff; text-decoration: underline; white-space: nowrap; }
 #tip strong { font-weight: 600; }
 .cmp tbody th { font-weight: 500; }
 .cmp tbody tr:first-child > *, .cmp tbody tr.life > * { padding-top: 0.45rem; }   /* one of the two lifetime rows is shown, first */
@@ -165,9 +168,6 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .tables h2:first-child { margin-top: 0; }
 .tables .lead { margin: 0 0 0.3rem; color: var(--muted); }
 .assist { display: flex; flex-direction: column; gap: 0.15rem; }
-.assist.never { position: relative; }
-.assist.never .ghost { visibility: hidden; display: flex; flex-direction: column; gap: 0.15rem; }
-.assist.never .msg { position: absolute; inset: 0; display: flex; align-items: center; white-space: normal; }
 /* the offline-time slider, drawn the same everywhere: a hairline track inked up to a small round thumb, and over
    them the real slider, invisible, which takes the pointer, the touch and the keyboard */
 .assist .ln { display: flex; align-items: center; gap: 0.6rem; }
@@ -186,9 +186,12 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .rng:hover .knob, .rng input:active ~ .knob { transform: translate(-50%, -50%) scale(1.25); }
 .rng input:focus-visible ~ .knob { box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.18); }
 @media (prefers-reduced-motion: reduce) { .rng .knob { transition: none; } }
-.tables p, #tip { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }   /* running text: flush left and right */
+.tables p, #tip { text-align: justify; }   /* running text: flush left and right */
+.tables p { hyphens: auto; -webkit-hyphens: auto; }
+#tip { hyphens: manual; -webkit-hyphens: manual; }   /* a tip is narrow: its words and links stay whole */
+.glue { white-space: nowrap; }   /* a word and the (i) after it stay on one line */
 .cmp thead .sub { font-weight: 400; color: var(--muted); }
-.m-only, .m-lab { display: none; }
+.m-lab { display: none; }
 .cards td .hd > :first-child { flex: 1 1 auto; min-width: 0; }
 .cmp th.nw { white-space: nowrap; }
 .cards .nw { white-space: nowrap; }
@@ -205,6 +208,7 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .thr .bn { margin: 0.5rem 0 0; }
 .thr .cmp { width: auto; table-layout: auto; }
 .thr .cmp th, .thr .cmp td { padding-right: 2rem; white-space: nowrap; }
+.thr .cmp thead th.wrap { white-space: normal; }   /* "Key generation" takes two lines where the table is tight */
 .thr .cmp tbody th { font-weight: 400; }
 .thr .cmp thead tr:first-child th { padding-bottom: 0; }
 .tables p { margin: 0 0 0.6rem; }
@@ -217,7 +221,6 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .seg button:first-child { border-left: 0; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-checked="true"] { background: var(--ink); color: #fff; }
-.seg button:disabled { opacity: 0.35; cursor: not-allowed; }
 .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* the footer: the links on the left, the versions on the right */
@@ -246,9 +249,8 @@ footer .versions a + a { margin-left: 0; }
   footer { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.6rem; }   /* one under the other */
   footer .versions { justify-self: start; }
 }
-@media (max-width: 860px) {
+@media (max-width: 999px) {
   /* One signer: the table becomes a list, one block per device, each cell laid out on a grid in column order */
-  .m-only { display: inline; }
   .tables .scroll { overflow: visible; }
   .tables .cards { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
   .tables .cards colgroup { display: none; }
@@ -279,7 +281,6 @@ footer .versions a + a { margin-left: 0; }
   .params th { width: 42%; }
   .params th, .params td { padding-right: 0.5rem; vertical-align: baseline; white-space: nowrap; }
   .params th:last-child, .params td:last-child { padding-right: 0; width: 100%; white-space: normal; }
-  .params td.two { white-space: nowrap; }
 
   /* The diagram: larger labels */
   figure { margin-top: 0.4rem; }
@@ -298,6 +299,9 @@ footer .versions a + a { margin-left: 0; }
   .thr .cmp th, .thr .cmp td { padding-right: 0.4rem; }
 
   footer { margin-top: 2rem; }
+}
+@media (max-width: 430px) {   /* a phone held upright: the diagram is at its smallest, its labels larger again */
+  svg .lb, svg .nm, svg .pv { font-size: 21px; }
 }
 @media (max-width: 374px) {
   .params table { font-size: 0.84rem; }
@@ -340,24 +344,24 @@ footer .versions a + a { margin-left: 0; }
     </header>
     <div class="params">
       <div class="toggles" id="toggles">
-        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="How many signatures can be made, at ≥ 127 bits of security in the ROM, [proven in Lean 4](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs). Security degrades gracefully beyond that.">i</span></span>
+        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" tabindex="0" role="button" aria-label="About the lifetime" data-tip="How many signatures can be made, at ≥ 127 bits of security in the ROM, [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs). Security degrades gracefully beyond that.&#10;&#10;With Pruning this is the lifetime of the full tree; a device that keeps a subtree has the lifetime shown in its column.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-h" data-key="lt"><button type="button" role="radio" data-val="24" aria-label="2 to the 24">2<sup>24</sup></button><button type="button" role="radio" data-val="26" aria-label="2 to the 26">2<sup>26</sup></button><button type="button" role="radio" data-val="28" aria-label="2 to the 28">2<sup>28</sup></button><button type="button" role="radio" data-val="30" aria-label="2 to the 30">2<sup>30</sup></button><button type="button" role="radio" data-val="32" aria-label="2 to the 32">2<sup>32</sup></button></div>
-        <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Uniform&#10;Standard signing (the randomizer selects a random FTS among the 2ʰ possible ones).&#10;&#10;# Pruning&#10;Use a single, large, XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves, and use pseudorandom nodes for the rest, and signing grinds until its index lands in it (An idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verifier algo is unaffected.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FTS at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the previously signed FTS, and when grinding lands on a FTS of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FTS repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
+        <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="About the modes" data-tip="# Uniform&#10;A hypertree of three XMSS layers (the “layered” key of the note): the randomizer selects one of the 2ʰ FORS instances at random.&#10;&#10;# Pruning&#10;A single, large XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves and use pseudorandom nodes for the rest; signing grinds until its index lands in the subtree (an idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verification is unchanged.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FORS instances at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the FORS instances already used, and when grinding lands on one of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FORS instances repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-shape" data-key="shape"><button type="button" role="radio" data-val="layered">Uniform</button><button type="button" role="radio" data-val="pruned">Pruning</button></div>
-        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing.">i</span></span>
+        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="About the parameter sets" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-var" data-key="variant"><button type="button" role="radio" data-val="signer">Signer-friendly</button><button type="button" role="radio" data-val="compact">Compact</button></div>
       </div>
       <div class="scroll">
       <table>
         <tbody>
-          <tr><th><i>h</i></th><td data-f="h">&hellip;</td></tr>
-          <tr><th>FORS</th><td data-f="fors">&hellip;</td></tr>
-          <tr><th>WOTS+C</th><td data-f="ots">&hellip;</td></tr>
+          <tr><th scope="row"><i>h</i></th><td data-f="h">&hellip;</td></tr>
+          <tr><th scope="row">FORS</th><td data-f="fors">&hellip;</td></tr>
+          <tr><th scope="row">WOTS+C</th><td data-f="ots">&hellip;</td></tr>
         </tbody>
         <tbody class="out">
-          <tr><th>Size</th><td data-f="size">&hellip;</td></tr>
-          <tr><th>Verification</th><td data-f="verify">&hellip;</td></tr>
-          <tr><th>EVM gas</th><td data-f="gas">&hellip;</td></tr>
+          <tr><th scope="row">Size</th><td data-f="size">&hellip;</td></tr>
+          <tr><th scope="row">Verification</th><td data-f="verify">&hellip;</td></tr>
+          <tr><th scope="row">EVM gas</th><td data-f="gas">&hellip;</td></tr>
         </tbody>
       </table>
       </div>
@@ -906,30 +910,30 @@ footer .versions a + a { margin-left: 0; }
   <section class="modes">
     <div class="tables">
       <h2>One signer</h2>
-      <p class="lead" data-f="signer-lead" hidden></p>
+      <p class="lead" data-f="signer-lead" role="status" hidden></p>
       <div class="scroll" data-stable>
       <table class="cmp cards">
         <colgroup><col class="label"><col><col><col></colgroup>
         <thead>
-          <tr><th></th><th data-f="head-0"></th><th data-f="head-1"></th><th data-f="head-2"></th></tr>
+          <tr><th></th><th scope="col" data-f="head-0"></th><th scope="col" data-f="head-1"></th><th scope="col" data-f="head-2"></th></tr>
         </thead>
         <tbody>
-          <tr class="life"><th class="nw">Lifetime<span class="info life-tip" tabindex="0" role="button" aria-label="More information">i</span></th><td class="lab" data-l="Lifetime" data-f="life-all"></td><td class="lab" data-l="Lifetime" data-f="life-same-1"></td><td class="lab" data-l="Lifetime" data-f="life-same-2"></td></tr>
-          <tr class="life"><th class="nw">Lifetime (pruned)<span class="info life-tip" tabindex="0" role="button" aria-label="More information">i</span></th><td class="lab" data-l="Lifetime (pruned)" data-f="life-0"></td><td class="lab" data-l="Lifetime (pruned)" data-f="life-1"></td><td class="lab" data-l="Lifetime (pruned)" data-f="life-2"></td></tr>
-          <tr><th>Key generation</th><td data-l="Key generation" data-f="keygen-0"></td><td data-l="Key generation" data-f="keygen-1"></td><td data-l="Key generation" data-f="keygen-2"></td></tr>
-          <tr><th>Signing</th><td data-l="Signing" data-f="sign-0"></td><td data-l="Signing" data-f="sign-1"></td><td data-l="Signing" data-f="sign-2"></td></tr>
-          <tr><th class="nw">Assisted signing<span class="info w" tabindex="0" role="button" aria-label="More information" id="assist-tip" data-tip="">i</span></th><td class="lab" data-l="Assisted signing" data-f="assist-0"></td><td class="na"></td><td class="na"></td></tr>
+          <tr class="life"><th scope="row" class="nw">Lifetime<span class="info life-tip" tabindex="0" role="button" aria-label="About the security of the lifetimes">i</span></th><td class="lab" data-l="Lifetime" data-f="life-all"></td><td class="lab" data-l="Lifetime" data-f="life-same-1"></td><td class="lab" data-l="Lifetime" data-f="life-same-2"></td></tr>
+          <tr class="life"><th scope="row" class="nw">Lifetime<span class="info life-tip" tabindex="0" role="button" aria-label="About the security of the lifetimes">i</span></th><td class="lab" data-l="Lifetime" data-f="life-0"></td><td class="lab" data-l="Lifetime" data-f="life-1"></td><td class="lab" data-l="Lifetime" data-f="life-2"></td></tr>
+          <tr><th scope="row">Key generation</th><td data-l="Key generation" data-f="keygen-0"></td><td data-l="Key generation" data-f="keygen-1"></td><td data-l="Key generation" data-f="keygen-2"></td></tr>
+          <tr><th scope="row">Signing</th><td data-l="Signing" data-f="sign-0"></td><td data-l="Signing" data-f="sign-1"></td><td data-l="Signing" data-f="sign-2"></td></tr>
+          <tr><th scope="row" class="nw">Assisted signing<span class="info w" tabindex="0" role="button" aria-label="About assisted signing" id="assist-tip" data-tip="">i</span></th><td class="lab" data-l="Assisted signing" data-f="assist-0"></td><td class="na"></td><td class="na"></td></tr>
         </tbody>
       </table>
       </div>
 
       <h2>Threshold, <i>t</i>-of-(2<i>t</i>&nbsp;&minus;&nbsp;1)</h2>
       <div class="thr-pair" data-stable>
-      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its FORS key<span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> attempts, one permutation each), and open via the context-aware threshold PRF only the <i>k</i> FORS secrets the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
+      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (a DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FORS instance at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its FORS key<span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> attempts, one permutation each), and open via the context-aware threshold PRF only the <i>k</i> FORS secrets the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
       <div class="thr">
         <div class="scroll">
         <table class="cmp plain">
-          <thead><tr><th><span class="sub">For 2-of-3</span></th><th>Keygen</th><th>Preprocessing<br><span class="sub">(per signature)</span></th></tr></thead>
+          <thead><tr><th scope="col"><span class="sub">For 2-of-3</span></th><th scope="col" class="wrap">Key generation</th><th scope="col">Preprocessing<br><span class="sub">(per signature)</span></th></tr></thead>
           <tbody data-f="th-traffic"></tbody>
         </table>
         </div>
@@ -1002,6 +1006,10 @@ footer .versions a + a { margin-left: 0; }
     if (i && !touch()) show(i);
     else if (cur && !i) hide();
   });
+  // the focus leaves a link of the tip for nothing on the page (the last tip, tabbing on): no focusin closes it
+  document.addEventListener('focusout', function (e) {
+    if (cur && tip.contains(e.target) && !e.relatedTarget) hide();
+  });
   document.addEventListener('click', function (e) {
     if (tip.contains(e.target)) return;
     var i = info(e);
@@ -1023,18 +1031,28 @@ footer .versions a + a { margin-left: 0; }
 </script>
 <script>
 // The figures: every number comes from data.json (python3 scripts/scheme.py --json > site/data.json),
-// for the configuration chosen with the three toggles (lifetime, shape, parameter set).
+// for the configuration chosen with the three toggles (lifetime, mode, parameter set).
 (function () {
   // every load starts from the defaults: choices are not remembered
-  // lt: log2 of the lifetime; the pruned key of a lifetime is lt - 4 high, the layered key 24 to 28 (its config's h)
-  // variant: the parameter set, 'signer' (signer-friendly) or 'compact'
+  // lt: log2 of the lifetime; shape: the mode, 'layered' (Uniform) or 'pruned' (Pruning); variant: the parameter
+  // set, 'signer' (signer-friendly) or 'compact'. The height of the key is in its configuration.
   var S = { lt: 30, shape: 'layered', variant: 'signer' }, D = null;
   try { localStorage.removeItem('leanSphincs.config'); } catch (e) {}   // a choice saved by an earlier version
+  // the unit of every cost, in short and in full (a word joiner after the hyphen: no line ends on "Keccak-")
+  var PERM = 'permutations', KF = 'Keccak-\u2060f', KECCAK = KF + ' permutations';
+  var LEAN = '[proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
+  var LIFE_TIP = '127 bits of security (ROM), ' + LEAN + '.';
+  // the list layout of the device table (the media query of the style sheet)
+  var LIST = '(max-width: 999px)';
   // the devices: Keccak-f permutations per second, from data.json (rates[device])
-  function rate(dev) { return D.rates[dev]; }
-  // an (i) with its tip (cls: more classes)
-  function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
-  var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
+  function rate(dev) {
+    if (!(D.rates[dev] > 0)) throw new Error('no rate for ' + dev);
+    return D.rates[dev];
+  }
+  // an (i) with its tip; about: what the tip is about, its accessible name (cls: more classes)
+  function info(about, tip, cls) {
+    return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="About ' + about + '" data-tip="' + tip + '">i</span>';
+  }
 
   // a cost: two significant digits, rounded up, with K, M, B
   function fmt(x) {
@@ -1045,19 +1063,18 @@ footer .versions a + a { margin-left: 0; }
   }
   // a lifetime: the limit proved in Lean, to two significant digits rounded down (150K, 31M, 1.4B)
   function lifeOf(c) { return life1(c.lifetime); }
-  // the limit proved in Lean at 100 bits, in the (i) next to a lifetime
-  function deg(c) {
-    if (c.lifetime100 == null) return '';
-    return info(life1(c.lifetime100) +
-      ' signatures still at 100 bits of security, [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)');
+  // the limit proved in Lean at 100 bits, in the (i) next to a lifetime (on: the device of that lifetime, for its name)
+  function deg(c, on) {
+    return info('this lifetime' + (on ? ' on ' + on : '') + ' at 100 bits of security', life1(c.lifetime100) + ' signatures still at 100 bits of security, ' + LEAN + '.');
   }
   function life1(n) {
+    if (!(n > 0)) throw new Error('no lifetime');
     var u = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']], q = Math.pow(10, Math.floor(Math.log10(n)) - 1);
     n = q >= 1 ? Math.floor(n / q + 1e-9) * q : Math.floor(n);
     for (var i = 0; i < u.length; i++) if (n >= u[i][0]) return Number((n / u[i][0]).toPrecision(2)) + u[i][1];
     return String(n);
   }
-  // a rate: three significant digits, rounded down (32.6K, 5.8K)
+  // a rate: three significant digits, rounded down (5.8K)
   function rateK(x) {
     var u = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']], q = Math.pow(10, Math.floor(Math.log10(x)) - 2);
     x = q >= 1 ? Math.floor(x / q + 1e-9) * q : Math.floor(x);
@@ -1067,12 +1084,14 @@ footer .versions a + a { margin-left: 0; }
   function comma(x) { return Math.round(x).toLocaleString('en-US'); }
   // Costs are rounded up, lifetimes down: never better than the figures.
   function up(x, d) { var q = Math.pow(10, Math.floor(Math.log10(x)) - d + 1); return Number((Math.ceil(x / q - 1e-9) * q).toPrecision(d + 1)); }
-  function sig2(v) { return v >= 10 ? String(Math.ceil(v - 1e-9)) : (Math.ceil(v * 10 - 1e-9) / 10).toFixed(1).replace(/\.0$/, ''); }
+  // a number rounded up, to one decimal under 10 and to a whole number from 10
+  function num(v) { return v >= 10 ? String(Math.ceil(v - 1e-9)) : (Math.ceil(v * 10 - 1e-9) / 10).toFixed(1).replace(/\.0$/, ''); }
+  // a time, rounded up, in the largest unit it fills: 2.8 min, 42 s, 445 µs
   function time(s) {
     var u = [[3600, 'h', Infinity], [60, 'min', 60], [1, 's', 60], [1e-3, 'ms', 1000], [1e-6, '&micro;s', 1000]], i = 0;
     while (i < u.length - 1 && s < u[i][0]) i++;
-    if (i > 0 && +sig2(s / u[i][0]) >= u[i][2]) i--;   // rounded up to the next unit: 1000 µs is 1 ms, 60 s is 1 min
-    return sig2(s / u[i][0]) + '&nbsp;' + u[i][1];
+    if (i > 0 && +num(s / u[i][0]) >= u[i][2]) i--;   // rounded up to the next unit: 1000 µs is 1 ms, 60 s is 1 min
+    return num(s / u[i][0]) + '&nbsp;' + u[i][1];
   }
   function bytes(gb) {   // two significant digits, rounded up: 3.6 GB, 230 MB
     var r = function (v) { return up(v, 2); };
@@ -1081,10 +1100,6 @@ footer .versions a + a { margin-left: 0; }
     return r(gb * 1000) + '&nbsp;MB';
   }
   function pow2t(e) { return '2' + String(e).replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }   // in a tip
-  function unit() { return 'permutations'; }
-  // the STARK prover's rate, as written: 500K Keccak-f permutations
-  function prover() { return fmt(D.wallet.host_rate) + ' Keccak‑f permutations'; }
-  function units() { return 'Keccak-f permutations'; }
   // the configuration of the chosen lifetime: the layered key, or the pruned key keeping 2^b leaves (the full
   // key when b is not given)
   function cfg(shape, b) {
@@ -1094,6 +1109,16 @@ footer .versions a + a { margin-left: 0; }
     }
     throw new Error('no configuration ' + [S.variant, S.lt, shape, b].join(' '));
   }
+  // the subtree a device keeps of the pruned key of the chosen lifetime: the tallest in the data of at most
+  // 2^max leaves (the full tree when it is not taller)
+  function kept(max) {
+    var best = null;
+    D.configs.forEach(function (c) {
+      if (c.variant === S.variant && c.lt === S.lt && c.shape === 'pruned' && c.b <= max && (best === null || c.b > best)) best = c.b;
+    });
+    if (best === null) throw new Error('no pruned configuration ' + [S.variant, S.lt, 'b <= ' + max].join(' '));
+    return best;
+  }
   function thr(shape, b) {
     for (var i = 0; i < D.threshold.length; i++) {
       var t = D.threshold[i];
@@ -1101,67 +1126,65 @@ footer .versions a + a { margin-left: 0; }
     }
     throw new Error('no threshold figures for 2^' + S.lt + ', ' + S.variant + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
   }
+  // a text with an (i) after it: its last word and the (i) stay on one line
+  function glued(text, i) { return text.replace(/(\S+)$/, '<span class="glue">$1' + i + '</span>'); }
   function set(f, html) { [].forEach.call(document.querySelectorAll('[data-f="' + f + '"]'), function (e) { e.innerHTML = html; }); }
   // on a phone card, the row's name with its (i), as on the desktop row header (cells of class lab)
-  function mlab(name, tip) { return '<span class="m-lab">' + name + info(tip) + '</span>'; }
+  function mlab(name, about, tip, cls) { return '<span class="m-lab">' + glued(name, info(about, tip, cls)) + '</span>'; }
   function split(c) { return c.layers.join(' + '); }
+  // a line above the device table: what went wrong (also in the console), or nothing
+  function report(msg, e) {
+    var p = document.querySelector('[data-f="signer-lead"]');
+    if (e) console.error(e);
+    p.textContent = msg || '';
+    p.hidden = !msg;
+  }
 
   // Assisted signing: the viewer chooses the offline time with a slider (log scale), from the least time at which it is
   // faster online than signing alone up to 2 h; the instances that fit in it set the host's grinding, so the online time.
-  // Kept across the other toggles. Where signing alone is faster than the STARK check alone, assisted signing never pays.
+  // Kept across the other toggles.
   var offChosen = null, OFF_MAX = 2 * 3600;
   function assistCell(cell, tt, d, W, assist, alone) {
     var per = tt.ledger_prep / d.rate, host = W.host_rate, fixed = W.stark_verify_s + tt.device_online / d.rate;
+    // the instances the key has: those of the kept subtree of a pruned key, all of a layered key (whose b is h)
+    var all = Math.pow(2, tt.b);
     // the host proves every digest call of each randomizer it tries (grind_attempt permutations)
     var online = function (np) { return Math.max(1, Math.round(Math.pow(2, tt.h) / np)) * tt.grind_attempt / host + fixed; };
     // the least count that beats signing alone, visibly (as displayed, the online time is below the signing time):
-    // a binary search, the online time falling with the count; none where even 2^h prepared FTS do not beat it
+    // a binary search among the instances the key has, the online time falling with the count
     var pays = function (np) { return online(np) < alone && time(online(np)) !== time(alone); };
-    var never = !pays(Math.pow(2, tt.h)), xmin = 1;
-    if (!never) {
-      var a = 1, b = Math.pow(2, tt.h);
-      while (a < b) { var m = Math.floor((a + b) / 2); if (pays(m)) b = m; else a = m + 1; }
-      xmin = a;
-    }
+    var xmin = 1, top = all;
+    while (xmin < top) { var m = Math.floor((xmin + top) / 2); if (pays(m)) top = m; else xmin = m + 1; }
     var lo = xmin * per, hi = Math.max(OFF_MAX, 2 * lo);
-    var shell = cell.querySelector('.assist');
-    if (!shell || shell.classList.contains('never') !== never) {
+    if (!cell.querySelector('.assist')) {
       // two rows: "Offline:", the slider filling the free space, the time at right; "Online:", the time at right
-      var body = '<label class="ln"><span>Offline:</span><span class="rng"><input type="range" min="0" max="1000" step="10" ' +
+      cell.innerHTML = mlab('Assisted signing', 'assisted signing', '', ' w') +
+        '<div class="assist"><label class="ln"><span>Offline:</span><span class="rng"><input type="range" min="0" max="1000" step="10" ' +
         'aria-label="Offline preparation time"><span class="trk"><span class="fill"></span></span><span class="knob"></span></span>' +
         '<span class="ex off nw"></span></label><div class="ln"><span>Online:</span><span class="nw">' +
-        '<span class="ex on" aria-live="polite"></span></span></div>';
-      // never: the message over an invisible slider cell, so that the row keeps its height
-      cell.innerHTML = mlab('Assisted signing', '') + (never ? '<div class="assist never"><div class="ghost" aria-hidden="true">' +
-        body.replace('<input', '<input tabindex="-1" disabled').replace('class="ex off nw">', 'class="ex off nw">42&nbsp;min').replace('class="ex on" aria-live="polite">', 'class="ex on">&asymp;&thinsp;5.2&nbsp;s') +
-        '</div><span class="note msg">Not faster than signing alone</span></div>' : '<div class="assist">' + body + '</div>');
-      var input = cell.querySelector('input');
-      if (input) input.addEventListener('input', function () { offChosen = cell.timeOf(+input.value); cell.show(true); });
+        '<span class="ex on" aria-live="polite"></span></span></div></div>';
+      cell.querySelector('input').addEventListener('input', function () { offChosen = cell.timeOf(+this.value); cell.show(true); });
     }
-    var tip = (assist(tt) + (never ? ' Here the Ledger signs alone in ' + alone.toFixed(2) + '\u00a0s, faster than the ' + time(W.stark_verify_s) +
-      ' of the STARK check alone.' : '')).replace(/&nbsp;/g, '\u00a0');
-    document.getElementById('assist-tip').setAttribute('data-tip', tip);
-    [].forEach.call(cell.querySelectorAll('.m-lab .info'), function (e) { e.setAttribute('data-tip', tip); e.classList.add('w'); });   // the phone label's (i)
-    if (never) return;
     var slider = cell.querySelector('input');
     cell.timeOf = function (v) { return lo * Math.pow(hi / lo, v / 1000); };
     cell.show = function (dragging) {
       var T = Math.min(hi, Math.max(lo, offChosen == null ? per * tt.ledger_prepared : offChosen));
-      var np = Math.max(xmin, Math.floor(T / per + 1e-9));
+      var np = Math.min(all, Math.max(xmin, Math.floor(T / per + 1e-9)));
       if (!dragging) slider.value = String(Math.round(1000 * Math.log(T / lo) / Math.log(hi / lo)));   // not under the finger
       slider.parentNode.style.setProperty('--p', String(slider.value / 1000));   // the thumb's place and the inked track
       var off = time(np * per);
-      slider.setAttribute('aria-valuetext', off.replace(/&nbsp;/g, ' ') + ', ' + np + ' FTS prepared');
+      slider.setAttribute('aria-valuetext', off.replace(/&nbsp;/g, ' ') + ', ' + comma(np) + ' FORS instances prepared');
       cell.querySelector('.off').innerHTML = off;
       cell.querySelector('.on').innerHTML = '&asymp;&thinsp;' + time(online(np));
+      // the tip, on the row header and on the phone label, names the count the slider gives
+      var tip = assist(tt, np).replace(/&nbsp;/g, ' ');
+      [].forEach.call(document.querySelectorAll('#assist-tip, [data-f="' + cell.dataset.f + '"] .m-lab .info'), function (e) { e.setAttribute('data-tip', tip); });
     };
     cell.show();
   }
 
-  function render(quiet) {
-    var W = D.wallet, main = cfg(S.shape), lay = cfg('layered');
-
-    // the toggles
+  // the toggles show the choice: before the data loads too, when they do nothing yet
+  function toggles() {
     [].forEach.call(document.querySelectorAll('.seg'), function (g) {
       [].forEach.call(g.querySelectorAll('button'), function (b) {
         var on = String(S[g.dataset.key]) === b.dataset.val;
@@ -1169,125 +1192,145 @@ footer .versions a + a { margin-left: 0; }
         b.tabIndex = on ? 0 : -1;
       });
     });
+  }
+  toggles();
+
+  function render(quiet) {
+    toggles();
+    var W = D.wallet, main = cfg(S.shape), lay = cfg('layered');
+    // the STARK prover's rate, as written: 500K Keccak-f permutations
+    var prover = fmt(W.host_rate) + ' ' + KECCAK;
 
     // the parameter table
-    set('h', S.shape === 'layered' ? main.h + ' = ' + split(main) : String(main.h));
-    set('fors', '<i>k</i>&nbsp;=&nbsp;' + main.k + ', <i>a</i>&nbsp;=&nbsp;' + main.a + info('k trees of height a'));
+    set('h', S.shape === 'layered' ? main.h + ' = ' + split(main) + info('the height h', 'Heights of the XMSS layers, top first.') : String(main.h));
+    set('fors', '<i>k</i>&nbsp;=&nbsp;' + main.k + ', <i>a</i>&nbsp;=&nbsp;' + main.a + info('the FORS parameters', 'k trees of height a.'));
     set('ots', '<i>v</i>&nbsp;=&nbsp;' + main.wots.v + ', <i>w</i>&nbsp;=&nbsp;' + main.wots.len + ', <i>T</i>&nbsp;=&nbsp;' + main.wots.t +
-      info('v chains of length w, target sum T: about ' + comma(main.wots.tries) + ' counter tries per signature'));
-    set('size', (main.size / 1024).toFixed(1) + ' KiB' + info(comma(main.size) + ' bytes'));
+      info('the WOTS+C parameters', 'v chains of length w, target sum T: about ' + comma(main.wots.tries) + ' counter tries per WOTS+C signature (one per XMSS layer).'));
+    // a size is a cost: rounded up to the next tenth of a KiB
+    set('size', (Math.ceil(main.size / 1024 * 10 - 1e-9) / 10).toFixed(1) + ' KiB' + info('the size', comma(main.size) + ' bytes.'));
     // the EVM after Glamsterdam: what a transaction carrying the signature pays at least (the calldata floor), and
-    // the signature's share once the transaction is over the floor
+    // what the signature adds to a transaction that is over the floor anyway
     var kgas = function (x) { return Math.ceil(x / 1000) + 'K'; }, G = main.gas;
-    set('gas', kgas(G.floor) + ' / ' + kgas(G.above) + info(comma(G.floor) + ' gas: the least a transaction with this signature pays after Glamsterdam ' +
-      '(64 gas per calldata byte, [EIP-7976](https://eips.ethereum.org/EIPS/eip-7976)).&#10;&#10;' +
-      comma(G.above) + ' gas: what the signature adds to a transaction over that floor, priced by its execution.', ' w'));
+    set('gas', kgas(G.floor) + ' / ' + kgas(G.above) + info('the EVM gas', comma(G.floor) + ' gas: the least a transaction carrying this signature pays after Glamsterdam, ' +
+      '15,000 base ([EIP-2780](https://eips.ethereum.org/EIPS/eip-2780)) + 64 per calldata byte ([EIP-7976](https://eips.ethereum.org/EIPS/eip-7976)), ' +
+      'for verify(pk, m, sig) = ' + comma(G.calldata) + ' bytes.&#10;&#10;' +
+      comma(G.above) + ' gas: what the signature adds to a transaction already over that floor, its calldata at 16 / 4 gas per non-zero / zero byte ' +
+      'plus the verifier&#39;s measured execution (' + comma(G.execution) + ' gas).', ' w'));
     // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations per second (rounded down)
-    var ver = main.verify;
-    set('verify', comma(ver) + ' ' + unit() + info(comma(Math.floor(W.host_rate / ver)) + ' signatures aggregated per second, at ' +
-      prover() + ' proven per second, neglecting glue overhead'));
+    set('verify', glued(comma(main.verify) + ' ' + KECCAK, info('verification', comma(Math.floor(W.host_rate / main.verify)) + ' signatures aggregated per second, at ' +
+      prover + ' proved per second, neglecting glue overhead.')));
     set('dia-h', String(main.h));
 
     [].forEach.call(document.querySelectorAll('[data-shape]'), function (e) { e.hidden = e.dataset.shape !== S.shape; });
 
-    // one signer: the pruned key at three sizes, or the layered key, on three devices; the Ledger with the help of the host
-    var lay_ = S.shape === 'layered', ledger = rate('Ledger Nano S+');
+    // one signer: the pruned key with the subtree each of three devices keeps, or the layered key, on those devices;
+    // the Ledger also with the help of a host
+    var lay_ = S.shape === 'layered';
     var devs = [
-      { b: 12, rate: ledger, kib: '16', cache: '16&nbsp;KiB', host: true,
-        dev: 'Ledger Nano S+', bench: 'https://github.com/TomWambsgans/hardware-wallet-benchmark' },
-      { b: 20, rate: rate('laptop'), kib: '1024', cache: '1&nbsp;MiB', dev: 'Laptop' },
-      { b: cfg('pruned').h, rate: rate('server'), kib: '16384', cache: '16&nbsp;MiB', dev: 'Server' }
+      { b: kept(12), rate: rate('Ledger Nano S+'), kib: '16', cache: '16&nbsp;KiB', host: true,
+        dev: 'Ledger Nano S+', about: 'the Ledger Nano S+', bench: 'https://github.com/TomWambsgans/hardware-wallet-benchmark' },
+      { b: kept(20), rate: rate('laptop'), kib: '1024', cache: '1&nbsp;MiB', dev: 'Laptop', about: 'the laptop' },
+      { b: kept(Infinity), rate: rate('server'), kib: '16384', cache: '16&nbsp;MiB', dev: 'Server', about: 'the server' }
     ];
     // a layered key needs no large cache: every device keeps the Ledger's 16 KiB
     if (lay_) devs.forEach(function (d) { d.kib = '16'; d.cache = '16&nbsp;KiB'; });
-    // the Ledger with the host: offline, it prepares X FTS (the slider); online, the host grinds onto one of them and
-    // proves it in a STARK
-    // the tip names the prepared count X, which the slider sets
-    var assist = function (tt) {
-      return 'Offline: the Ledger prepares X FTS and their ' + (lay_ ? 'hypertree' : 'authentication') + ' paths once (' + fmt(tt.ledger_prep) +
-        ' ' + unit() + ' each), then one per signature in idle time. ' +
-        'Online: the host finds the first randomizer that lands on one of them (≈\u00a0' + pow2t(tt.h) + '/X attempts of ' + tt.grind_attempt + ' ' +
-        (tt.grind_attempt === 1 ? unit().slice(0, -1) : unit()) + ') and proves it in a STARK (at ' +
-        prover() + ' proven per second), which the Ledger verifies (optimistically ≈ ' + time(W.stark_verify_s) +
+    // the tip of assisted signing, for np prepared instances (the count the slider gives): offline, the Ledger
+    // prepares them; online, the host grinds onto one of them and proves it in a STARK
+    var assist = function (tt, np) {
+      return 'Offline: the slider sets the time the Ledger spends, once, preparing FORS instances with their ' + (lay_ ? 'hypertree' : 'authentication') +
+        ' paths (' + fmt(tt.ledger_prep) + ' ' + PERM + ' each): here ' + comma(np) + ' of them. It then prepares one per signature in idle time. ' +
+        'Online: the host finds the first randomizer that lands on one of them (≈ ' + pow2t(tt.h) + ' / ' + comma(np) + ' attempts of ' + tt.grind_attempt + ' ' +
+        (tt.grind_attempt === 1 ? PERM.slice(0, -1) : PERM) + ') and proves it in a STARK (at ' +
+        prover + ' proved per second), which the Ledger verifies (optimistically ≈ ' + time(W.stark_verify_s) +
         ' after a Ledger OS update; [benchmark](https://github.com/TomWambsgans/hardware-wallet-benchmark)), then opens the FORS secrets itself. Idea from [Riva Labs](https://www.riva.xyz/).';
     };
-    // the layered key has the same lifetime on every device: one cell for all
-    var lifeTip = LIFE_TIP;
-    [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', lifeTip); });
+    // a lifetime cell: the proved limit, its (i) at 100 bits and, for a pruned key, what the device keeps
+    var life = function (c, d, what) {
+      return mlab('Lifetime', 'the security of the lifetimes', LIFE_TIP) + '<div>' + lifeOf(c) + ' signatures' + deg(c, d.about) +
+        (what ? ' <span class="note">(' + what + ')</span>' : '') + '</div>';
+    };
+    [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', LIFE_TIP); });
+    // one of the two lifetime rows is shown: the layered key has the same lifetime on every device
     document.querySelector('[data-f="life-0"]').closest('tr').classList.toggle('gone', lay_);
     document.querySelector('[data-f="life-all"]').closest('tr').classList.toggle('gone', !lay_);
-    set('life-all', mlab('Lifetime', lifeTip) + '<div>' + lifeOf(lay) + ' signatures' + deg(lay) + '</div>');
-    set('life-same-1', mlab('Lifetime', lifeTip) + '<div>' + lifeOf(lay) + ' signatures' + deg(lay) + '</div>');
-    set('life-same-2', mlab('Lifetime', lifeTip) + '<div>' + lifeOf(lay) + ' signatures' + deg(lay) + '</div>');
+    ['life-all', 'life-same-1', 'life-same-2'].forEach(function (f, k) { set(f, life(lay, devs[k], '')); });
     devs.forEach(function (d, k) {
       var c = lay_ ? lay : cfg('pruned', d.b), what;
-      var dev = d.dev + info((!d.host && Number.isInteger(Math.log2(d.rate)) ? pow2t(Math.log2(d.rate)) : rateK(d.rate)) +   // the exact rate used
-     
-        ' ' + units() + ' per second' +
-        (d.bench ? ' ([benchmark](' + d.bench + '))' : ''), k > 0 ? ' r' : '');
+      var dev = d.dev + info(d.about, (!d.host && Number.isInteger(Math.log2(d.rate)) ? pow2t(Math.log2(d.rate)) : rateK(d.rate)) +   // the exact rate used
+        ' ' + KECCAK + ' per second' + (d.bench ? ' ([benchmark](' + d.bench + '))' : '') + '.', k > 0 ? ' r' : '');
       set('head-' + k, '<div class="hd"><span>' + dev + '</span></div>');
       if (c.shape === 'layered') what = '';
       else if (c.b === c.h) what = 'full tree of height ' + c.h;
       else what = 'subtree of height ' + c.b;
-      var t = function (n, r) { return '<span class="ex">' + time(n / (r || d.rate)) + '</span>'; };
-      set('life-' + k, mlab('Lifetime (pruned)', lifeTip) + '<div>' + lifeOf(c) + ' signatures' + deg(c) +
-        (what ? ' <span class="note">(' + what + ')</span>' : '') + '</div>');
-      set('keygen-' + k, '<div class="hd"><span>' + fmt(c.keygen) + '&nbsp;' + unit() + '</span>' + t(c.keygen) + '</div>');
+      var t = function (n) { return '<span class="ex">' + time(n / d.rate) + '</span>'; };
+      set('life-' + k, life(c, d, what));
+      set('keygen-' + k, '<div class="hd"><span>' + fmt(c.keygen) + '&nbsp;' + PERM + '</span>' + t(c.keygen) + '</div>');
       var sn = c.sign[d.kib];
-      set('sign-' + k, '<div class="hd"><span>' + fmt(sn) + '&nbsp;' + unit() + ' <span class="note">(' + d.cache + ' cache)</span></span>' + t(sn) + '</div>');
+      set('sign-' + k, '<div class="hd"><span>' + fmt(sn) + '&nbsp;' + PERM + ' <span class="note">(' + d.cache + ' cache)</span></span>' + t(sn) + '</div>');
       if (!d.host) return;
-      // the Ledger can also sign with the host: offline, it prepares FTS; online, the host grinds and proves it in a STARK
-      // always shown
-      // online: the better of signing alone and the host grinding and proving, the Ledger verifying and opening
+      // the Ledger can also sign with a host, from the instances it prepared: the slider and its two times
       var tt = lay_ ? thr('layered') : thr('pruned', d.b);
       assistCell(document.querySelector('[data-f="assist-' + k + '"]'), tt, d, W, assist, sn / d.rate);
     });
 
     // threshold, for the chosen shape: the layered key, or a pruned key with the Ledger's subtree
     // traffic per operator at about 1 bit per AND gate
-    var MPC = '<th>Traffic' + info('Per operator, for 2-of-3.&#10;Thanks to honest-majority MPC with replicated sharing (Araki et al., CCS 2016), each AND gate costs roughly 1 bit of bandwidth per operator, with malicious security (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020)') + '</th>';
+    var MPC = '<th scope="row">Traffic' + info('the traffic', 'Per operator, for 2-of-3.&#10;Thanks to honest-majority MPC with replicated sharing (Araki et al., CCS 2016), each AND gate costs roughly 1 bit of bandwidth per operator, with malicious security (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020).') + '</th>';
     var th = lay_ ? thr('layered') : thr('pruned', devs[0].b);
-    var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per Keccak-f permutation), for 2-of-3') + '</th>';
+    var ROUNDS = '<th scope="row">Rounds' + info('the rounds', 'One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + KF + ' permutation), for 2-of-3.') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
     set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
-      life1(th.lifetime) + ' signatures' + deg(th) + '.');
-    // hidden for a layered key but keeping its place, so that switching the shape does not move the page
-    var thLife = document.querySelector('[data-f="th-life"]'), thShown = !lay_;
-    thLife.style.visibility = thShown ? '' : 'hidden'; thLife.setAttribute('aria-hidden', thShown ? 'false' : 'true');
+      life1(th.lifetime) + ' ' + glued('signatures.', deg(th)));
+    document.querySelector('[data-f="th-life"]').hidden = lay_;
     set('th-traffic', '<tr>' + MPC + '<td>' + bytes(th.keygen_gb) + '</td><td>' + bytes(th.prep_mb / 1000) + '</td></tr>' +
       '<tr>' + ROUNDS + '<td>' + comma(th.keygen_rounds) + '</td><td>' + comma(th.prep_rounds) + '</td></tr>');
 
     if (quiet) return;
     stabilize();
 
-    // the diagram: one pruned tree, or the layers
-    if (window.sigDiagram) window.sigDiagram(main.h, S.shape, main.layers, main.k, main.a);
-
-    window.dispatchEvent(new Event('resize'));   // the sphinx finds its place again
+    // the diagram: one pruned tree, or the layers, with the WOTS+C code of the parameter set; then the sphinx
+    // finds its place again
+    if (window.sigDiagram) window.sigDiagram(main.h, S.shape, main.layers, main.k, main.a, main.wots);
+    if (window.placeSphinx) window.placeSphinx();
   }
 
   // The shape changes the text of the device table and of the threshold section: each [data-stable] block takes the
   // height of its taller shape, so that switching the shape does not move what is below it. Both shapes are rendered
-  // and measured in one go, before the browser paints.
+  // and measured in one go, before the browser paints. Not where the device table is a list: in one long column
+  // the blocks keep their own heights.
   function stabilize() {
     var els = [].slice.call(document.querySelectorAll('[data-stable]')), keep = S.shape, hs = els.map(function () { return 0; });
     els.forEach(function (e) { e.style.minHeight = ''; });
-    ['pruned', 'layered'].forEach(function (sh) {
-      S.shape = sh; render(true);
-      els.forEach(function (e, i) { hs[i] = Math.max(hs[i], e.getBoundingClientRect().height); });
-    });
-    S.shape = keep; render(true);
+    if (matchMedia(LIST).matches) return;
+    try {
+      ['pruned', 'layered'].forEach(function (sh) {
+        S.shape = sh; render(true);
+        els.forEach(function (e, i) { hs[i] = Math.max(hs[i], e.getBoundingClientRect().height); });
+      });
+    } finally {   // the chosen shape again, also when the data lacks the other one
+      S.shape = keep; render(true);
+    }
     els.forEach(function (e, i) { e.style.minHeight = Math.ceil(hs[i]) + 'px'; });
   }
   var stableTimer = null;
-  window.addEventListener('resize', function (e) {
-    if (!e.isTrusted || !D) return;            // the event render dispatches itself is not a resize
+  window.addEventListener('resize', function () {
+    if (!D) return;
     clearTimeout(stableTimer); stableTimer = setTimeout(stabilize, 150);
   });
 
+  // the figures of the choice, or what the data lacks for them
+  function draw() {
+    try { render(); return null; } catch (e) { return e; }
+  }
+  var INCOMPLETE = 'The figures could not be shown (data.json is incomplete).';
+  // a choice the data has no figures for is undone, and said
   function choose(key, val) {
+    var old = S[key], e;
     S[key] = key === 'lt' ? +val : val;
-    render();
+    e = draw();
+    if (!e) { report(); return; }
+    S[key] = old;
+    report(draw() ? INCOMPLETE : 'data.json has no figures for this choice: the previous one is shown.', e);
   }
 
   [].forEach.call(document.querySelectorAll('.seg'), function (g) {
@@ -1296,14 +1339,14 @@ footer .versions a + a { margin-left: 0; }
       var b = e.target.closest('button');
       if (b && D) choose(g.dataset.key, b.dataset.val);
     });
-    // a radio group: the arrows move the choice
+    // a radio group: the arrows move the choice, Home and End take it to the first and the last
     g.addEventListener('keydown', function (e) {
       var i = bs.indexOf(document.activeElement), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (i < 0 || !d || !D) return;
+      var j = e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : d ? (i + d + bs.length) % bs.length : -1;
+      if (i < 0 || j < 0 || !D) return;
       e.preventDefault();
-      var b = bs[(i + d + bs.length) % bs.length];
-      choose(g.dataset.key, b.dataset.val);
-      b.focus();
+      choose(g.dataset.key, bs[j].dataset.val);
+      g.querySelector('[aria-checked="true"]').focus();
     });
   });
 
@@ -1312,11 +1355,10 @@ footer .versions a + a { margin-left: 0; }
     return r.json();
   }).then(function (d) {
     D = d;
-    render();
-  }).catch(function (e) {
-    console.error(e);
-    set('signer-lead', 'The figures could not be loaded (data.json).');
-    document.querySelector('[data-f="signer-lead"]').hidden = false;
+    var e = draw();
+    if (e) report(INCOMPLETE, e);
+  }, function (e) {
+    report('The figures could not be loaded (data.json).', e);
   });
 })();
 </script>
@@ -1351,20 +1393,40 @@ footer .versions a + a { margin-left: 0; }
   // them thin branches that fade out toward the leaf row. A level's height shrinks with its spread, so the
   // branches taper down to the leaf row. The roots stand on one vertical line, the column of
   // the WOTS+C keys.
-  var DRAWN = 3, ROOT = -108, LEAF = 210, GAP = 30;   // GAP: from a leaf to the root of the tree below
+  var DRAWN = 3, ROOT = -108, LEAF = 210;
   function coin() { return Math.random() < 0.5 ? -1 : 1; }
-  // A WOTS+C encoding: the steps from each revealed value to the end of its chain, 64 in all over 64 chains of
-  // 4 (the target sum 128); 8 of the chains are drawn
+  // A WOTS+C key as drawn, for the code of the parameter set (v chains of w positions, target sum T): one chain
+  // in eight, the end of each on top. Short chains show their positions as dots, 4 apart; long ones are plain
+  // lines, their positions 1.2 apart. KEY: the chains drawn, the gap between two positions and between two
+  // chains, the height of a chain. The signer-friendly code until the figures give the chosen one.
+  var code = { v: 64, len: 4, t: 128 }, KEY = null;
+  function setCode(c) {
+    var dy = c.len <= 4 ? 4 : 1.2;
+    code = c;
+    KEY = { n: c.v / 8, dy: dy, dx: c.len <= 4 ? 6 : 8, h: dy * (c.len - 1), dots: c.len <= 4 };
+  }
+  setCode(code);
+  function gap() { return KEY.h + 18; }                    // from a leaf to the root of the tree below, around a key
+  function cx(j) { return X + (j - (KEY.n - 1) / 2) * KEY.dx; }   // the column of chain j
+  // the chains of a key whose top is at yt, and the dots of their positions
+  function chains(yt, lines, dots) {
+    for (var j = 0; j < KEY.n; j++) {
+      el('line', { x1: n1(cx(j)), y1: n1(yt), x2: n1(cx(j)), y2: n1(yt + KEY.h) }, lines);
+      for (var m = 0; KEY.dots && m < code.len; m++) el('circle', { cx: n1(cx(j)), cy: n1(yt + KEY.dy * m), r: 1.1 }, dots);
+    }
+  }
+  // A WOTS+C encoding: the steps from each revealed value to the end of its chain, v (w - 1) - T in all, no
+  // more than w - 1 on a chain; those of the chains drawn
   function wotsc() {
-    var m = [], k = 0, i;
-    for (i = 0; i < 64; i++) m.push(0);
-    while (k < 64) { i = Math.random() * 64 | 0; if (m[i] < 3) { m[i]++; k++; } }
-    return m.slice(0, 8);
+    var m = [], left = code.v * (code.len - 1) - code.t, i;
+    for (i = 0; i < code.v; i++) m.push(0);
+    while (left > 0) { i = Math.random() * code.v | 0; if (m[i] < code.len - 1) { m[i]++; left--; } }
+    return m.slice(0, KEY.n);
   }
   function drawLayered(layers, h) {
     while (layered.firstChild) layered.removeChild(layered.firstChild);
     // every level has the same spacing u, so that each tree is drawn in proportion to its height
-    var L = layers.length, u = (LEAF - ROOT - (L - 1) * GAP) / h, ls = [], y = LEAF;
+    var L = layers.length, GAP = gap(), u = (LEAF - ROOT - (L - 1) * GAP) / h, ls = [], y = LEAF;
     for (var i = L - 1; i >= 0; i--) {        // from the bottom layer up: its leaf sits over the brace
       var t = layers[i], H = t * u, y0 = y - H;
       var a = i === 0 ? 60 : 46, nodes = [[X, y0]], rows = [[X]];
@@ -1401,19 +1463,17 @@ footer .versions a + a { margin-left: 0; }
       bar(meas, left, l.y0, yb);
       el('text', { x: n1(left - 10), y: n1(l.y0 + l.H / 2 + 5), 'class': 'pv', 'text-anchor': 'end' }, layered).textContent = String(l.t);
     });
-    // the small WOTS+C keys between the layers, on the column of the roots: 8 of the 64 chains, the revealed value on each
+    // the small WOTS+C keys between the layers, on the column of the roots: the revealed value on each chain
     ls.forEach(function (l, i) {
       if (i === L - 1) return;
-      var yt = l.bottom + 7, yb = yt + 12, ch = el('g', { 'class': 'chain' }, layered), dt = el('g', { 'class': 'dot' }, layered), on = el('g', { 'class': 'on' }, layered);
+      var yt = l.bottom + 7, yb = yt + KEY.h, ch = el('g', { 'class': 'chain' }, layered), dt = el('g', { 'class': 'dot' }, layered), on = el('g', { 'class': 'on' }, layered);
       l.key = { top: yt, bottom: yb, chains: [] };
+      chains(yt, ch, dt);
       wotsc().forEach(function (p, j) {
-        var cx = X + (j - 3.5) * 6;
-        el('line', { x1: n1(cx), y1: n1(yt), x2: n1(cx), y2: n1(yb) }, ch);
-        for (var m = 0; m < 4; m++) el('circle', { cx: n1(cx), cy: n1(yt + 4 * m), r: 1.1 }, dt);
-        el('circle', { cx: n1(cx), cy: n1(yt + 4 * p), r: 1.9 }, on);
-        l.key.chains.push([cx, yt + 4 * p]);
+        el('circle', { cx: n1(cx(j)), cy: n1(yt + KEY.dy * p), r: 1.9 }, on);
+        l.key.chains.push([cx(j), yt + KEY.dy * p]);
       });
-      el('text', { x: n1(X + 30), y: n1(yb - 1), 'class': 'lb' }, layered).textContent = 'WOTS+C';
+      el('text', { x: n1(X + 30), y: n1(yt + 11), 'class': 'lb' }, layered).textContent = 'WOTS+C';
       el('line', { x1: n1(l.leaf[0]), y1: n1(l.leaf[1]), x2: n1(X), y2: n1(yt - 1), 'class': 'conn' }, layered);
       el('line', { x1: n1(X), y1: n1(yb + 2), x2: n1(X), y2: n1(ls[i + 1].root[1] - 3) , 'class': 'brace' }, layered);
     });
@@ -1461,17 +1521,13 @@ footer .versions a + a { margin-left: 0; }
     for (var j = 1; j < ys.length; j++) nodes.push([nodes[j - 1][0] + coin() * o / Math.pow(2, j - 1), ys[j]]);
     return nodes;
   }
-  (function () {                                          // what does not change: the trees, the key's chains, the labels
+  (function () {                                          // what does not change: the trees, the labels
     var x0 = FX - 189, x1 = FX + 189, i, t;
     el('path', { 'class': 'brace', d: 'M' + n1(x0) + ',' + (TIP + 14) + ' Q' + n1(x0) + ',' + (TIP + 7) + ' ' + n1(x0 + 7) + ',' + (TIP + 7) +
       ' L' + n1(X - 7) + ',' + (TIP + 7) + ' Q' + X + ',' + (TIP + 7) + ' ' + X + ',' + TIP + ' Q' + X + ',' + (TIP + 7) + ' ' + n1(X + 7) + ',' + (TIP + 7) +
       ' L' + n1(x1 - 7) + ',' + (TIP + 7) + ' Q' + n1(x1) + ',' + (TIP + 7) + ' ' + n1(x1) + ',' + (TIP + 14) }, fts);
-    // the small WOTS+C key of the bottom leaf, as between the layers: 8 of its 64 chains
-    var wc = el('g', { 'class': 'chain' }, fts), wd = el('g', { 'class': 'dot' }, fts);
-    for (var c = 0; c < 8; c++) {
-      el('line', { x1: n1(X + (c - 3.5) * 6), y1: WT, x2: n1(X + (c - 3.5) * 6), y2: WT + 12 }, wc);
-      for (var m = 0; m < 4; m++) el('circle', { cx: n1(X + (c - 3.5) * 6), cy: WT + 4 * m, r: 1.1 }, wd);
-    }
+    // the small WOTS+C key of the bottom leaf, as between the layers: its chains are drawn for the code
+    fts.wchain = el('g', { 'class': 'chain' }, fts); fts.wdot = el('g', { 'class': 'dot' }, fts);
     el('text', { x: n1(X + 30), y: WT + 11, 'class': 'lb' }, fts).textContent = 'WOTS+C';
     fts.won = el('g', { 'class': 'on' }, fts);            // the encoding of that key
     // 4 of the k trees, the dots between the two pairs standing for the others; the opened leaf of each and its
@@ -1496,10 +1552,15 @@ footer .versions a + a { margin-left: 0; }
   })();
   // The drawing is taller than the text beside it: on a wide screen the figure grows in height so that the drawing
   // keeps the width it would have in the height of the text. The same height for every configuration.
+  // In one column the frame ends under what is drawn: the taller frame of the wide layout, where the drawing is
+  // centred beside the text, would leave a blank band under it.
+  var FRAME = svg.getAttribute('viewBox'), FRAME_COLUMN = '0 -123 582 527';
   function fit() {
-    var fig = svg.parentNode, vb = svg.viewBox.baseVal;
+    var fig = svg.parentNode, column = matchMedia('(max-width: 1150px)').matches;
     fig.style.minHeight = '';
-    if (matchMedia('(max-width: 1150px)').matches) return;
+    svg.setAttribute('viewBox', column ? FRAME_COLUMN : FRAME);
+    if (column) return;
+    var vb = svg.viewBox.baseVal;
     var text = document.querySelector('.page > .text'), top = text.getBoundingClientRect().top;
     var rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     var nat = Math.max(text.lastElementChild.getBoundingClientRect().bottom - top, 18 * rem);
@@ -1509,7 +1570,6 @@ footer .versions a + a { margin-left: 0; }
   window.addEventListener('resize', fit);
   fit();
 
-  // Called by the figures with the chosen configuration: draws it (and restarts the animation) when the shape changes.
   // Picks the signature that is drawn: the leaf of the tree (of each layer), the encoding of each WOTS+C key and the
   // opened leaf of each FORS tree drawn. Each cycle of the animation picks again.
   var cur = null;
@@ -1525,11 +1585,12 @@ footer .versions a + a { margin-left: 0; }
     var link = pruned.querySelector('line.conn');   // from the leaf to its WOTS+C key
     link.setAttribute('x1', n1(pp[pl][0])); link.setAttribute('y1', n1(pp[pl][1])); link.setAttribute('x2', X); link.setAttribute('y2', WT - 1);
     // the encoding of the WOTS+C key of the bottom leaf, and the path from the opened leaf of each FORS tree drawn
-    clear(fts.won); clear(fts.vpaths); clear(fts.von);
+    clear(fts.wchain); clear(fts.wdot); clear(fts.won); clear(fts.vpaths); clear(fts.von);
+    chains(WT, fts.wchain, fts.wdot);
     wc = [];
     wotsc().forEach(function (p, j) {
-      el('circle', { cx: n1(X + (j - 3.5) * 6), cy: WT + 4 * p, r: 1.9 }, fts.won);
-      wc.push([X + (j - 3.5) * 6, WT + 4 * p]);
+      el('circle', { cx: n1(cx(j)), cy: n1(WT + KEY.dy * p), r: 1.9 }, fts.won);
+      wc.push([cx(j), WT + KEY.dy * p]);
     });
     fors = [];
     for (var i = 0; i < VN; i++) {
@@ -1543,14 +1604,20 @@ footer .versions a + a { margin-left: 0; }
   var fors = null, wc = null;
   pick();
 
-  window.sigDiagram = function (h, shape, layers, k, a) {
+  // Called by the figures with the chosen configuration and the WOTS+C code of its parameter set (v chains of
+  // len positions, target sum t): draws it (and restarts the animation) when the shape changes, and picks a new
+  // signature when the code changes. The figure takes its size again on every call: the text beside it may have
+  // changed height.
+  window.sigDiagram = function (h, shape, layers, k, a, wots) {
     cur = { h: h, shape: shape, layers: layers };
     fts.vk.textContent = String(k); fts.va.textContent = String(a);
     var tree = shape === 'layered' ? 'layered ' + layers.join('+') : 'pruned';
-    if (tree === shown) return;
+    var recode = wots.v !== code.v || wots.len !== code.len || wots.t !== code.t;
+    if (tree === shown && !recode) { fit(); return; }
     shown = tree;
+    if (recode) { setCode(wots); pick(); }                 // which draws the layers of a layered key
+    else if (shape === 'layered') geo = drawLayered(layers, h);
     if (shape === 'layered') {
-      geo = drawLayered(layers, h);
       layered.removeAttribute('display'); pruned.setAttribute('display', 'none');
     } else {
       geo = null;
@@ -1733,6 +1800,7 @@ footer .versions a + a { margin-left: 0; }
     }
   }
   window.addEventListener('resize', place); window.addEventListener('load', place);
+  window.placeSphinx = place;                              // the figures call it when what is written changes
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
   place();
   // A stone of the path is pushed into the wall: its face slides back inside its own outline (st[2], st[3] is

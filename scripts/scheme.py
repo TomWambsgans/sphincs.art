@@ -1,34 +1,45 @@
 #!/usr/bin/env python3
 """Sizes and hash costs of the leanSphincs candidate in its configurations (leanSPHINCS.tex).
 
-Two toggles: the lifetime (about 2^24, 2^26, ..., 2^32 signatures) and the shape (pruned: one tree of height
-h = log2(lifetime) - 4 of which the key builds a kept subtree of 2^b leaves, b = h being the full key, the
-signer grinding the randomizer into it; layered: a hypertree of height 24 to 28 whose key builds the top layer
-only, UNIFORM). The few-time signature (FTS) is FORS. The hash is Keccak-256 (Ethereum's keccak256), laid out
-as FIPS 205's SHAKE instance: every call hashes P (16 B, FIPS 205's PK.seed) || ADRS (32 B, FIPS 205's
-address) || payload, and l bytes cost floor(l / 136) + 1 Keccak-f permutations, the unit of every cost here.
+Three choices make a configuration. The lifetime: about 2^24, 2^26, ..., 2^32 signatures. The shape: pruned
+("Pruning" on the site), one tree of height h of which the key builds a kept subtree of 2^b leaves, b = h being
+the full key, the signer grinding the randomizer into it; or layered ("Uniform" on the site), a hypertree whose
+key builds the top layer only. The parameter set (Variant): signer-friendly (SIGNER), WOTS+C with 64 chains of
+length 4, a pruned tree of height h = log2(lifetime) - 4 and a hypertree of height 24 to 28; or compact
+(COMPACT), WOTS+C with 32 chains of length 16, a pruned tree of height h = min(log2(lifetime) - 2, 28) and a
+hypertree of height 26 or 28, which gives smaller signatures for more hashes (the comment above COMPACT).
+Without a flag and with --table the script prints the signer-friendly set; --json gives every configuration of
+both sets (site/data.json).
+
+The few-time signature is FORS. The hash is Keccak-256 (Ethereum's keccak256), laid out as FIPS 205's SHAKE
+instance: every call hashes P (16 B, FIPS 205's PK.seed) || ADRS (32 B, FIPS 205's address) || payload, and
+l bytes cost floor(l / 136) + 1 Keccak-f permutations, the unit of every cost here.
 
 The digest is FIPS 205's H_msg in counter mode with the randomizer last and the index first: every call is
 P || root || m || BE32(i) || R, one permutation, and the index lies in call 0, so a grinding attempt costs one
 permutation. A WOTS+C counter costs one permutation too. One derivation gives two secrets (the two halves of
 its output): two WOTS+C chain starts, or the secrets of two sibling FORS leaves.
 
-The lifetimes are the ones proved in Lean (the PARAMS and LAYERED tables of
-formal/sphincs/scripts/fors_certificates.py) and, for comparison, the cover attack they are measured against
-(ATTACK); the site also shows the limits proved at 100 bits (PARAMS_BITS). The sizes and verification costs
-are also pinned by the Rust tests (crates/sphincs, `Config::verify_permutations`).
+The lifetimes are the ones proved in Lean, from the tables of formal/sphincs/scripts/fors_certificates.py
+(PARAMS and LAYERED for the signer-friendly set, COMPACT_PARAMS for the compact one), and, for comparison, the
+cover attack they are measured against (ATTACK and ATTACK_LIGHT, COMPACT_ATTACK); the site also shows the limits
+proved at 100 bits (PARAMS_BITS, COMPACT_BITS). The sizes and verification costs of the signer-friendly set are
+also pinned by the Rust tests (crates/sphincs, `Config::verify_permutations`), and the signature sizes and hash
+calls of both sets by the EVM verifiers (evm/gen.py, evm/gas.json).
 
-The FTS is FIPS 205's FORS, as in leanVM's leanSPHINCS: k trees of height a hashed up to their roots, which T_k
-compresses into the 16-byte FORS key that the bottom WOTS+C key signs. k = 24, a = 10 for every pruned key,
-the fewest trees whose proved limit for the full key still reaches 2^(h+4) signatures, so that verification
-does not depend on the pruning. A layered key is at least 24 high: at 2^24 and 2^26 signatures its instances
-are used fewer times, and it takes a lighter FORS (UNIFORM): 19x9 and 23x9.
+A FORS instance is FIPS 205's FORS, as in leanVM's leanSPHINCS: k trees of height a hashed up to their roots,
+which T_k compresses into the 16-byte FORS key that the bottom WOTS+C key signs. In the signer-friendly set
+k = 24, a = 10 for every pruned key, the fewest trees whose proved limit for the full key still reaches 2^(h+4)
+signatures, so that verification does not depend on the pruning. A layered key is at least 24 high: at 2^24 and
+2^26 signatures its instances are used fewer times, and it takes a lighter FORS (UNIFORM): 19x9 and 23x9. In the
+compact set a pruned key has 13 trees of height 13 (16 at 2^32) and a layered key 13 to 21 trees of height 11.
 """
 
 import argparse
 import math
 import os
 import sys
+from fractions import Fraction
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "formal", "sphincs", "scripts"))
@@ -60,7 +71,6 @@ def call(payload):
 
 # WOTS+C: 64 chains of length 4, target sum 128.
 V, Q, T = 64, 4, 128
-LAYER_BYTES = 4 + V * N  # counter and chain values; the path adds h_l nodes
 
 
 def n_sum(v, q, s):
@@ -88,7 +98,17 @@ class Variant:
         self.pruned_height, self.pruned_fors = pruned_height, pruned_fors
         self.alpha = n_sum(v, q, t) / q**v          # probability that a counter gives sum t
         self.layer_bytes = 4 + v * N                # counter and chain values; the path adds h_l nodes
+        self.layered = {sum(lay): lay for lay, _ in uniform.values()}  # the layers of a uniform key, by height
+        assert all(self.layered[sum(lay)] == lay for lay, _ in uniform.values()), name
 
+    def layers(self, h, shape):
+        """Layer heights of a key of height h, top first: those of the set's uniform key of that height, or the
+        one tree of a pruned key."""
+        return self.layered[h] if shape == "layered" else (h,)
+
+    def heights(self):
+        """The height of every key of the set, pruned or uniform."""
+        return {self.pruned_height(L) for L in LIFETIMES} | set(self.layered)
 
 
 # Signer-friendly: the first parameters.
@@ -96,20 +116,19 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFO
                  lambda L: (24, 10))
 # Compact: sized for the EVM after Glamsterdam (EIP-7976: a transaction pays at least 64 gas per calldata byte),
 # where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, then the
-# certificate generator; gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
-# signing in a minute (350K hashes) and generating a uniform key in at most 10, with trees at most 28 high as the
-# signer-friendly ones (so that a host can still grind onto a prepared instance), and no proof of work on the
-# digest (FORS+C), which that grinding could not afford. Chains of length 16 are FIPS 205's and fit the 128-bit
-# digest (32 chains). Against chains of length 8, each with its best shape, they cost 4 to 11% less under the
-# calldata floor and 5 to 11% more above it; chains of length 32 save 2 to 6% more under the floor for 6 to 29%
-# more above it. Target sum 301: about 1,000 counter tries per layer. A uniform key
-# has FORS trees of height 11 under layers of 8. A pruned key is one tree two levels taller than a
+# certificate generator; gas as in evm_gas) is over the chain length, the target sum, the layers and the FORS
+# shape, for a Ledger signing in a minute (350K hashes) and generating a uniform key in at most 10, with trees at
+# most 28 high as the signer-friendly ones (so that a host can still grind onto a prepared instance). Chains of
+# length 16 are FIPS 205's and fit the 128-bit digest (32 chains). Against chains of length 8, each with its best
+# shape, they cost 4 to 11% less under the calldata floor and 5 to 11% more above it; chains of length 32 save
+# 2 to 6% more under the floor for 6 to 29% more above it. Target sum 301: about 1,000 counter tries per layer. A
+# uniform key has FORS trees of height 11 under layers of 8. A pruned key is one tree two levels taller than a
 # signer-friendly one (at most 28), with 13 FORS trees of height 13: the smallest whose full key reaches the
 # lifetime with the margin. A shorter tree gives a signer that keeps a small subtree fewer landing bits: a Ledger
 # keeping 2^12 leaves lasts about 39,000 signatures at 2^24 (55,000 at 2^28). At 2^32 the tree stays 28 high, so
 # an instance signs 16 times and the keys take more FORS trees of the same heights: 21 of height 11 for a uniform
-# key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Both parameter
-# sets are proved in Lean (formal/sphincs/FORS/Main.lean).
+# key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Both parameter sets are
+# proved in Lean (formal/sphincs/FORS/Main.lean).
 COMPACT = Variant("compact", 32, 16, 301,
                   {24: ((10, 8, 8), (13, 11)), 26: ((12, 8, 8), (13, 11)), 28: ((12, 8, 8), (15, 11)),
                    30: ((12, 8, 8), (17, 11)), 32: ((12, 8, 8), (21, 11))},
@@ -125,10 +144,10 @@ GAS_BASE, GAS_FLOOR_BYTE, GAS_BYTE, GAS_ZERO_BYTE = 15_000, 64, 16, 4
 
 
 def evm_gas(var, L, shape, nbytes, calls, d):
-    """What a signature of `d` layers costs on the EVM: `floor`, the least a transaction carrying it pays (base
-    included); `execution`, of one verification (measured); `above`, what it adds to a transaction over the
-    floor (its calldata and its verification, no base); `threshold`, the execution the rest of the transaction
-    may add before the floor stops applying."""
+    """What a signature of `d` layers costs on the EVM: `calldata`, the bytes of the call verify(pk, m, sig);
+    `floor`, the least a transaction carrying it pays (base included); `execution`, of one verification
+    (measured); `above`, what it adds to a transaction over the floor (its calldata and its verification, no
+    base); `threshold`, the execution the rest of the transaction may add before the floor stops applying."""
     import json
     name = var.name.capitalize() + ("P" if shape == "pruned" else "U") + str(L)
     measured = json.load(open(os.path.join(HERE, "..", "evm", "gas.json")))["verifiers"][name]
@@ -138,16 +157,7 @@ def evm_gas(var, L, shape, nbytes, calls, d):
     execution = measured["execution_gas"]
     floor = GAS_BASE + GAS_FLOOR_BYTE * calldata
     above = GAS_BYTE * (calldata - zeros) + GAS_ZERO_BYTE * zeros + execution
-    return dict(floor=floor, above=above, execution=execution, threshold=floor - GAS_BASE - above)
-
-
-def layers(h, shape):
-    """Layer heights of a signer-friendly key, top first."""
-    return LAYERED[h] if shape == "layered" else (h,)
-
-
-def kept(h, shape, b):
-    return LAYERED[h][0] if shape == "layered" else b
+    return dict(calldata=calldata, floor=floor, above=above, execution=execution, threshold=floor - GAS_BASE - above)
 
 
 def fors_log2_lifetime(h, b, a, k, level=127):
@@ -164,25 +174,23 @@ def fors_log2_lifetime(h, b, a, k, level=127):
     return lo
 
 
+# The FORS of a signer-friendly key, k trees of height a: of every pruned key, and of the layered keys from 2^28
+# on (UNIFORM has the others).
 FORS_HEIGHT = 10
 FORS_TREES = 24
 
 
-def fors(h, shape, b):
-    """(k, a) of the FORS FTS of a pruned key, and of the layered keys from 2^28 on (UNIFORM has the others)."""
-    return FORS_TREES, FORS_HEIGHT
-
-
 def size(h, shape, ka, var=SIGNER, lay=None):
-    """Signature bytes; `lay` the layers of a uniform key (those of the signer-friendly key by default)."""
+    """Signature bytes of a key of the parameter set `var`; `lay` the layers of a uniform key (by default those
+    of the set's uniform key of height h)."""
     k, a = ka
-    return 16 + k * (1 + a) * N + len(lay or layers(h, shape)) * var.layer_bytes + h * N
+    return 16 + k * (1 + a) * N + len(lay or var.layers(h, shape)) * var.layer_bytes + h * N
 
 
 class Costs:
     """Per-call and per-component Keccak-f permutations, with a FORS of k trees of height a (`fts`), for a
-    parameter set `var` and, for a uniform key, its layers `lay` (top first; those of the signer-friendly key of
-    its height by default)."""
+    parameter set `var` and, for a uniform key, its layers `lay` (top first; by default those of the set's
+    uniform key of its height)."""
 
     def __init__(self, fts, var=SIGNER, lay=None):
         self.fts, self.var, self.lay = fts, var, lay
@@ -206,7 +214,7 @@ class Costs:
 
     def layers(self, h, shape):
         """Layer heights, top first."""
-        return (self.lay or LAYERED[h]) if shape == "layered" else (h,)
+        return self.lay if self.lay and shape == "layered" else self.var.layers(h, shape)
 
     def kept(self, h, shape, b):
         return self.layers(h, shape)[0] if shape == "layered" else b
@@ -306,11 +314,25 @@ class Costs:
         return total, grind, self.tree_cost(bb, cache_bytes // N)
 
 
-def fmt(x):
-    for dv, u in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
-        if x >= dv * 0.9995:
-            return f"{x / dv:.3g}{u}"
-    return f"{x:.0f}"
+def round3(x, up=True):
+    """`x` at three significant digits, exactly: rounded up, as a cost is shown, or down with `up=False`, as a
+    lifetime is (and every count of which more is better, such as the cover attack's)."""
+    x = Fraction(x)
+    if x == 0:
+        return x
+    step = Fraction(10) ** (math.floor(math.log10(x)) - 2)
+    # math.log10 works on floats, so the step may be one decade off next to a power of ten
+    step = step * 10 if x >= 1000 * step else step / 10 if x < 100 * step else step
+    return (math.ceil(x / step) if up else math.floor(x / step)) * step
+
+
+def fmt(x, up=True):
+    """round3(x, up) as the text output writes it, in thousands (K), millions (M) or billions (B)."""
+    v = round3(x, up)
+    for dv, u in ((10**9, "B"), (10**6, "M"), (10**3, "K")):
+        if v >= dv:
+            return f"{float(v / dv):.3g}{u}"
+    return f"{float(v):.3g}"
 
 
 def main():
@@ -334,7 +356,7 @@ def main():
             C = Costs(ka)
             n, attack = proved(L, h, shape, b)
             label = f"layered {ka[0]}x{ka[1]}" if shape == "layered" else ("full" if b == h else f"pruned {b}")
-            life = "not certified" if n is None else f"{n:>11,} ({fmt(attack) if attack else '?'})"
+            life = "not certified" if n is None else f"{n:>11,} ({fmt(attack, up=False) if attack else '?'})"
             print(f" {L:>2} {h:>2}  {label:<16} {size(h, shape, ka):>8,} {C.verify(h, shape):>7} "
                   f"{fmt(C.keygen(h, shape, b)):>7}  {life}")
         return
@@ -350,10 +372,12 @@ def main():
     for L, h, shape, b, ka in chosen:
         C = Costs(ka)
         if b == h:
-            desc = "one tree" if shape == "pruned" else "layers " + "+".join(map(str, layers(h, shape))) + f", FORS {ka[0]}x{ka[1]}"
+            desc = ("one tree" if shape == "pruned" else
+                    "layers " + "+".join(map(str, C.layers(h, shape))) + f", FORS {ka[0]}x{ka[1]}")
             print(f"  2^{L}, h={h} {shape} ({desc}): signature {size(h, shape, ka):,} B, verification {C.verify(h, shape)}")
         n, attack = proved(L, h, shape, b)
-        life = "not certified" if n is None else f"lifetime {fmt(n)} (cover attack {fmt(attack)})"
+        life = ("not certified" if n is None else
+                f"lifetime {fmt(n, up=False)} (cover attack {fmt(attack, up=False)})")
         signs = []
         for kib in x.cache_kib:
             base, grind, tree = C.sign(h, shape, b, int(kib * 1024))
@@ -463,23 +487,25 @@ THRESHOLD_PREPARED = 1
 PREPARED = 16
 HOST_GRIND = 2**20
 HOST_GRIND_TOP = 2**22
+MAX_HEIGHT = max(h for var in VARIANTS for h in var.heights())  # the tallest key of both parameter sets: 28
 
 
 def wallet_prepared(h):
-    return max(PREPARED, 2**h // (HOST_GRIND_TOP if h == max(HEIGHTS) else HOST_GRIND))
+    return max(PREPARED, 2**h // (HOST_GRIND_TOP if h == MAX_HEIGHT else HOST_GRIND))
 
 
 def shown_time(s):
-    """A time as the site writes it: two significant digits rounded up, in h, min, s, ms or µs (site `time`)."""
-    def sig2(v):
+    """A time as the site writes it, rounded up, to one decimal under 10 and to a whole number from 10 (2.8 min,
+    42 s, 445 µs), in h, min, s, ms or µs (the site's `time`)."""
+    def num(v):
         return str(math.ceil(v - 1e-9)) if v >= 10 else f"{math.ceil(v * 10 - 1e-9) / 10:.1f}".removesuffix(".0")
     units = [(3600, "h", math.inf), (60, "min", 60), (1, "s", 60), (1e-3, "ms", 1000), (1e-6, "µs", 1000)]
     i = 0
     while i < len(units) - 1 and s < units[i][0]:
         i += 1
-    if i > 0 and float(sig2(s / units[i][0])) >= units[i][2]:
+    if i > 0 and float(num(s / units[i][0])) >= units[i][2]:
         i -= 1
-    return sig2(s / units[i][0]) + " " + units[i][1]
+    return num(s / units[i][0]) + " " + units[i][1]
 
 
 def ledger_prepared(h, device_online, alone, instance_bits, attempt):
@@ -501,7 +527,9 @@ def ledger_prepared(h, device_online, alone, instance_bits, attempt):
         p *= 2
     return p
 
-KECCAK_ANDS = 36_300  # AND gates of one Keccak-f[1600] call with a public part and a truncated output
+# AND gates of one Keccak-f[1600] call with a public part and a truncated output: 36,288 for a 16-byte secret
+# after P || ADRS (scripts/keccak_circuit.py), rounded up.
+KECCAK_ANDS = 36_300
 AND_DEPTH = 24  # of one Keccak-f call: one layer of AND gates per round (XOR and rotations are free)
 # Traffic of honest-majority MPC with malicious security (with abort), per AND gate and per operator: about 1 bit,
 # the semi-honest cost of replicated sharing among three parties (Araki et al., CCS 2016), the malicious check
@@ -537,9 +565,9 @@ def threshold(lts):
             gb = keygen * KECCAK_ANDS * BITS_PER_AND / 8 / 1e9
             pm = prep * KECCAK_ANDS * BITS_PER_AND / 8 / 1e6
             label = f"pruned b={b}" if shape == "pruned" else f"layered, FORS {ka[0]}x{ka[1]}"
-            print(f"  2^{L}, h={h} {label}: keygen MPC {fmt(keygen)} permutations ({gb:.3g} GB per operator); "
-                  f"preprocessing {fmt(prep)} per signature ({pm:.0f} MB; on a hardware wallet, which also signs with "
-                  f"WOTS+C, {fmt(ledger)}); online grinding {fmt(2 ** h / THRESHOLD_PREPARED)} attempts")
+            print(f"  2^{L}, h={h} {label}: keygen MPC {fmt(keygen)} permutations ({fmt(gb)} GB per operator); "
+                  f"preprocessing {fmt(prep)} per signature ({math.ceil(pm)} MB; on a hardware wallet, which also "
+                  f"signs with WOTS+C, {fmt(ledger)}); online grinding {fmt(2 ** h / THRESHOLD_PREPARED)} attempts")
     # The alternative for a pruned key: every FORS instance of the kept subtree prepared at key generation, once.
     C = Costs((FORS_TREES, FORS_HEIGHT))
     instances = 2**12 * (C.mpc_prep(24, "pruned") - C.step) * KECCAK_ANDS * BITS_PER_AND / 8 / 1e12
@@ -548,10 +576,10 @@ def threshold(lts):
     print(f"threshold, every FORS instance at keygen (h=24, b=12): {math.ceil(instances * 100) / 100:.2f} TB per operator "
           f"once, against {math.floor(lifetime * 10) / 10:.1f} TB of preprocessing over the lifetime")
     att = C.grind_attempt(20, "pruned")
-    print(f"hardware wallet: the device prepares max({PREPARED}, 2^h / 2^{HOST_GRIND.bit_length() - 1}) instances (2^h / 2^{HOST_GRIND_TOP.bit_length() - 1} at h = {max(HEIGHTS)}) and the host grinds "
+    print(f"hardware wallet: the device prepares max({PREPARED}, 2^h / 2^{HOST_GRIND.bit_length() - 1}) instances (2^h / 2^{HOST_GRIND_TOP.bit_length() - 1} at h = {MAX_HEIGHT}) and the host grinds "
           f"2^h / that many digests, {att} permutation{"s" if att > 1 else ""} each with FORS {FORS_TREES}x{FORS_HEIGHT} "
           f"({', '.join(f'h={h}: {wallet_prepared(h)} prepared, {fmt(2 ** h / wallet_prepared(h))} digests, '
-          f'{2 ** h / wallet_prepared(h) * att / HOST_RATE:.2g} s to prove' for h in HEIGHTS)});"
+          f'{shown_time(2 ** h / wallet_prepared(h) * att / HOST_RATE)} to prove' for h in HEIGHTS)});"
           f" the device verifies the STARK in about {fmt(STARK_VERIFY)} permutations, counted as {STARK_VERIFY_SECONDS} s")
 
 if __name__ == "__main__":

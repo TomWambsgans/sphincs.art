@@ -121,7 +121,7 @@ def main():
     args = ap.parse_args()
     h = args.h
     bs = [int(x) for x in args.b.split(",")] if args.b else [h] + [b for b in (20, 14, 8) if b < h]
-    k = scheme.fors(h, "pruned", h)[0]
+    k = scheme.FORS_TREES
     fors = fors_cond(k)
     print(f"h = {h}, FORS {k}x{A}; log2(Y / E[Y]) at the quantiles, at the cover lifetime N")
     print("  b            N   E[Y]  sd/mean  cover   1e-2    1e-3    1e-6   beyond NMAX")
