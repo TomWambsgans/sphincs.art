@@ -108,7 +108,7 @@ theorem eval_recoverChain_walk (parameter : PublicParameter) (lay : Layer) (tree
     evalWithAnswerFn f (recoverChain parameter lay tree leaf chainIdx digit
         (walk f parameter lay tree leaf chainIdx 0 digit.val secret))
       = walk f parameter lay tree leaf chainIdx 0 (chainLength - 1) secret := by
-  have hdigit : digit.val ≤ chainLength - 1 := Nat.le_of_lt_succ digit.isLt
+  have hdigit : digit.val ≤ chainLength - 1 := Nat.le_sub_one_of_lt digit.isLt
   have hsplit : chainLength - 1 = digit.val + (chainLength - 1 - digit.val) :=
     (Nat.add_sub_cancel' hdigit).symm
   rw [show walk f parameter lay tree leaf chainIdx 0 (chainLength - 1) secret
@@ -132,7 +132,7 @@ theorem otsSecret_eq (parameter : PublicParameter) (lay : Layer) (tree : TreeInd
       hashHalf chainIdx.val (f (keygenHashInput parameter (.ots lay tree leaf (chainPair chainIdx)) seed)) := by
   simp only [otsSecret, otsStart, evalWithAnswerFn_bind, evalWithAnswerFn_pure, eval_deriveOutput]
 
-/-- The 32 derivations of a one-time key give the secret of each of its 64 chains. -/
+/-- The `v / 2` derivations of a one-time key give the secret of each of its `v` chains. -/
 @[simp] theorem eval_otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) :
     evalWithAnswerFn f (otsSecrets parameter lay tree leaf seed : OracleComp HashSpec (ChainIndex → Digest))

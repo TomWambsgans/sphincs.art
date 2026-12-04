@@ -78,11 +78,11 @@ theorem forsTreeIndex_ofNat_injective {κ κ' : FTree} {height node node' : Nat}
     (hnode : node < 2 ^ (forsHeight - height)) (hnode' : node' < 2 ^ (forsHeight - height))
     (h : BitVec.ofNat 32 (forsTreeIndex κ height node) = BitVec.ofNat 32 (forsTreeIndex κ' height node')) :
     κ = κ' ∧ node = node' := by
-  have hM : 2 ^ (forsHeight - height) ≤ 2 ^ 12 :=
+  have hM : 2 ^ (forsHeight - height) ≤ 2 ^ 13 :=
     Nat.pow_le_pow_right (by decide) ((Nat.sub_le _ _).trans Params.forsHeight_le)
   have hlt (κ : FTree) (node : Nat) (hnode : node < 2 ^ (forsHeight - height)) :
       forsTreeIndex κ height node < 2 ^ 32 := by
-    have := Nat.mul_le_mul (κ.isLt.trans_le Params.forsTrees_le) hM
+    have := Nat.mul_le_mul (κ.isLt.trans_le forsTrees_le_64) hM
     rw [Nat.succ_mul] at this
     unfold forsTreeIndex
     omega
@@ -116,7 +116,7 @@ theorem deriveFields_injective : Function.Injective keygenDomainFields := by
     done
   · rename_i lay tree leaf pair lay' tree' leaf' pair'
     obtain ⟨rfl, rfl, hleaf, hpair, -⟩ := treeFields_inj h
-    have := pair.isLt; have := pair'.isLt
+    have := pair.isLt; have := pair'.isLt; have := numChains_le
     have := ofNat_inj_of_lt (w := 32) (a := 2 * pair.val) (b := 2 * pair'.val)
       (by omega) (by omega) hpair
     cases leaf_ofNat_injective hleaf; cases Fin.ext (show pair.val = pair'.val by omega); rfl
@@ -214,16 +214,16 @@ theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {r
   have hlt : ∀ c : DigestCall, c.val < 2 ^ 32 := fun c => by
     have := c.isLt
     have : digestCalls ≤ 4 := by
-      have := Params.forsTrees_le; have := Params.forsHeight_le; have := totalHeight_le_28
+      have := forsTrees_le_64; have := Params.forsHeight_le; have := totalHeight_le_28
       have := Concrete.bottomHeight_le
       unfold digestCalls digestBytes forsMessageBytes treeIndexBytes leafIndexBytes
-      have : forsTrees * forsHeight ≤ 64 * 12 := Nat.mul_le_mul (by omega) (by omega)
+      have : forsTrees * forsHeight ≤ 64 * 13 := Nat.mul_le_mul (by omega) (by omega)
       omega
     omega
   exact Fin.ext (ofNat_inj_of_lt (hlt call) (hlt call') hcall)
 
 /-- A digest call is no tweakable input whose payload is not 36 bytes (the verifier's payloads are 16,
-20, 32, `16 k` and 1,024 bytes). -/
+20, 32, `16 k` and `16 v` bytes). -/
 theorem messageDigestInput_ne_tweakable (parameter parameter' : PublicParameter) (root : Digest)
     (message : Message) (randomness : Randomness) (call : DigestCall) (domain : HashDomain)
     (payload : HashInput) (hlen : payload.length ≠ 36) :

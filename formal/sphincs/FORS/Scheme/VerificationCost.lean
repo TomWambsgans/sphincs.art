@@ -24,7 +24,7 @@ compress that block once per message (`messageBlocks`), then each call's last 20
 compression with SHA-256's at least 9 padding bytes and with BLAKE2s (`digestCallCost`); Keccak-256
 hashes the 84 bytes as they are, 1 Keccak-f permutation per call. A digest of `c` calls thus costs
 `c` Keccak-f permutations and `1 + c` SHA-256 or BLAKE2s compressions. No tweakable input has 84
-bytes (`48 + payload`, the payload 16, 20, 32, `16 k` or 1,024 bytes), so the length tells a digest
+bytes (`48 + payload`, the payload 16, 20, 32, `16 k` or `16 v` bytes), so the length tells a digest
 call (`callCost`). The other address-less
 inputs, the key derivations `tag || S || 0/1` (44 bytes) and the randomizer `SK.prf || P || M'`
 (93 bytes), are the signer's and key generation's: the verifier never makes them. These are the
@@ -175,14 +175,14 @@ theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicPa
   have := digit.isLt
   omega
 
-/-- A one-time leaf hashes its 64 chain ends: 1,072 bytes. -/
+/-- A one-time leaf hashes its `v` chain ends: `48 + 16 v` bytes, 1,072 or 560. -/
 @[simp] theorem compressions_leafHash (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (endpoints : ChainIndex → Digest) :
-    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost 1072 := by
+    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost (48 + 16 * numChains) := by
   rw [leafHash, compressions_tweakableHash H f _ _ _
-    (by rw [leafPayload, digest_vector_length]; decide), leafPayload, digest_vector_length]
-  rfl
+    (by rw [leafPayload, digest_vector_length]; have := numChains_ge; omega), leafPayload,
+    digest_vector_length, Nat.mul_comm]
 
 theorem rootsPayload_length (roots : FTree → Digest) : (rootsPayload roots).length = 16 * forsTrees := by
   rw [rootsPayload, digest_vector_length, Nat.mul_comm]
@@ -279,10 +279,11 @@ theorem encode_valid (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     exact hvalid
   next => simp at hword
 
-/-- Recovery after an admissible encoding: the encoding of a 16-byte message (68 bytes), the 64
-chain steps that complete the 128 signed positions, the leaf. -/
+/-- Recovery after an admissible encoding: the encoding of a 16-byte message (68 bytes), the
+`v (2^w - 1) - T` chain steps that complete the signed positions (64, or 179 for the compact code),
+the leaf. -/
 def otsCost : Nat :=
-  H.cost 68 + 64 * stepCost H + H.cost 1072
+  H.cost 68 + Completeness.verifierChainSteps * stepCost H + H.cost (48 + 16 * numChains)
 
 /-- Recovery of a 16-byte message spends `otsCost` after an admissible encoding, or the encoding
 alone on rejection. -/
@@ -373,17 +374,22 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
 /-- The verifier's cost of an accepted signature: the key's block of `P` and the message's block
 `P || root || m` (SHA-256, BLAKE2s), the digest calls, FORS (per tree the 64-byte leaf and `a` 80-byte nodes, then
 `T_k` over the `k` roots, `48 + 16 k` bytes), at every layer the 68-byte encoding of its 16-byte
-message, the 64 chain steps and the 1,072-byte one-time leaf, and one node per level of the
+message, the `v (2^w - 1) - T` chain steps and the one-time leaf of `48 + 16 v` bytes (64 steps and
+1,072 bytes, or 179 steps and 560 bytes for the compact code), and one node per level of the
 hypertree. -/
 def verifyCost : Nat :=
   H.keyBlocks + H.messageBlocks + digestCalls * H.digestCallCost + forsTrees * treeCost H +
     H.cost (48 + 16 * forsTrees) +
-    numLayers * H.cost 68 + numLayers * (64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H
+    numLayers * H.cost 68 +
+    numLayers * (Completeness.verifierChainSteps * stepCost H + H.cost (48 + 16 * numChains)) +
+    totalHeight * nodeCost H
 
 /-- The cost of every layer of the walk, in closed form. -/
 theorem sum_layerCost :
     ∑ j ∈ Finset.Ico 0 numLayers, layerCost H (layerUp j) =
-      numLayers * H.cost 68 + numLayers * (64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H := by
+      numLayers * H.cost 68 +
+        numLayers * (Completeness.verifierChainSteps * stepCost H + H.cost (48 + 16 * numChains)) +
+        totalHeight * nodeCost H := by
   have hheights : ∑ j ∈ Finset.Ico 0 numLayers, layerHeight (layerUp j) = totalHeight := by
     rw [← Finset.range_eq_Ico, ← Fin.sum_univ_eq_sum_range (fun j => layerHeight (layerUp j))]
     rw [Function.Bijective.sum_comp layerUp_bijective (fun lay => layerHeight lay), sum_layerHeight]

@@ -47,7 +47,7 @@ def chainVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : La
           (bytesLE 16 (chainVal g parameter lay tree leaf chainIdx start steps value))
       else 0
 
-/-- The one-time leaf of the secrets: the hash of the 64 chain ends. -/
+/-- The one-time leaf of the secrets: the hash of the `v` chain ends. -/
 def leafVal (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
     (tree : TreeIndex) (leaf : LeafIndex) (secrets : Secrets) : Digest :=
   th g parameter (.leaf lay tree leaf) (leafPayload fun chainIdx =>

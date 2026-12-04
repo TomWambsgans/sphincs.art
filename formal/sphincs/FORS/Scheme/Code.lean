@@ -3,11 +3,14 @@ import FORS.Scheme
 /-!
 # How many digests the target-sum code accepts
 
-The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no padding bits, so the search's failure probability is governed by how many of
-the `2^128` digests that is. The count is the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`.
+The signer's counter search succeeds on a digest whose `v` digits of `w` bits sum to `T` with no
+padding bits, so the search's failure probability is governed by how many of the `2^128` digests that
+is. The count is the coefficient of `z^T` in `(1 + z + ... + z^(2^w - 1))^v`: of `z^128` in
+`(1 + z + z^2 + z^3)^64`, about `2^114.2`, and of `z^301` in `(1 + z + ... + z^15)^32` for the compact
+code, about `2^118.0`. Both are at least `2^114`.
 
 Counting it is one identity and one division. Packing the polynomial into a single natural number
-in base `2^129`, which is above every coefficient, turns the product of the `64` factors into a
+in base `2^129`, which is above every coefficient, turns the product of the `v` factors into a
 `Nat` power and the coefficient into one of its digits, so the kernel evaluates the whole count as
 ordinary arithmetic on one large numeral.
 -/
@@ -67,40 +70,48 @@ theorem weight_pow (B : Nat) :
 /-- The number of codewords of digit sum `s`. -/
 def codeCount (s : Nat) : Nat := (Finset.univ.filter (fun x : Encoding => TargetSum.sum x = s)).card
 
-theorem sum_lt_193 (x : Encoding) : TargetSum.sum x < 193 := by
-  have : TargetSum.sum x ≤ ∑ _i : ChainIndex, 3 :=
-    Finset.sum_le_sum (fun i _ => Nat.le_of_lt_succ (x i).isLt)
-  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul] at this
-  have hcard : Fintype.card ChainIndex = 64 := by simp [numChains]
-  rw [hcard] at this
-  omega
+/-- A digit sum is at most `v (2^w - 1)`: 192, or 480 for the compact code. -/
+theorem sum_le (x : Encoding) : TargetSum.sum x ≤ numChains * (chainLength - 1) := by
+  have h : TargetSum.sum x ≤ ∑ _i : ChainIndex, (chainLength - 1) :=
+    Finset.sum_le_sum (fun i _ => Nat.le_sub_one_of_lt (x i).isLt)
+  simpa only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul] using h
+
+theorem sum_lt_481 (x : Encoding) : TargetSum.sum x < 481 := by
+  have h := sum_le x
+  rcases Params.code_cases with ⟨-, hc, hv, -⟩ | ⟨-, hc, hv, -⟩ <;> rw [hc, hv] at h <;> omega
 
 theorem sum_encoding_pow (B : Nat) :
-    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 193, codeCount s * B ^ s := by
-  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 193)
-    (fun x _ => Finset.mem_range.mpr (sum_lt_193 x)) (fun x => B ^ (TargetSum.sum x))]
+    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 481, codeCount s * B ^ s := by
+  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 481)
+    (fun x _ => Finset.mem_range.mpr (sum_lt_481 x)) (fun x => B ^ (TargetSum.sum x))]
   apply Finset.sum_congr rfl
   intro s _
   rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
     Finset.sum_const, codeCount, smul_eq_mul]
 
+/-- The digits cover the digest: `(2^w)^v = 2^128` words. -/
+theorem chainLength_pow_numChains : chainLength ^ numChains = 2 ^ 128 := by
+  rw [chainLength, ← pow_mul, Nat.mul_comm, numChains_mul_winternitzBits]
+
 theorem codeCount_lt_base (s : Nat) : codeCount s < base := by
   have h : codeCount s ≤ Fintype.card Encoding := Finset.card_filter_le _ _
-  have hcard : Fintype.card Encoding = 4 ^ 64 := by
-    simp [numChains, chainLength, winternitzBits]
+  have hcard : Fintype.card Encoding = 2 ^ 128 := by
+    rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_fin, chainLength_pow_numChains]
   rw [hcard] at h
   exact Nat.lt_of_le_of_lt h (by decide)
 
-theorem weight_eq : (∑ d : Digit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
-
 theorem codeCount_target :
-    codeCount targetSum = (∑ d : Digit, base ^ d.val) ^ numChains / base ^ targetSum % base := by
-  rw [weight_pow, sum_encoding_pow]
-  exact (digit_of_sum base (by decide) codeCount codeCount_lt_base 193 targetSum (by decide)).symm
+    codeCount targetSum
+      = (∑ j ∈ range chainLength, base ^ j) ^ numChains / base ^ targetSum % base := by
+  rw [← Fin.sum_univ_eq_sum_range (fun j => base ^ j) chainLength, weight_pow, sum_encoding_pow]
+  refine (digit_of_sum base (by decide) codeCount codeCount_lt_base 481 targetSum ?_).symm
+  rcases Params.code with ⟨-, -, hT⟩ | ⟨-, -, hT⟩ <;> omega
 
+set_option exponentiation.threshold 512 in
+/-- Either code has at least `2^114` words. -/
 theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount targetSum := by
-  rw [codeCount_target, weight_eq]
-  decide
+  rw [codeCount_target, Nat.geomSum_eq (by decide)]
+  rcases Params.code_cases with ⟨-, hc, hv, hT⟩ | ⟨-, hc, hv, hT⟩ <;> rw [hc, hv, hT] <;> decide
 
 /-- A bounded-digit sum stays below the next power. -/
 theorem sum_digits_lt (B : Nat) (hB : 0 < B) (v : Nat → Nat) (hv : ∀ j, v j < B) :
@@ -121,53 +132,59 @@ theorem sum_digits_lt (B : Nat) (hB : 0 < B) (v : Nat → Nat) (hv : ∀ j, v j 
 def digit (x : Encoding) (j : Nat) : Nat :=
   if h : j < numChains then (x ⟨j, h⟩).val else 0
 
-theorem digit_lt (x : Encoding) (j : Nat) : digit x j < 4 := by
+theorem digit_lt (x : Encoding) (j : Nat) : digit x j < chainLength := by
   unfold digit
   split
   · exact (x _).isLt
-  · decide
+  · exact Nat.two_pow_pos _
 
-/-- The base-4 position of chunk `i` in the digest: `4 (i / 4) + 3 - i mod 4`, since the four chunks of
-a byte are read most significant first. It permutes `0 .. 63` (an involution). -/
-def digitSlot (i : Nat) : Nat := 4 * (i / 4) + 3 - i % 4
+/-- The base-`2^w` position of chunk `i` in the digest, a byte holding `c = 8 / w` chunks:
+`c (i / c) + c - 1 - i mod c`, since the chunks of a byte are read most significant first
+(`4 (i / 4) + 3 - i mod 4` for two-bit digits, `2 (i / 2) + 1 - i mod 2` for four-bit digits). It
+permutes `0 .. v - 1` (an involution). -/
+def digitSlot (i : Nat) : Nat :=
+  8 / winternitzBits * (i / (8 / winternitzBits)) + (8 / winternitzBits - 1) - i % (8 / winternitzBits)
 
 theorem digitSlot_digitSlot (i : Nat) : digitSlot (digitSlot i) = i := by
   unfold digitSlot
-  omega
+  rcases Params.code with ⟨hw, -, -⟩ | ⟨hw, -, -⟩ <;> rw [hw] <;> omega
 
-theorem digitOffset_eq (i : ChainIndex) : digitOffset i = 2 * digitSlot i.val := by
-  unfold digitOffset digitSlot winternitzBits
-  omega
+theorem digitOffset_eq (i : ChainIndex) : digitOffset i = winternitzBits * digitSlot i.val := by
+  unfold digitOffset digitSlot
+  rcases Params.code with ⟨hw, -, -⟩ | ⟨hw, -, -⟩ <;> rw [hw] <;> omega
 
-/-- The digest whose chunk `i` is `x_i`, as a number: chunk `i` is its digit `digitSlot i` in base 4. -/
-def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlot j) * 4 ^ j
+theorem digitSlot_lt {i : Nat} (hi : i < numChains) : digitSlot i < numChains := by
+  unfold digitSlot
+  rcases Params.code with ⟨hw, hv, -⟩ | ⟨hw, hv, -⟩ <;> rw [hw] <;> omega
+
+/-- The digest whose chunk `i` is `x_i`, as a number: chunk `i` is its digit `digitSlot i` in base
+`2^w`. -/
+def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlot j) * chainLength ^ j
 
 def pack (x : Encoding) : Digest := BitVec.ofNat digestBits (packNat x)
 
 theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 := by
-  exact (sum_digits_lt 4 (by decide) (fun j => digit x (digitSlot j)) (fun j => digit_lt x _) numChains)
+  rw [← chainLength_pow_numChains]
+  exact sum_digits_lt chainLength (Nat.two_pow_pos _) (fun j => digit x (digitSlot j))
+    (fun j => digit_lt x _) numChains
 
 theorem toNat_pack (x : Encoding) : (pack x).toNat = packNat x := by
   rw [pack, BitVec.toNat_ofNat, digestBits, Nat.mod_eq_of_lt (packNat_lt x)]
 
 theorem encoding_val (d : Digest) (i : ChainIndex) :
-    (digestEncoding d i).val = d.toNat / 2 ^ (digitOffset i) % 4 := by
-  simp [digestEncoding, BitVec.extractLsb', winternitzBits, Nat.shiftRight_eq_div_pow]
+    (digestEncoding d i).val = d.toNat / 2 ^ (digitOffset i) % chainLength := by
+  simp [digestEncoding, BitVec.extractLsb', chainLength, Nat.shiftRight_eq_div_pow]
 
 theorem digestEncoding_pack (x : Encoding) : digestEncoding (pack x) = x := by
   funext i
   apply Fin.ext
   rw [encoding_val, toNat_pack]
-  have hp : (2 : Nat) ^ digitOffset i = 4 ^ digitSlot i.val := by
+  have hp : (2 : Nat) ^ digitOffset i = chainLength ^ digitSlot i.val := by
     rw [digitOffset_eq, pow_mul]
     rfl
-  have hslot : digitSlot i.val < numChains := by
-    have := i.isLt
-    simp only [numChains] at this ⊢
-    unfold digitSlot
-    omega
-  rw [hp, packNat, digit_of_sum 4 (by decide) (fun j => digit x (digitSlot j)) (fun j => digit_lt x _)
-    numChains (digitSlot i.val) hslot, digitSlot_digitSlot, digit, dif_pos i.isLt]
+  rw [hp, packNat, digit_of_sum chainLength (Nat.two_pow_pos _) (fun j => digit x (digitSlot j))
+    (fun j => digit_lt x _) numChains (digitSlot i.val) (digitSlot_lt i.isLt), digitSlot_digitSlot,
+    digit, dif_pos i.isLt]
 
 theorem decodeDigest_pack (x : Encoding) (hx : Valid x) : decodeDigest (pack x) = some x := by
   rw [decodeDigest, digestEncoding_pack, if_pos hx]
@@ -197,13 +214,16 @@ theorem encoding_antichain {x y : Encoding} (hx : Valid x) (hy : Valid y)
     Finset.sum_lt_sum (fun j _ => hle j) ⟨i, Finset.mem_univ i, hstrict⟩
   omega
 
-/-- Every admissible WOTS+C encoding leaves exactly 64 hash steps for its verifier. -/
+/-- The chain steps of a verifier, `v (2^w - 1) - T`: 64, or 179 for the compact code. -/
+def verifierChainSteps : Nat := numChains * (chainLength - 1) - targetSum
+
+/-- Every admissible WOTS+C encoding leaves exactly `v (2^w - 1) - T` hash steps for its verifier. -/
 theorem verification_chain_steps (word : Encoding) (hword : Valid word) :
-    (∑ i : ChainIndex, (chainLength - 1 - (word i).val)) = 64 := by
+    (∑ i : ChainIndex, (chainLength - 1 - (word i).val)) = verifierChainSteps := by
   have hle : ∀ i ∈ (Finset.univ : Finset ChainIndex), (word i).val ≤ chainLength - 1 :=
-    fun i _ => Nat.le_of_lt_succ (word i).isLt
+    fun i _ => Nat.le_of_lt_succ (by have := (word i).isLt; have := chainLength_ge; omega)
   rw [Finset.sum_tsub_distrib Finset.univ hle,
     show (∑ i : ChainIndex, (word i).val) = targetSum from hword]
-  simp [chainLength, winternitzBits, numChains, targetSum]
+  simp [verifierChainSteps]
 
 end FORS.Completeness

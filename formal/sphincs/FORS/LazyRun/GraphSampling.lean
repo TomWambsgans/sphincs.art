@@ -26,12 +26,12 @@ def coordinateCell : Coordinate → SampleCell
   | .chain lay tree leaf chainIdx position =>
       if h : position.val = 0 then .inl (.inl (lay, tree, leaf, chainIdx))
       else .inr (.chain lay tree leaf chainIdx
-        ⟨position.val - 1, by have := position.isLt; simp only [chainLength, winternitzBits] at *; omega⟩)
+        ⟨position.val - 1, by have := position.isLt; omega⟩)
   | .fors index κ leaf position =>
       if position.val = 0 then .inl (.inr (.inl (index, κ, leaf))) else .inr (.fleaf index κ leaf)
 
 def coordinateAtCell : SampleCell → Option Coordinate
-  | .inl (.inl (lay, tree, leaf, chainIdx)) => some (.chain lay tree leaf chainIdx ⟨0, by decide⟩)
+  | .inl (.inl (lay, tree, leaf, chainIdx)) => some (.chain lay tree leaf chainIdx ⟨0, Nat.two_pow_pos _⟩)
   | .inl (.inr (.inl (index, κ, leaf))) => some (.fors index κ leaf 0)
   | .inl (.inr (.inr _)) => none
   | .inr (.chain lay tree leaf chainIdx step) =>
@@ -42,7 +42,14 @@ def coordinateAtCell : SampleCell → Option Coordinate
 theorem coordinateAtCell_cell (coordinate : Coordinate) :
     coordinateAtCell (coordinateCell coordinate) = some coordinate := by
   cases coordinate with
-  | chain lay tree leaf chainIdx position => fin_cases position <;> rfl
+  | chain lay tree leaf chainIdx position =>
+      by_cases hzero : position.val = 0
+      · rw [coordinateCell, dif_pos hzero]
+        exact congrArg (fun digit => some (Coordinate.chain lay tree leaf chainIdx digit))
+          (Fin.ext hzero.symm)
+      · rw [coordinateCell, dif_neg hzero]
+        exact congrArg (fun digit => some (Coordinate.chain lay tree leaf chainIdx digit))
+          (Fin.ext (Nat.sub_add_cancel (Nat.pos_of_ne_zero hzero)))
   | fors index κ leaf position => fin_cases position <;> rfl
 
 theorem coordinateCell_injective : Function.Injective coordinateCell := by
@@ -52,7 +59,9 @@ theorem coordinateCell_injective : Function.Injective coordinateCell := by
 theorem coordinateCell_outgoing (address : Address) :
     coordinateCell address.outputCoordinate = .inr address.position := by
   cases address with
-  | chain lay tree leaf chainIdx step => fin_cases step <;> rfl
+  | chain lay tree leaf chainIdx step =>
+      rw [Address.outputCoordinate, coordinateCell, dif_neg (Nat.succ_ne_zero _)]
+      rfl
   | fleaf index κ leaf => rfl
 
 abbrev CoordinateHighs := Coordinate → Prefix.High
@@ -135,7 +144,12 @@ theorem coordinates_joined (outputs : JoinedOutputs) (coordinate : Coordinate) :
     coordinates (otsFromOutputs (joinedSecrets outputs)) (ftsFromOutputs (joinedSecrets outputs))
       (joinedLabels outputs) coordinate = truncateHash (outputs (coordinateCell coordinate)) := by
   cases coordinate with
-  | chain lay tree leaf chainIdx position => fin_cases position <;> rfl
+  | chain lay tree leaf chainIdx position =>
+      by_cases hzero : position.val = 0
+      · rw [coordinates, coordinateCell, dif_pos hzero, dif_pos hzero]
+        rfl
+      · rw [coordinates, coordinateCell, dif_neg hzero, dif_neg hzero]
+        rfl
   | fors index κ leaf position => fin_cases position <;> rfl
 
 /-- The extracted coordinate function is literally the independent low-bit table. -/

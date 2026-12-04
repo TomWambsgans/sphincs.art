@@ -8,7 +8,7 @@ import FORS.SeedGame.Collision
 `Wald.probEvent_win_le` bounds a win by the probability that uniform secrets give the public root,
 measured under `graphFn` (the honest graph programmed with uniform labels). This file shows that
 probability is the probability that two independent keys share a root under a uniform table
-(`probEvent_root_le`), which `Collision.probEvent_root_collision` bounds by `(h_top + 5) / 2^128`:
+(`probEvent_root_le`), which `Collision.probEvent_root_collision` bounds by `(h_top + 2^w + 1) / 2^128`:
 
 * the public root is the root of the material's secrets under `graphFn` (`honest_root`);
 * a computation that reads only tweakable inputs has the same law under the graph view and under the
@@ -63,13 +63,25 @@ noncomputable def rootComp (parameter : PublicParameter) (secrets : Secrets) :
     OracleComp HashSpec Digest :=
   spineComp parameter topLayer rootTree secrets (layerHeight topLayer - keptHeight topLayer)
 
+theorem eval_chainWalk (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
+    (tree : TreeIndex) (leaf : LeafIndex) (chainIdx : ChainIndex) (start steps : Nat)
+    (value : Digest) :
+    evalWithAnswerFn g (chainWalk parameter lay tree leaf chainIdx start steps value :
+      OracleComp HashSpec Digest) = chainVal g parameter lay tree leaf chainIdx start steps value := by
+  induction steps with
+  | zero => rw [chainWalk, chainVal, evalWithAnswerFn_pure]
+  | succ steps ih =>
+      rw [chainWalk, chainVal, evalWithAnswerFn_bind, ih]
+      split
+      · rw [eval_tweakableHash, th]
+      · rw [evalWithAnswerFn_pure]
+
 theorem eval_leafComp (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
     (tree : TreeIndex) (leaf : LeafIndex) (secrets : Secrets) :
     evalWithAnswerFn g (leafComp parameter lay tree leaf secrets) =
       leafVal g parameter lay tree leaf secrets := by
   rw [leafComp, evalWithAnswerFn_bind, eval_sequenceFin]
-  simp only [leafHash, eval_tweakableHash, leafVal, th]
-  congr 3
+  simp only [leafHash, eval_tweakableHash, leafVal, th, eval_chainWalk]
 
 theorem eval_nodeComp (g : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
     (tree : TreeIndex) (secrets : Secrets) (level nodeIdx : Nat) :
@@ -108,7 +120,7 @@ theorem only_nodeComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
   | succ level ih =>
       rw [nodeComp]
       exact Only.bind (ih _) fun _ => Only.bind (ih _) fun _ =>
-        Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
+        Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
 
 theorem only_spineComp (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (secrets : Secrets) (steps : Nat) : Only (spineComp parameter lay tree secrets steps) := by
@@ -117,8 +129,8 @@ theorem only_spineComp (parameter : PublicParameter) (lay : Layer) (tree : TreeI
   | succ steps ih =>
       rw [spineComp]
       refine Only.bind ih fun _ => ?_
-      exact Only.ite _ (Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega))
-        (Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega))
+      exact Only.ite _ (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
+        (Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
 
 theorem only_rootComp (parameter : PublicParameter) (secrets : Secrets) :
     Only (rootComp parameter secrets) :=
@@ -351,7 +363,7 @@ theorem tsum_mul_le {α : Type} (mx : ProbComp α) (c : ℝ≥0∞) : ∑' x, Pr
 
 set_option maxHeartbeats 1000000 in
 /-- **The root bound.** Averaged over the material, the labels and the table, uniform secrets give
-the public root with probability at most `(h_top + 5) / 2^128`. -/
+the public root with probability at most `(h_top + 2^w + 1) / 2^128`. -/
 theorem probEvent_root_le (steps : Message → Randomness) :
     Pr[fun x : Material × CanonicalGraphLabels × Eager.Table × Outputs =>
         rootVal (graphFn x.1 x.2.1 x.2.2.1) (SeedModel.parameter x.1) (secretsOfOutputs x.2.2.2) =
@@ -361,7 +373,7 @@ theorem probEvent_root_le (steps : Message → Randomness) :
         let table ← ($ᵗ Eager.Table : ProbComp Eager.Table)
         let v ← ($ᵗ Outputs : ProbComp Outputs)
         pure (material, answers, table, v)] ≤
-      ((maxLayerHeight + 5 : ℕ) : ℝ≥0∞) * eps := by
+      ((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps := by
   rw [probEvent_bind_eq_tsum]
   have hmaterial : ∀ material : Material,
       Pr[fun x : Material × CanonicalGraphLabels × Eager.Table × Outputs =>
@@ -415,7 +427,7 @@ theorem probEvent_root_le (steps : Message → Randomness) :
   unfold sampleMaterial
   rw [tsum_probOutput_bind_mul]
   calc _ ≤ ∑' parameterOutput, Pr[= parameterOutput | ($ᵗ HashOutput : ProbComp HashOutput)] *
-        (((maxLayerHeight + 5 : ℕ) : ℝ≥0∞) * eps) := by
+        (((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps) := by
         refine ENNReal.tsum_le_tsum fun parameterOutput => mul_le_mul' le_rfl ?_
         rw [tsum_probOutput_bind_mul]
         simp only [tsum_probOutput_pure_mul]

@@ -22,7 +22,7 @@ def coordinates
   | .chain lay tree leaf chainIdx position =>
       if h : position.val = 0 then otsSecret lay tree leaf chainIdx
       else truncateHash (labels (.chain lay tree leaf chainIdx
-        ⟨position.val - 1, by have := position.isLt; simp only [chainLength, winternitzBits] at *; omega⟩))
+        ⟨position.val - 1, by have := position.isLt; omega⟩))
   | .fors index κ leaf position =>
       if position.val = 0 then ftsSecret index κ leaf
       else truncateHash (labels (.fleaf index κ leaf))
@@ -40,7 +40,8 @@ theorem coordinates_outgoing (address : Address) :
       truncateHash (labels address.position) := by
   cases address with
   | chain lay tree leaf chainIdx step =>
-      fin_cases step <;> rfl
+      rw [Address.outputCoordinate, coordinates, dif_neg (Nat.succ_ne_zero _)]
+      rfl
   | fleaf index κ leaf => rfl
 
 /-- Canonical inputs are the actual one-digest serialized inputs prepared for the graph. -/
@@ -49,9 +50,11 @@ theorem coordinates_input (address : Address) :
       canonicalGraphInput parameter otsSecret ftsSecret address.position labels := by
   cases address with
   | chain lay tree leaf chainIdx step =>
-      fin_cases step <;>
-        simp [input, Address.inputCoordinate, Address.position, coordinates, canonicalGraphInput,
-          canonicalGraphSlots, Position.domain, Position.children, chainLength, winternitzBits]
+      by_cases hzero : step.val = 0
+      · simp [input, Address.inputCoordinate, Address.position, coordinates, canonicalGraphInput,
+          canonicalGraphSlots, Position.domain, hzero]
+      · simp [input, Address.inputCoordinate, Address.position, coordinates, canonicalGraphInput,
+          canonicalGraphSlots, Position.domain, Position.children, hzero, Nat.pos_of_ne_zero hzero]
   | fleaf index κ leaf =>
       simp [input, Address.inputCoordinate, Address.position, coordinates, canonicalGraphInput,
         canonicalGraphSlots, Position.domain]

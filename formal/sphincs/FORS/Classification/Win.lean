@@ -390,7 +390,6 @@ theorem reach_chain (parameterOutput : HashOutput) (highs : CoordinateHighs) (fi
       subst heq
       rcases knownOf_known _ fixed _ value hvalue with htop | hout
       · have := (word chain).isLt
-        simp only [chainLength, winternitzBits] at this htop ⊢
         omega
       · exact (hout hactive).elim
   | reveal coordinate hmem =>
@@ -999,6 +998,7 @@ theorem encodingInput_short (parameter : PublicParameter) (lay : Layer) (tree : 
     (message : HashInput) (hmessage : Short.ShortMessage message) (counter : Counter) :
     Short.IsShort (Wots.encodingInput parameter lay tree leaf message counter) := by
   unfold Short.ShortMessage at hmessage
+  have := numChains_ge
   simp only [Wots.encodingInput, Short.IsShort, Short.bound, Short.tweakableHashInput_length,
     List.length_append, bytesBE_length]
   omega

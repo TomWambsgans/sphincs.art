@@ -21,6 +21,14 @@ one depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.requestedSecurity100
 
+/-- info: 'FORS.requestedSecurityCompact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurityCompact
+
+/-- info: 'FORS.requestedSecurityCompact100' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FORS.requestedSecurityCompact100
+
 /-- info: 'FORS.h24_layered_k19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FORS.h24_layered_k19

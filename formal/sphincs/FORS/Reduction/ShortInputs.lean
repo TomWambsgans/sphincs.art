@@ -2,9 +2,9 @@ import FORS.Classification.Verifier
 import FORS.Scheme.Domains
 import VCVio.OracleComp.QueryTracking.QueryBound
 
-/-! Every hash input of the honest algorithms and of the verifier has at most 1072 bytes (a WOTS+C
-leaf, and `T_k` of the largest FORS, 64 trees; the inputs without an address are shorter: 44, 84 and
-93 bytes). Longer adversarial inputs never meet honest work, which lets them be simulated
+/-! Every hash input of the honest algorithms and of the verifier has at most `48 + 16 v` bytes (a
+WOTS+C leaf of `v` chains, 1072 bytes or 560 for the compact code, and `T_k` of the largest FORS, `v`
+trees; the inputs without an address are shorter: 44, 84 and 93 bytes). Longer adversarial inputs never meet honest work, which lets them be simulated
 privately. -/
 
 open OracleComp OracleSpec
@@ -17,9 +17,15 @@ open Concrete
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
-/-- The longest honest input: 16 parameter bytes, 32 address bytes and 1,024 payload bytes, the 64
-chain ends of a WOTS+C leaf or the `k ≤ 64` roots `T_k` hashes. -/
-def bound : Nat := 1072
+/-- The longest honest input: 16 parameter bytes, 32 address bytes and `16 v` payload bytes, the `v`
+chain ends of a WOTS+C leaf or the `k ≤ v` roots `T_k` hashes: 1072 bytes, or 560 for the compact
+code. -/
+def bound : Nat := 48 + 16 * numChains
+
+theorem bound_ge : 560 ≤ bound := by
+  have := numChains_ge
+  unfold bound
+  omega
 
 def IsShort (input : HashInput) : Prop := input.length ≤ bound
 
@@ -60,36 +66,50 @@ theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDom
   simp [keygenHashInput, fieldBytes_length, bytesLE_length]
 
 theorem Only.tweakableHash (parameter : PublicParameter) (domain : HashDomain)
-    (payload : HashInput) (h : payload.length ≤ 1024) :
+    (payload : HashInput) (h : payload.length ≤ 16 * numChains) :
     Only (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   refine Only.bind (Only.query ?_) (fun _ => Only.pure' _)
   simp only [IsShort, bound, tweakableHashInput_length]
   omega
 
+/-- A tweakable hash of a payload of at most 32 bytes: a chain step, an encoding, a node. -/
+theorem Only.tweakableHash32 (parameter : PublicParameter) (domain : HashDomain)
+    (payload : HashInput) (h : payload.length ≤ 32) :
+    Only (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) :=
+  Only.tweakableHash parameter domain payload (by have := numChains_ge; omega)
+
 theorem Only.deriveOutput (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
     Only (FORS.deriveOutput parameter domain seed : OracleComp HashSpec HashOutput) := by
   unfold FORS.deriveOutput
   refine Only.query ?_
-  simp [IsShort, bound, keygenHashInput_length]
+  have := bound_ge
+  simp only [IsShort, keygenHashInput_length]
+  omega
 
 theorem Only.deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
     Only (FORS.deriveKey parameter domain seed : OracleComp HashSpec Digest) := by
   unfold FORS.deriveKey
   refine Only.bind (Only.query ?_) (fun _ => Only.pure' _)
-  simp [IsShort, bound, keygenHashInput_length]
+  have := bound_ge
+  simp only [IsShort, keygenHashInput_length]
+  omega
 
 theorem Only.deriveParameter (seed : MasterSeed) :
     Only (FORS.deriveParameter seed : OracleComp HashSpec PublicParameter) := by
   unfold FORS.deriveParameter
   refine Only.bind (Only.query ?_) (fun _ => Only.pure' _)
-  simp [IsShort, bound, seedHashInput_length]
+  have := bound_ge
+  simp only [IsShort, seedHashInput_length]
+  omega
 
 theorem Only.derivePrf (seed : MasterSeed) :
     Only (FORS.derivePrf seed : OracleComp HashSpec HashOutput) := by
   unfold FORS.derivePrf
   refine Only.query ?_
-  simp [IsShort, bound, seedHashInput_length]
+  have := bound_ge
+  simp only [IsShort, seedHashInput_length]
+  omega
 
 theorem Only.sequenceFin {α : Type} {n : Nat} (computation : Fin n → OracleComp HashSpec α)
     (h : ∀ i, Only (computation i)) : Only (Concrete.sequenceFin computation) := by
@@ -117,9 +137,8 @@ theorem flatMap_bytes_length {n : Nat} (values : Fin n → Digest) :
     ((List.ofFn values).flatMap (bytesLE 16)).length = 16 * n := flatMap_bytes_length' values
 
 theorem leafPayload_length (endpoints : ChainIndex → Digest) :
-    (leafPayload endpoints).length = 1024 := by
+    (leafPayload endpoints).length = 16 * numChains := by
   rw [leafPayload, flatMap_bytes_length]
-  rfl
 
 theorem rootsPayload_length (roots : FTree → Digest) :
     (rootsPayload roots).length = 16 * forsTrees := by
@@ -135,7 +154,7 @@ theorem Only.chainWalk (parameter : PublicParameter) (lay : Layer) (tree : TreeI
       refine Only.bind (Only.chainWalk parameter lay tree leaf chainIdx start steps value) ?_
       intro previous
       split
-      · exact Only.tweakableHash _ _ _ (by rw [bytes16_length]; omega)
+      · exact Only.tweakableHash32 _ _ _ (by rw [bytes16_length]; omega)
       · exact Only.pure' _
 
 theorem Only.sequenceDep : ∀ {n : Nat} {α : Fin n → Type}
@@ -167,7 +186,7 @@ theorem Only.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeInde
       OracleComp HashSpec (Option Encoding)) := by
   unfold Concrete.encode
   unfold ShortMessage at hmsg
-  exact Only.bind (Only.tweakableHash _ _ _ (by simp [bytesBE_length]; omega))
+  exact Only.bind (Only.tweakableHash32 _ _ _ (by simp [bytesBE_length]; omega))
     (fun _ => Only.pure' _)
 
 theorem Only.otsLeaf (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
@@ -193,12 +212,12 @@ theorem Only.treeFold (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
       rw [Concrete.treeFold]
       refine Only.bind (Only.treeFold parameter lay tree leaf path levels value) ?_
       intro current
-      split <;> exact Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
+      split <;> exact Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
 
 theorem Only.forsLeafHash (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (secret : Digest) :
     Only (Concrete.forsLeafHash parameter index κ leaf secret : OracleComp HashSpec Digest) :=
-  Only.tweakableHash _ _ _ (by rw [bytes16_length]; omega)
+  Only.tweakableHash32 _ _ _ (by rw [bytes16_length]; omega)
 
 theorem Only.forsFold (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (path : Fin forsHeight → Digest) :
@@ -211,11 +230,11 @@ theorem Only.forsFold (parameter : PublicParameter) (index : Index) (κ : FTree)
       intro current
       dsimp only
       split_ifs
-      · exact Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
-      · exact Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
+      · exact Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
+      · exact Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
       · exact Only.pure' _
 
-/-- `T_k` hashes `16 k ≤ 1024` bytes. -/
+/-- `T_k` hashes `16 k ≤ 16 v` bytes. -/
 theorem Only.forsRootsHash (parameter : PublicParameter) (index : Index) (roots : FTree → Digest) :
     Only (Concrete.forsRootsHash parameter index roots : OracleComp HashSpec ForsKey) :=
   Only.tweakableHash _ _ _ (by rw [rootsPayload_length]; have := Params.forsTrees_le; omega)
@@ -233,7 +252,8 @@ theorem Only.messageDigestCall (parameter : PublicParameter) (root : Digest) (me
       OracleComp HashSpec HashOutput) := by
   unfold Concrete.messageDigestCall
   apply Only.query
-  simp only [IsShort, bound, messageDigestInput_length']
+  have := bound_ge
+  simp only [IsShort, messageDigestInput_length']
   omega
 
 theorem Only.messageDigest (parameter : PublicParameter) (root : Digest) (message : Message)
@@ -319,7 +339,7 @@ theorem Only.treeNode (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
       rw [FORS.Seeded.treeNode]
       exact Short.Only.bind (Only.treeNode parameter lay tree seed level _) (fun _ =>
         Short.Only.bind (Only.treeNode parameter lay tree seed level _) (fun _ =>
-          Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)))
+          Short.Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])))
 
 theorem Only.forsSecret (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (seed : MasterSeed) :
@@ -337,14 +357,14 @@ theorem Only.forsNode (parameter : PublicParameter) (index : Index) (κ : FTree)
         Short.Only.bind (Short.Only.forsLeafHash _ _ _ _ _) (fun _ =>
           Short.Only.bind (Short.Only.forsLeafHash _ _ _ _ _) (fun _ => ?_)))
       split
-      · exact Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
+      · exact Short.Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
       · exact Short.Only.pure' _
   | level + 2, node => by
       rw [FORS.Seeded.forsNode]
       refine Short.Only.bind (Only.forsNode parameter index κ seed (level + 1) _) (fun _ =>
         Short.Only.bind (Only.forsNode parameter index κ seed (level + 1) _) (fun _ => ?_))
       split
-      · exact Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega)
+      · exact Short.Only.tweakableHash32 _ _ _ (by rw [nodePayload_length])
       · exact Short.Only.pure' _
 
 theorem Only.forsKey (parameter : PublicParameter) (index : Index) (seed : MasterSeed) :
@@ -384,8 +404,8 @@ theorem Only.spineNode (parameter : PublicParameter) (lay : Layer) (tree : TreeI
       refine Short.Only.bind (Only.spineNode parameter lay tree seed steps) (fun _ =>
         Short.Only.bind (Only.surrogate _ _ _) (fun _ => ?_))
       dsimp only
-      exact Short.Only.ite _ (Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega))
-        (Short.Only.tweakableHash _ _ _ (by rw [nodePayload_length]; omega))
+      exact Short.Only.ite _ (Short.Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
+        (Short.Only.tweakableHash32 _ _ _ (by rw [nodePayload_length]))
 
 theorem Only.treeRoot (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (seed : MasterSeed) : Short.Only (treeRoot parameter lay tree seed : OracleComp HashSpec Digest) :=

@@ -118,6 +118,11 @@ theorem leaf_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
   funext chain
   simp only [Function.comp_apply]
   rw [chain_value f parameter seed labels hconsistent lay tree leaf hactive chain]
+  have hlast : Position.lastChainStep.val + 1 = chainLength - 1 := by
+    have := two_le_chainLength
+    simp only [Position.lastChainStep]
+    omega
+  rw [hlast]
   rfl
 
 include hconsistent in

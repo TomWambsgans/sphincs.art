@@ -168,7 +168,7 @@ def layerSignatures (data : PublicData) (index : Index) (found : Layer → Count
     (values : Layer → ChainIndex → Digest) : (lay : Layer) → LayerSignature lay := fun lay =>
   ⟨(found lay).1, values lay, data.treePath lay (treeIndexAt index lay) (leafIndexAt index lay)⟩
 
-/-- No coordinate is revealed when a WOTS encoding fails. On success only the 64 frontiers of every
+/-- No coordinate is revealed when a WOTS encoding fails. On success only the `v` frontiers of every
 layer and the opened FORS secrets and leaves are read; all path values are public structural labels. -/
 def finishSource (parameter : PublicParameter) (data : PublicData)
     (message : Message) (randomness : Randomness) : OracleComp HashViewSpec (Option Signature) := do

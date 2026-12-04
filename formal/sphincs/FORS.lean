@@ -239,6 +239,8 @@ import FORS.SWRoute.ZnGate
 import FORS.Certificates.H24SW
 import FORS.Lifetimes
 import FORS.Lifetimes100
+import FORS.LifetimesCompact
+import FORS.LifetimesCompact100
 import FORS.Configurations
 import FORS.Main
 import FORS.SeedGame.Statement

@@ -258,11 +258,12 @@ end Fixed
 
 /-- `tag || y || 0` as a short input. -/
 def dpt (seed : MasterSeed) : ShortIn :=
-  ⟨seedHashInput seed 0, by simp [IsShort, bound, seedHashInput_length]⟩
+  ⟨seedHashInput seed 0, by have := bound_ge; simp only [IsShort, seedHashInput_length]; omega⟩
 
 /-- `P || ADRS || y` as a short input. -/
 def kpt (parameter : PublicParameter) (seed : MasterSeed) (domain : KeygenDomain) : ShortIn :=
-  ⟨keygenHashInput parameter domain seed, by simp [IsShort, bound, keygenHashInput_length']⟩
+  ⟨keygenHashInput parameter domain seed, by
+    have := bound_ge; simp only [IsShort, keygenHashInput_length']; omega⟩
 
 theorem kpt_injective (parameter : PublicParameter) (seed : MasterSeed) :
     Function.Injective (kpt parameter seed) := by

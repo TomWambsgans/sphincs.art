@@ -449,7 +449,7 @@ theorem leafOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
       targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨endpoints, hne, hmem, hout⟩ := h
   refine ⟨_, hmem, active_hit f parameter seed labels (.leaf lay tree leaf) hactive _
-    (by rw [leafPayload, Short.flatMap_bytes_length]; decide) ?_ ?_⟩
+    (by rw [leafPayload, Short.flatMap_bytes_length]; omega) ?_ ?_⟩
   · rw [leaf_input f parameter seed labels hconsistent lay tree leaf hactive]
     intro heq
     exact hne (tweakableInput_injective heq).2.2

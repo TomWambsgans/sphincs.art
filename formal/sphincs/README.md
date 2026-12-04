@@ -7,9 +7,11 @@ subtree height and FORS shape, 39 in all, stated together in [Main.lean](FORS/Ma
 proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](FORS/Axioms.lean)
 pins the main theorems to their axioms and checks that no declaration of the library uses another.
 
-These are the signer-friendly parameters (WOTS+C chains of length 4). The site's compact parameters (chains
-of length 16, other FORS shapes) are not modelled here: their lifetimes come from the certificate generator
-alone (`scripts/compact_limits.py` at the root of the repository).
+These are the signer-friendly parameters (WOTS+C chains of length 4). The scheme and every step of the
+proof also hold for the site's compact parameters (32 chains of length 16 with target sum 301, FORS trees
+of height up to 13: `Params.compactPruned`, `Params.compactLayered`, [Scheme.lean](FORS/Scheme.lean)), but
+their lifetimes are not stated as theorems here: they come from the certificate generator alone
+(`scripts/compact_limits.py` at the root of the repository).
 
 **Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
 with the public key, signatures and at most q hash queries outputs a seed x with Gen(x) = pk with
@@ -24,7 +26,8 @@ other file is proof: [PROOF.md](PROOF.md) maps it.
 
 `FORS/` models the scheme for every height `h ≤ 28`, number of layers `d`, kept subtree height `b`
 and FORS shape (`Params`, [Scheme.lean](FORS/Scheme.lean)): an index of `h` bits; a hypertree of
-`d` layers of WOTS+C keys (64 chains of four positions, target sum 128), whose layers below the top
+`d` layers of WOTS+C keys (64 chains of four positions, target sum 128, or the compact code, 32 chains
+of sixteen positions, target sum 301: `Params.code`), whose layers below the top
 share one height `ℓ ≥ 6` (`lowerHeight`) and whose top layer has the rest; FORS of `k` trees of `2^a`
 leaves (`forsTrees`, `forsHeight`) as the few-time signature, its key one hash of the `k` roots; a
 message digest of one or two calls (FIPS 205's H_msg in counter mode, the index first); and pruning of
@@ -36,7 +39,8 @@ the hash address or tree index) and the payload; types 0 to 6 are FIPS 205's, 7 
 encoding, 11 the surrogate. The key derivations, the randomizer and the digest calls have no address,
 as in leanVM's leanSPHINCS. The layout is leanVM's leanSPHINCS (PK.seed and SK.prf from the seed,
 FIPS 205's PRF, PRF_msg and H_msg) except for three changes: the WOTS+C chain starts and the FORS
-secrets are derived two per hash (32 derivations per one-time key, `2^(a-1)` per FORS tree), the
+secrets are derived two per hash (32 derivations per one-time key, 16 for the compact code, `2^(a-1)`
+per FORS tree), the
 digest calls are P ‖ root ‖ m ‖ BE32(i) ‖ R with the
 randomizer last, and the digest puts the index first, so that a grinding attempt is one hash and
 P ‖ root ‖ m one SHA-256 or BLAKE2s block per message ([FORS.md](FORS.md)). The signer derives R0 and the step δ from
@@ -146,13 +150,13 @@ As a share of the FORS cover attack at 100 bits:
 | … or on three routes, the survival-weighted one between them | `ForsPotential.det_bitsF3`, [SWRoute/Closing](FORS/SWRoute/Closing.lean); certificate [Certificates/H24SW](FORS/Certificates/H24SW.lean) |
 | The deterministic signer reduces to a seed-free game of an adversary that never repeats a message | `Det.forgeAdvantage_le_seedFree`, [Reduction/SeedElimination](FORS/Reduction/SeedElimination.lean) |
 | An accepted forgery is classified layer by layer, from the top | `SignatureWitness.accepted_full_classification`, [Classification/Accepted](FORS/Classification/Accepted.lean) |
-| Key generation makes exactly 226·2^k + 2(t − k) + 1 hash calls (top layer of height t, kept height k) | `Prefix.hashCalls_keygenFromSeed`, [GraphView/HashCalls](FORS/GraphView/HashCalls.lean) |
+| Key generation makes exactly c·2^k + 2(t − k) + 1 hash calls (top layer of height t, kept height k; c = 226, or 498 for the compact code: `Prefix.leafCost`) | `Prefix.hashCalls_keygenFromSeed`, [GraphView/HashCalls](FORS/GraphView/HashCalls.lean) |
 | The digest's index, its `k` leaves and its unread bits are a bijection of the digest | `digestSplit_bijective`, [Scheme/DigestView](FORS/Scheme/DigestView.lean) |
 | A successful seeded signature verifies | `Completeness.correct`, [Scheme/Correctness](FORS/Scheme/Correctness.lean) |
 | Computed subtree and surrogate path recover the root, at every layer | `Completeness.eval_treeFold_pruned_path`, [Scheme/Pruning](FORS/Scheme/Pruning.lean) |
-| Serialized signature length = 16 + 16·k·(a + 1) + 1028·d + 16·h bytes | `signature_size`, [Scheme/Layout](FORS/Scheme/Layout.lean) |
+| Serialized signature length = 16 + 16·k·(a + 1) + (4 + 16·v)·d + 16·h bytes (v = 64 chains: 1028·d) | `signature_size`, [Scheme/Layout](FORS/Scheme/Layout.lean) |
 | An accepted verification costs exactly `verifyCost` compressions of each hash (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](FORS/Scheme/VerificationCost.lean) |
-| The size and the three verification costs of each of the 10 shapes | [Configurations](FORS/Configurations.lean) |
+| The size and the three verification costs of each of the 10 shapes (64 chains of length 4) | [Configurations](FORS/Configurations.lean) |
 
 ## Build
 

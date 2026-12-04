@@ -294,15 +294,13 @@ theorem meanD_mul (c : ℝ≥0∞) (f : Digest → ℝ≥0∞) : meanD (fun t =>
 
 theorem markSet_card (l : OtsKey) (i : ChainIndex) : ((K.markSet l i).card : ℝ≥0∞) ≤ 63 := by
   have h1 := decodingDigests_card_le (unitNeighbors (K.w l) i)
-  have h2 := unitNeighbors_card_le (K.w l) i
-  rw [unitNeighborBound_eq] at h2
+  have h2 := (unitNeighbors_card_le (K.w l) i).trans unitNeighborBound_le
   have : (K.markSet l i).card ≤ 63 := h1.trans h2
   exact_mod_cast this
 
 theorem markAll_card (l : OtsKey) : ((K.markAll l).card : ℝ≥0∞) ≤ 4032 := by
   have h1 := decodingDigests_card_le (allUnitNeighbors (K.w l))
-  have h2 := allUnitNeighbors_card_le (K.w l)
-  rw [neighborBound_eq] at h2
+  have h2 := (allUnitNeighbors_card_le (K.w l)).trans neighborBound_le
   have : (K.markAll l).card ≤ 4032 := h1.trans h2
   exact_mod_cast this
 

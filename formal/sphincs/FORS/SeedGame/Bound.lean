@@ -4,13 +4,14 @@ import FORS.SeedGame.Wald
 /-!
 # Proof of seed: the bound
 
-`seedAdvantage_le`: the advantage against the seed is at most `(h + 7) q / 2^256`, where `h ≤ 28`
-is the height of the top layer, hence `seedSecure_250`. The two terms:
+`seedAdvantage_le`: the advantage against the seed is at most `(h + c + 3) q / 2^256`, where
+`h ≤ 28` is the height of the top layer and `c = 2^w ≤ 16` the length of a WOTS+C chain, hence
+`seedSecure_250`. The two terms:
 
 * `2 q / 2^256` for a query on the hidden seed or on `SK.prf` (`seedAdvantage_le_seedFree`);
-* `q · 2^-128 · (h + 5) 2^-128` for any other seed: a run queries at most `q` seeds
+* `q · 2^-128 · (h + c + 1) 2^-128` for any other seed: a run queries at most `q` seeds
   (`Wald.probEvent_win_le`), each with the public `P` with probability `2^-128` and the public root
-  with probability at most `(h + 5) / 2^128` (`Collision.probEvent_root_collision`).
+  with probability at most `(h + c + 1) / 2^128` (`Collision.probEvent_root_collision`).
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -40,7 +41,7 @@ noncomputable local instance mainLabelsSampleable : SampleableType CanonicalGrap
 /-- The seed-free win is at most `q · 2^-128` times the root collision. -/
 theorem probEvent_seedFree_le (adversary : Adversary) (q : Nat) :
     Pr[Win | FORS.SeedGame.seedFreeExperiment adversary q] ≤
-      q * eps * (((maxLayerHeight + 5 : ℕ) : ℝ≥0∞) * eps) := by
+      q * eps * (((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps) := by
   refine le_trans ?_ (mul_le_mul' le_rfl (probEvent_root_le (fun _ => 0)))
   unfold FORS.SeedGame.seedFreeExperiment
   refine probEvent_bind_le_mul _ _ _ _ _ _ fun material => ?_
@@ -60,9 +61,10 @@ theorem probEvent_seedFree_le (adversary : Adversary) (q : Nat) :
   rw [hmap, probEvent_map]
   rfl
 
-/-- The advantage against the seed is at most `(h + 7) q / 2^256`, `h` the height of the top layer. -/
+/-- The advantage against the seed is at most `(h + c + 3) q / 2^256`, `h` the height of the top
+layer and `c` the length of a chain. -/
 theorem seedAdvantage_le (adversary : Adversary) (q : Nat) (hbound : QueryBound adversary q) :
-    advantage adversary ≤ ((maxLayerHeight + 7 : ℕ) : ℝ≥0∞) * q / 2 ^ 256 := by
+    advantage adversary ≤ ((maxLayerHeight + chainLength + 3 : ℕ) : ℝ≥0∞) * q / 2 ^ 256 := by
   refine le_trans (seedAdvantage_le_seedFree adversary q hbound)
     (le_trans (add_le_add (probEvent_seedFree_le _ q) le_rfl) (le_of_eq ?_))
   set x : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹
@@ -71,19 +73,20 @@ theorem seedAdvantage_le (adversary : Adversary) (q : Nat) (hbound : QueryBound 
   push_cast
   ring
 
-/-- `(h + 7) q / 2^256 ≤ q / 2^250`. -/
+/-- `(h + c + 3) q / 2^256 ≤ q / 2^250`. -/
 theorem seedSecure_250 : SeedSecure 250 := fun q adversary hbound => by
   refine le_trans (seedAdvantage_le adversary q hbound) ?_
   set x : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹
-  have hcount : ((maxLayerHeight + 7 : ℕ) : ℝ≥0∞) ≤ 64 := by
+  have hcount : ((maxLayerHeight + chainLength + 3 : ℕ) : ℝ≥0∞) ≤ 64 := by
     have := maxLayerHeight_le
     have := totalHeight_le_28
-    exact_mod_cast (show maxLayerHeight + 7 ≤ 64 by omega)
+    have := chainLength_le
+    exact_mod_cast (show maxLayerHeight + chainLength + 3 ≤ 64 by omega)
   have hsix : (64 : ℝ≥0∞) * x ^ 6 = 1 := by
     rw [show (64 : ℝ≥0∞) = 2 ^ 6 by norm_num, ← mul_pow,
       ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
   simp only [div_eq_mul_inv, ENNReal.inv_pow]
-  calc ((maxLayerHeight + 7 : ℕ) : ℝ≥0∞) * q * x ^ 256 ≤ 64 * q * x ^ 256 :=
+  calc ((maxLayerHeight + chainLength + 3 : ℕ) : ℝ≥0∞) * q * x ^ 256 ≤ 64 * q * x ^ 256 :=
         mul_le_mul' (mul_le_mul' hcount le_rfl) le_rfl
     _ = q * (64 * x ^ 6) * x ^ 250 := by ring
     _ = q * x ^ 250 := by rw [hsix, mul_one]

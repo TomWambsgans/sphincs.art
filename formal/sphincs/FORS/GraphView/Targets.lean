@@ -34,7 +34,7 @@ target set; a surrogate target has no canonical input at the off-path node addre
 an explicit fixed reference: coupling a complete candidate graph to this table is separate. An input
 is read at an address when it is `P || ADRS || payload` with a payload of other than 36 bytes: an
 84-byte input is a digest call (`P || root || m || BE32(i) || R`), never a tweakable input of the
-verifier (whose payloads are 16, 20, 32, `16 k` and 1,024 bytes), and carries no target.
+verifier (whose payloads are 16, 20, 32, `16 k` and `16 v` bytes), and carries no target.
 -/
 
 open OracleComp OracleSpec ENNReal

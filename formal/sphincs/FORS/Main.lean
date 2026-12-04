@@ -1,5 +1,7 @@
 import FORS.Lifetimes
 import FORS.Lifetimes100
+import FORS.LifetimesCompact
+import FORS.LifetimesCompact100
 
 /-!
 # leanSPHINCS: every security theorem
@@ -208,6 +210,108 @@ theorem requestedSecurity : ∀ P ∈ configurations, Secure127 P := by
     h26_pruned10, h26_pruned8, h26_layered, h28_full, h28_pruned20, h28_pruned14, h28_pruned13,
     h28_pruned12, h28_pruned10, h28_pruned8, h28_layered⟩
 
+/-! # The compact parameter set
+
+WOTS+C with 32 chains of length 16 and target sum 301 (`.compactPruned`, `.compactLayered`), with taller
+FORS trees: a pruned key of height 22 to 28 with 13 trees of height 13 (16 at the lifetime `2^32`), keeping a
+subtree of height 12 or 20 or all of it, and a layered key of three layers, 10 + 8 + 8 or 12 + 8 + 8, with 13
+to 21 trees of height 11 (`scripts/scheme.py`). 20 configurations, then `requestedSecurityCompact`. -/
+
+/-! ## Compact, h = 22 -/
+
+/-- Full key, 13 FORS trees of height 13: 21,550,000 signatures. -/
+theorem compact_h22_full_k13 : Secure127 (.compactPruned (h := 22) (b := 22) (k := 13) (a := 13) (N := 21_550_000)) :=
+  LifetimesCompact.h22_full_k13_bits
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 6,274,000 signatures. -/
+theorem compact_h22_pruned20_k13 : Secure127 (.compactPruned (h := 22) (b := 20) (k := 13) (a := 13) (N := 6_274_000)) :=
+  LifetimesCompact.h22_pruned20_k13_bits
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 39,830 signatures. -/
+theorem compact_h22_pruned12_k13 : Secure127 (.compactPruned (h := 22) (b := 12) (k := 13) (a := 13) (N := 39_830)) :=
+  LifetimesCompact.h22_pruned12_k13_bits
+
+/-! ## Compact, h = 24 -/
+
+/-- Full key, 13 FORS trees of height 13: 86,380,000 signatures. -/
+theorem compact_h24_full_k13 : Secure127 (.compactPruned (h := 24) (b := 24) (k := 13) (a := 13) (N := 86_380_000)) :=
+  LifetimesCompact.h24_full_k13_bits
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 7,404,000 signatures. -/
+theorem compact_h24_pruned20_k13 : Secure127 (.compactPruned (h := 24) (b := 20) (k := 13) (a := 13) (N := 7_404_000)) :=
+  LifetimesCompact.h24_pruned20_k13_bits
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 47,120 signatures. -/
+theorem compact_h24_pruned12_k13 : Secure127 (.compactPruned (h := 24) (b := 12) (k := 13) (a := 13) (N := 47_120)) :=
+  LifetimesCompact.h24_pruned12_k13_bits
+
+/-! ## Compact, h = 26 (layered: 10 + 8 + 8) -/
+
+/-- Full key, 13 FORS trees of height 13: 345,500,000 signatures. -/
+theorem compact_h26_full_k13 : Secure127 (.compactPruned (h := 26) (b := 26) (k := 13) (a := 13) (N := 345_500_000)) :=
+  LifetimesCompact.h26_full_k13_bits
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 8,626,000 signatures. -/
+theorem compact_h26_pruned20_k13 : Secure127 (.compactPruned (h := 26) (b := 20) (k := 13) (a := 13) (N := 8_626_000)) :=
+  LifetimesCompact.h26_pruned20_k13_bits
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 55,120 signatures. -/
+theorem compact_h26_pruned12_k13 : Secure127 (.compactPruned (h := 26) (b := 12) (k := 13) (a := 13) (N := 55_120)) :=
+  LifetimesCompact.h26_pruned12_k13_bits
+/-- Layered key (10 + 8 + 8), 13 FORS trees of height 11: 17,950,000 signatures. -/
+theorem compact_h26_layered_k13 : Secure127 (.compactLayered (h := 26) (d := 3) (ℓ := 8) (k := 13) (a := 11) (N := 17_950_000)) :=
+  LifetimesCompact.h26_layered_k13_bits
+
+/-! ## Compact, h = 28 (layered: 12 + 8 + 8) -/
+
+/-- Full key, 13 FORS trees of height 13: 1,382,000,000 signatures. -/
+theorem compact_h28_full_k13 : Secure127 (.compactPruned (h := 28) (b := 28) (k := 13) (a := 13) (N := 1_382_000_000)) :=
+  LifetimesCompact.h28_full_k13_bits
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 9,997,000 signatures. -/
+theorem compact_h28_pruned20_k13 : Secure127 (.compactPruned (h := 28) (b := 20) (k := 13) (a := 13) (N := 9_997_000)) :=
+  LifetimesCompact.h28_pruned20_k13_bits
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 64,190 signatures. -/
+theorem compact_h28_pruned12_k13 : Secure127 (.compactPruned (h := 28) (b := 12) (k := 13) (a := 13) (N := 64_190)) :=
+  LifetimesCompact.h28_pruned12_k13_bits
+/-- Full key, 16 FORS trees of height 13: 7,116,000,000 signatures. -/
+theorem compact_h28_full_k16 : Secure127 (.compactPruned (h := 28) (b := 28) (k := 16) (a := 13) (N := 7_116_000_000)) :=
+  LifetimesCompact.h28_full_k16_bits
+/-- Pruned key, kept subtree of height 20, 16 FORS trees of height 13: 41,810,000 signatures. -/
+theorem compact_h28_pruned20_k16 : Secure127 (.compactPruned (h := 28) (b := 20) (k := 16) (a := 13) (N := 41_810_000)) :=
+  LifetimesCompact.h28_pruned20_k16_bits
+/-- Pruned key, kept subtree of height 12, 16 FORS trees of height 13: 179,200 signatures. -/
+theorem compact_h28_pruned12_k16 : Secure127 (.compactPruned (h := 28) (b := 12) (k := 16) (a := 13) (N := 179_200)) :=
+  LifetimesCompact.h28_pruned12_k16_bits
+/-- Layered key (12 + 8 + 8), 13 FORS trees of height 11: 78,380,000 signatures. -/
+theorem compact_h28_layered_k13 : Secure127 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 13) (a := 11) (N := 78_380_000)) :=
+  LifetimesCompact.h28_layered_k13_bits
+/-- Layered key (12 + 8 + 8), 15 FORS trees of height 11: 543,300,000 signatures. -/
+theorem compact_h28_layered_k15 : Secure127 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 15) (a := 11) (N := 543_300_000)) :=
+  LifetimesCompact.h28_layered_k15_bits
+/-- Layered key (12 + 8 + 8), 17 FORS trees of height 11: 1,648,000,000 signatures. -/
+theorem compact_h28_layered_k17 : Secure127 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 17) (a := 11) (N := 1_648_000_000)) :=
+  LifetimesCompact.h28_layered_k17_bits
+/-- Layered key (12 + 8 + 8), 21 FORS trees of height 11: 6,122,000,000 signatures. -/
+theorem compact_h28_layered_k21 : Secure127 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 21) (a := 11) (N := 6_122_000_000)) :=
+  LifetimesCompact.h28_layered_k21_bits
+
+/-- The 20 configurations of the compact parameter set. -/
+def compactConfigurations : List Params := [
+  .compactPruned 22 22 13 13 21_550_000, .compactPruned 22 20 13 13 6_274_000,
+  .compactPruned 22 12 13 13 39_830, .compactPruned 24 24 13 13 86_380_000,
+  .compactPruned 24 20 13 13 7_404_000, .compactPruned 24 12 13 13 47_120,
+  .compactPruned 26 26 13 13 345_500_000, .compactPruned 26 20 13 13 8_626_000,
+  .compactPruned 26 12 13 13 55_120, .compactLayered 26 3 8 13 11 17_950_000,
+  .compactPruned 28 28 13 13 1_382_000_000, .compactPruned 28 20 13 13 9_997_000,
+  .compactPruned 28 12 13 13 64_190, .compactPruned 28 28 16 13 7_116_000_000,
+  .compactPruned 28 20 16 13 41_810_000, .compactPruned 28 12 16 13 179_200,
+  .compactLayered 28 3 8 13 11 78_380_000, .compactLayered 28 3 8 15 11 543_300_000,
+  .compactLayered 28 3 8 17 11 1_648_000_000, .compactLayered 28 3 8 21 11 6_122_000_000]
+
+/-- **127-bit security of every compact configuration.** -/
+theorem requestedSecurityCompact : ∀ P ∈ compactConfigurations, Secure127 P := by
+  simp only [compactConfigurations, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
+    implies_true, and_true]
+  exact ⟨compact_h22_full_k13, compact_h22_pruned20_k13, compact_h22_pruned12_k13, compact_h24_full_k13,
+    compact_h24_pruned20_k13, compact_h24_pruned12_k13, compact_h26_full_k13, compact_h26_pruned20_k13,
+    compact_h26_pruned12_k13, compact_h26_layered_k13, compact_h28_full_k13, compact_h28_pruned20_k13,
+    compact_h28_pruned12_k13, compact_h28_full_k16, compact_h28_pruned20_k16, compact_h28_pruned12_k16,
+    compact_h28_layered_k13, compact_h28_layered_k15, compact_h28_layered_k17, compact_h28_layered_k21⟩
+
 /-- `Secure127` is the target `SecurityBits P 127` of `Statement.lean`, spelled out. -/
 theorem secure127_iff (P : Params) : Secure127 P ↔ SecurityBits P 127 := Iff.rfl
 
@@ -385,5 +489,104 @@ theorem requestedSecurity100 : ∀ P ∈ configurations100, Secure100 P := by
     h24_layered_k19_100, h26_full_100, h26_pruned20_100, h26_pruned14_100, h26_pruned13_100,
     h26_pruned12_100, h26_pruned10_100, h26_pruned8_100, h26_layered_100, h28_full_100, h28_pruned20_100,
     h28_pruned14_100, h28_pruned13_100, h28_pruned12_100, h28_pruned10_100, h28_pruned8_100, h28_layered_100⟩
+
+/-! # The compact parameter set, 100 bits -/
+
+/-! ## Compact, h = 22, 100 bits -/
+
+/-- Full key, 13 FORS trees of height 13: 144,000,000 signatures. -/
+theorem compact_h22_full_k13_100 : Secure100 (.compactPruned (h := 22) (b := 22) (k := 13) (a := 13) (N := 144_000_000)) :=
+  LifetimesCompact.h22_full_k13_bits100
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 40,650,000 signatures. -/
+theorem compact_h22_pruned20_k13_100 : Secure100 (.compactPruned (h := 22) (b := 20) (k := 13) (a := 13) (N := 40_650_000)) :=
+  LifetimesCompact.h22_pruned20_k13_bits100
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 254,700 signatures. -/
+theorem compact_h22_pruned12_k13_100 : Secure100 (.compactPruned (h := 22) (b := 12) (k := 13) (a := 13) (N := 254_700)) :=
+  LifetimesCompact.h22_pruned12_k13_bits100
+
+/-! ## Compact, h = 24, 100 bits -/
+
+/-- Full key, 13 FORS trees of height 13: 576,200,000 signatures. -/
+theorem compact_h24_full_k13_100 : Secure100 (.compactPruned (h := 24) (b := 24) (k := 13) (a := 13) (N := 576_200_000)) :=
+  LifetimesCompact.h24_full_k13_bits100
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 45,830,000 signatures. -/
+theorem compact_h24_pruned20_k13_100 : Secure100 (.compactPruned (h := 24) (b := 20) (k := 13) (a := 13) (N := 45_830_000)) :=
+  LifetimesCompact.h24_pruned20_k13_bits100
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 286,000 signatures. -/
+theorem compact_h24_pruned12_k13_100 : Secure100 (.compactPruned (h := 24) (b := 12) (k := 13) (a := 13) (N := 286_000)) :=
+  LifetimesCompact.h24_pruned12_k13_bits100
+
+/-! ## Compact, h = 26 (layered: 10 + 8 + 8), 100 bits -/
+
+/-- Full key, 13 FORS trees of height 13: 2,305,000,000 signatures. -/
+theorem compact_h26_full_k13_100 : Secure100 (.compactPruned (h := 26) (b := 26) (k := 13) (a := 13) (N := 2_305_000_000)) :=
+  LifetimesCompact.h26_full_k13_bits100
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 51,600,000 signatures. -/
+theorem compact_h26_pruned20_k13_100 : Secure100 (.compactPruned (h := 26) (b := 20) (k := 13) (a := 13) (N := 51_600_000)) :=
+  LifetimesCompact.h26_pruned20_k13_bits100
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 320,800 signatures. -/
+theorem compact_h26_pruned12_k13_100 : Secure100 (.compactPruned (h := 26) (b := 12) (k := 13) (a := 13) (N := 320_800)) :=
+  LifetimesCompact.h26_pruned12_k13_bits100
+/-- Layered key (10 + 8 + 8), 13 FORS trees of height 11: 389,100,000 signatures. -/
+theorem compact_h26_layered_k13_100 : Secure100 (.compactLayered (h := 26) (d := 3) (ℓ := 8) (k := 13) (a := 11) (N := 389_100_000)) :=
+  LifetimesCompact.h26_layered_k13_bits100
+
+/-! ## Compact, h = 28 (layered: 12 + 8 + 8), 100 bits -/
+
+/-- Full key, 13 FORS trees of height 13: 9,220,000,000 signatures. -/
+theorem compact_h28_full_k13_100 : Secure100 (.compactPruned (h := 28) (b := 28) (k := 13) (a := 13) (N := 9_220_000_000)) :=
+  LifetimesCompact.h28_full_k13_bits100
+/-- Pruned key, kept subtree of height 20, 13 FORS trees of height 13: 58,040,000 signatures. -/
+theorem compact_h28_pruned20_k13_100 : Secure100 (.compactPruned (h := 28) (b := 20) (k := 13) (a := 13) (N := 58_040_000)) :=
+  LifetimesCompact.h28_pruned20_k13_bits100
+/-- Pruned key, kept subtree of height 12, 13 FORS trees of height 13: 359,600 signatures. -/
+theorem compact_h28_pruned12_k13_100 : Secure100 (.compactPruned (h := 28) (b := 12) (k := 13) (a := 13) (N := 359_600)) :=
+  LifetimesCompact.h28_pruned12_k13_bits100
+/-- Full key, 16 FORS trees of height 13: 27,180,000,000 signatures. -/
+theorem compact_h28_full_k16_100 : Secure100 (.compactPruned (h := 28) (b := 28) (k := 16) (a := 13) (N := 27_180_000_000)) :=
+  LifetimesCompact.h28_full_k16_bits100
+/-- Pruned key, kept subtree of height 20, 16 FORS trees of height 13: 122,700,000 signatures. -/
+theorem compact_h28_pruned20_k16_100 : Secure100 (.compactPruned (h := 28) (b := 20) (k := 16) (a := 13) (N := 122_700_000)) :=
+  LifetimesCompact.h28_pruned20_k16_bits100
+/-- Pruned key, kept subtree of height 12, 16 FORS trees of height 13: 499,400 signatures. -/
+theorem compact_h28_pruned12_k16_100 : Secure100 (.compactPruned (h := 28) (b := 12) (k := 16) (a := 13) (N := 499_400)) :=
+  LifetimesCompact.h28_pruned12_k16_bits100
+/-- Layered key (12 + 8 + 8), 13 FORS trees of height 11: 1,556,000,000 signatures. -/
+theorem compact_h28_layered_k13_100 : Secure100 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 13) (a := 11) (N := 1_556_000_000)) :=
+  LifetimesCompact.h28_layered_k13_bits100
+/-- Layered key (12 + 8 + 8), 15 FORS trees of height 11: 3,956,000,000 signatures. -/
+theorem compact_h28_layered_k15_100 : Secure100 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 15) (a := 11) (N := 3_956_000_000)) :=
+  LifetimesCompact.h28_layered_k15_bits100
+/-- Layered key (12 + 8 + 8), 17 FORS trees of height 11: 7,589,000,000 signatures. -/
+theorem compact_h28_layered_k17_100 : Secure100 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 17) (a := 11) (N := 7_589_000_000)) :=
+  LifetimesCompact.h28_layered_k17_bits100
+/-- Layered key (12 + 8 + 8), 21 FORS trees of height 11: 18,250,000,000 signatures. -/
+theorem compact_h28_layered_k21_100 : Secure100 (.compactLayered (h := 28) (d := 3) (ℓ := 8) (k := 21) (a := 11) (N := 18_250_000_000)) :=
+  LifetimesCompact.h28_layered_k21_bits100
+
+/-- The 20 configurations of the compact parameter set, at their limits at 100 bits. -/
+def compactConfigurations100 : List Params := [
+  .compactPruned 22 22 13 13 144_000_000, .compactPruned 22 20 13 13 40_650_000,
+  .compactPruned 22 12 13 13 254_700, .compactPruned 24 24 13 13 576_200_000,
+  .compactPruned 24 20 13 13 45_830_000, .compactPruned 24 12 13 13 286_000,
+  .compactPruned 26 26 13 13 2_305_000_000, .compactPruned 26 20 13 13 51_600_000,
+  .compactPruned 26 12 13 13 320_800, .compactLayered 26 3 8 13 11 389_100_000,
+  .compactPruned 28 28 13 13 9_220_000_000, .compactPruned 28 20 13 13 58_040_000,
+  .compactPruned 28 12 13 13 359_600, .compactPruned 28 28 16 13 27_180_000_000,
+  .compactPruned 28 20 16 13 122_700_000, .compactPruned 28 12 16 13 499_400,
+  .compactLayered 28 3 8 13 11 1_556_000_000, .compactLayered 28 3 8 15 11 3_956_000_000,
+  .compactLayered 28 3 8 17 11 7_589_000_000, .compactLayered 28 3 8 21 11 18_250_000_000]
+
+/-- **100-bit security of every compact configuration.** -/
+theorem requestedSecurityCompact100 : ∀ P ∈ compactConfigurations100, Secure100 P := by
+  simp only [compactConfigurations100, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
+    implies_true, and_true]
+  exact ⟨compact_h22_full_k13_100, compact_h22_pruned20_k13_100, compact_h22_pruned12_k13_100,
+    compact_h24_full_k13_100, compact_h24_pruned20_k13_100, compact_h24_pruned12_k13_100,
+    compact_h26_full_k13_100, compact_h26_pruned20_k13_100, compact_h26_pruned12_k13_100,
+    compact_h26_layered_k13_100, compact_h28_full_k13_100, compact_h28_pruned20_k13_100,
+    compact_h28_pruned12_k13_100, compact_h28_full_k16_100, compact_h28_pruned20_k16_100,
+    compact_h28_pruned12_k16_100, compact_h28_layered_k13_100, compact_h28_layered_k15_100,
+    compact_h28_layered_k17_100, compact_h28_layered_k21_100⟩
 
 end FORS

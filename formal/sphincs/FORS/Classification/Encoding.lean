@@ -1,7 +1,8 @@
 import FORS.Scheme.Code
 
 /-! Candidate WOTS+C encoding classification and exact small-neighborhood bounds.
-Adapted from leanVM b7a107256; the candidate uses 64 two-bit digits without padding. -/
+Adapted from leanVM b7a107256; the candidate uses `v` digits of `w` bits without padding (64 two-bit
+digits, or 32 four-bit digits for the compact code). -/
 
 namespace FORS.Security.EncodingCode
 
@@ -136,13 +137,15 @@ theorem allUnitNeighbors_card_le (reference : Encoding) : (allUnitNeighbors refe
 
 /-! ### Values, for the closing arithmetic only -/
 
-theorem unitNeighborBound_eq : unitNeighborBound = 63 := by
+theorem unitNeighborBound_le : unitNeighborBound ≤ 63 := by
+  have := numChains_le
   rw [unitNeighborBound]
-  rfl
+  omega
 
-theorem neighborBound_eq : neighborBound = 4032 := by
+theorem neighborBound_le : neighborBound ≤ 4032 := by
+  have h := numChains_le
   rw [neighborBound]
-  rfl
+  exact Nat.mul_le_mul h (show numChains - 1 ≤ 63 by omega)
 
 /-- The chain steps an adversary must invert to turn `reference` into `candidate`. -/
 def backwardWeight (reference candidate : Encoding) : Nat :=
@@ -208,22 +211,29 @@ theorem valid_encoding_classification {reference candidate : Encoding} (hreferen
   · exact Or.inr (Or.inl (unitNeighbor_of_backwardWeight_one hreference hcandidate hone))
   exact Or.inr (Or.inr (backwardWeight_two_witness (by omega)))
 
-/-- All 128 digest bits occur in the candidate's 64 two-bit digits: the offsets `2 digitSlot i` are
-the 64 even offsets, the digits of a byte most significant first. -/
+/-- All 128 digest bits occur in the candidate's `v` digits of `w` bits: the offsets
+`w digitSlot i` are the `v` multiples of `w`, the digits of a byte most significant first. -/
 theorem digestEncoding_injective : Function.Injective digestEncoding := by
   intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
   have hbound : bit < 128 := hbit
-  let index : ChainIndex := ⟨4 * (bit / 2 / 4) + 3 - bit / 2 % 4, by change _ < 64; omega⟩
-  have hdigit : left.extractLsb' (digitOffset index) 2 = right.extractLsb' (digitOffset index) 2 := by
+  have hw : 0 < winternitzBits := by rcases Params.code with ⟨h, -, -⟩ | ⟨h, -, -⟩ <;> omega
+  have hslot : bit / winternitzBits < numChains := by
+    rw [Nat.div_lt_iff_lt_mul hw, numChains_mul_winternitzBits]
+    exact hbound
+  let index : ChainIndex :=
+    ⟨Completeness.digitSlot (bit / winternitzBits), Completeness.digitSlot_lt hslot⟩
+  have hdigit : left.extractLsb' (digitOffset index) winternitzBits
+      = right.extractLsb' (digitOffset index) winternitzBits := by
     apply BitVec.eq_of_toNat_eq
     exact congrArg Fin.val (congrFun hencoding index)
-  have hbits := congrArg (fun digit : BitVec 2 => digit.getLsbD (bit % 2)) hdigit
-  have hmod : bit % 2 < 2 := by omega
-  have hoffset : digitOffset index + bit % 2 = bit := by
-    simp only [digitOffset, index, winternitzBits]
-    omega
+  have hbits := congrArg
+    (fun digit : BitVec winternitzBits => digit.getLsbD (bit % winternitzBits)) hdigit
+  have hmod : bit % winternitzBits < winternitzBits := Nat.mod_lt _ hw
+  have hoffset : digitOffset index + bit % winternitzBits = bit := by
+    rw [Completeness.digitOffset_eq, Completeness.digitSlot_digitSlot]
+    exact Nat.div_add_mod bit winternitzBits
   simpa only [BitVec.getLsbD_extractLsb', hmod, decide_true, Bool.true_and,
     hoffset] using hbits
 
@@ -254,7 +264,7 @@ theorem mem_decodingDigests {words : Finset Encoding} {digest : Digest} :
 
 theorem decodingDigests_card_le (words : Finset Encoding) :
     (decodingDigests words).card ≤ words.card := by
-  apply Finset.card_le_card_of_injOn (fun digest => (decodeDigest digest).getD (fun _ => ⟨0, by decide⟩))
+  apply Finset.card_le_card_of_injOn (fun digest => (decodeDigest digest).getD (fun _ => ⟨0, Nat.two_pow_pos _⟩))
   · intro digest hd
     obtain ⟨word, hw, hdecode⟩ := mem_decodingDigests.mp hd
     simpa only [hdecode, Option.getD_some, Finset.mem_coe] using hw

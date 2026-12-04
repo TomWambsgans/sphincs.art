@@ -3,12 +3,14 @@
 `FORS.requestedSecurity` ([Main.lean](FORS/Main.lean)) proves 127 bits of SUF-CMA security for `Seeded.sign` in
 each configuration of [README.md](README.md), and `FORS.requestedSecurity100` 100 bits at larger limits (step 7). This file documents the route. Everything below holds
 for every `Params` (height `h ≤ 28`, `d` layers, kept subtree height `b`, FORS of `k` trees of height `a`,
-signature limit `N`); only the last step, the certificates, is numeric.
+signature limit `N`, and either WOTS+C code: 64 chains of length 4 or the compact 32 chains of length 16);
+only the last step, the certificates, is numeric.
 
 Units: S = 2^128 digests, a budget of q hash queries is x = q/S, and the target is q/2^127 = 2x.
 The layers below the top have height ℓ = `lowerHeight` ≥ 6 (7, 8, 9 for the layered keys of
 h = 24, 26, 28). The top layer has height t = h − ℓ(d − 1) and keeps a subtree of height k = b − ℓ(d − 1) (k = t for a
-layered key, k = b for a pruned one). K = 226·2^k + 2(t − k) + 1 is the key-generation cost in hash calls
+layered key, k = b for a pruned one). K = c·2^k + 2(t − k) + 1 is the key-generation cost in hash calls, with c = 226 hash calls per one-time
+leaf and its node (498 for the compact code, `Prefix.leafCost`)
 (`keygenCost`, `Prefix.keygenHashCost`, `Prefix.hashCalls_keygenFromSeed`) and q' = q − K. The
 landing probability of a digest is p = 2^-(h−b).
 
@@ -152,7 +154,9 @@ directory each:
    - **Linear potential** ([SmallBudget/Linear](FORS/SmallBudget/Linear), from
      [Potential](FORS/SmallBudget/Linear/Potential.lean) to
      [ForsSteps](FORS/SmallBudget/Linear/ForsSteps.lean)): charges ρ/2^128 per query, with
-     ρ = max(3/2, 2 − 1/(1 + 4032x), 1 + 66x). It pays first-order hits, WOTS events, unrecorded and
+     ρ = max(3/2, 2 − 1/(1 + 4032x), 1 + 66x) (a codeword has at most 63 unit neighbours at one chain and
+     4032 = 64 · 63 in all, under 64 chains as under the 32 of the compact code:
+     `EncodingCode.unitNeighborBound_le`, `neighborBound_le`). It pays first-order hits, WOTS events, unrecorded and
      paired contacts and correct guesses, passes ρ/2^128 per digest query to the cover potential and
      leaves (ρ − 1 − x)/2^128 per FORS leaf query (`smallRoute_potentialF`). A FORS leaf query whose
      written coordinate is still unexposed is latent: it becomes a contact with chance 2^-128 when that

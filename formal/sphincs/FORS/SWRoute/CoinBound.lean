@@ -3,7 +3,7 @@ import FORS.SWRoute.ContactGood
 /-! **The coin of the contact potential at the start fits `coinSW`.** With the cell threshold
 `T ≥ (3/2) · revRate · q'` and `T ≥ 2^12`, and `revRate ≤ 2^-31` (`31 ≤ b + a`), the coin forecast
 `coinPotK T q'` is at most `x²/2^30 + x/2^100` (`x = q'/2^128`) once `T ≤ (3/2) revRate q' + 4097`, and the
-coin cap at the start is at most `2^-180`: there are at most `2^46` cells, and
+coin cap at the start is at most `2^-180`: there are at most `2^47` cells, and
 `(1 + revRate/2)^q' (2/3)^T ≤ (e^{1/3} · 2/3)^T ≤ (14/15)^4096 ≤ 2^-372`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -35,17 +35,17 @@ theorem revRate_eq : revRate = ENNReal.ofReal (1 / (2 ^ subtreeHeight * 2 ^ fors
   push_cast
   rfl
 
-theorem card_cell_le : Fintype.card Cell ≤ 2 ^ 46 := by
+theorem card_cell_le : Fintype.card Cell ≤ 2 ^ 47 := by
   have h1 : Fintype.card Index = 2 ^ totalHeight := by simp [Index]
   have h2 : Fintype.card FTree = forsTrees := by simp [FTree]
   have h3 : Fintype.card FLeaf = 2 ^ forsHeight := by simp [FLeaf]
   rw [show Fintype.card Cell = Fintype.card Index * (Fintype.card FTree * Fintype.card FLeaf) from by
     simp [Cell, Fintype.card_prod], h1, h2, h3]
   have ht : 2 ^ totalHeight ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) Params.totalHeight_le
-  have hk : forsTrees ≤ 64 := Params.forsTrees_le
-  have ha : 2 ^ forsHeight ≤ 2 ^ 12 := Nat.pow_le_pow_right (by norm_num) Params.forsHeight_le
-  calc 2 ^ totalHeight * (forsTrees * 2 ^ forsHeight) ≤ 2 ^ 28 * (64 * 2 ^ 12) := by gcongr
-    _ = 2 ^ 46 := by norm_num
+  have hk : forsTrees ≤ 64 := forsTrees_le_64
+  have ha : 2 ^ forsHeight ≤ 2 ^ 13 := Nat.pow_le_pow_right (by norm_num) Params.forsHeight_le
+  calc 2 ^ totalHeight * (forsTrees * 2 ^ forsHeight) ≤ 2 ^ 28 * (64 * 2 ^ 13) := by gcongr
+    _ = 2 ^ 47 := by norm_num
 
 /-- `e^{1/3} ≤ 7/5`. -/
 theorem exp_third_le : Real.exp (1 / 3) ≤ 7 / 5 := by
@@ -97,15 +97,15 @@ theorem capC_start_le (parameter : PublicParameter) (data : PublicData) (initial
   unfold capC
   simp only [hterm, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   calc (Fintype.card Cell : ℝ≥0∞) * ENNReal.ofReal ((1 + r / 2) ^ q * (2 / 3) ^ T)
-      ≤ (2 ^ 46 : ℝ≥0∞) * ENNReal.ofReal ((1 / 2) ^ 372) := by
+      ≤ (2 ^ 47 : ℝ≥0∞) * ENNReal.ofReal ((1 / 2) ^ 372) := by
         gcongr
         exact_mod_cast card_cell_le
-    _ = ENNReal.ofReal (2 ^ 46 * (1 / 2) ^ 372) := by
-        rw [ENNReal.ofReal_mul (by norm_num), show ENNReal.ofReal ((2 : ℝ) ^ 46) = (2 : ℝ≥0∞) ^ 46 from by
+    _ = ENNReal.ofReal (2 ^ 47 * (1 / 2) ^ 372) := by
+        rw [ENNReal.ofReal_mul (by norm_num), show ENNReal.ofReal ((2 : ℝ) ^ 47) = (2 : ℝ≥0∞) ^ 47 from by
           rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]]
     _ ≤ ENNReal.ofReal (1 / 2 ^ 180) := by
         apply ENNReal.ofReal_le_ofReal
-        rw [one_div_pow, mul_one_div, show (2 : ℝ) ^ 372 = 2 ^ 46 * 2 ^ 326 by rw [← pow_add],
+        rw [one_div_pow, mul_one_div, show (2 : ℝ) ^ 372 = 2 ^ 47 * 2 ^ 325 by rw [← pow_add],
           div_mul_eq_div_div, div_self (by positivity)]
         exact one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
 

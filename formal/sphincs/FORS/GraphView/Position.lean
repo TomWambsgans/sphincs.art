@@ -44,8 +44,8 @@ theorem hashFields_injective {left right : HashDomain} (hl : HashDomain.InRange 
   case chain.chain =>
     obtain ⟨rfl, rfl, hleaf, hchain, hstep⟩ := treeFields_inj heq
     cases leaf_ofNat_injective hleaf
-    cases fin_of_ofNat_eq (by decide) hchain
-    cases fin_of_ofNat_eq (by decide) hstep
+    cases fin_of_ofNat_eq (numChains_le.trans (by decide)) hchain
+    cases fin_of_ofNat_eq ((Nat.sub_le _ _).trans (chainLength_le.trans (by decide))) hstep
     rfl
   case leaf.leaf | encoding.encoding =>
     obtain ⟨rfl, rfl, hleaf, -, -⟩ := treeFields_inj heq
@@ -149,7 +149,7 @@ theorem domain_injective {p q : Position} (h : p.domain = q.domain) : p = q := b
   all_goals simp_all [Fin.ext_iff]
 
 /-- The last chain step, the one whose answer is the chain's endpoint. -/
-def lastChainStep : ChainStep := ⟨chainLength - 2, by have := (show 2 ≤ chainLength by decide); omega⟩
+def lastChainStep : ChainStep := ⟨chainLength - 2, by have := two_le_chainLength; omega⟩
 
 /-- The root of tree `κ` of an instance. -/
 def froot (index : Index) (κ : FTree) : Position :=
@@ -209,7 +209,7 @@ theorem depth_lt_of_mem_children {c d : Position} (hmem : c ∈ d.children) :
       simp only [children, List.mem_ofFn] at hmem
       obtain ⟨chainIdx, hmem⟩ := hmem
       subst hmem
-      have := (show 2 ≤ chainLength by decide)
+      have := two_le_chainLength
       simp only [depth, lastChainStep]
       omega
   | node lay tree level nodeIdx =>

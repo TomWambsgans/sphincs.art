@@ -16,7 +16,10 @@ layers (`numLayers`) whose layers below the top share one height `ℓ ≥ 6` (`l
 layer has the rest, all built (`b = h`). Layers are numbered from the top (`topLayer = 0`); addresses
 count them from the bottom (`layerAddress`).
 
-Every leaf of a layer is a WOTS+C key: 64 chains of 4 positions and target sum 128 (`targetSum`). A
+Every leaf of a layer is a WOTS+C key: 64 chains of 4 positions and target sum 128 (`numChains`,
+`chainLength`, `targetSum`; the compact code of `Params.compactPruned` and `Params.compactLayered` has 32
+chains of 16 positions and target sum 301, read as `base_2b(d, 4, 32)`, and what follows gives the
+figures of the 64 chains). A
 key signs a 16-byte message: the FORS key at the bottom layer, the root of the tree below at a layer
 above (`rootPayload`). The encoding hashes `P || ADRS(WOTS_ENC) || message || BE32(counter)`
 (`Concrete.encode`) and reads the 16-byte output `d` as FIPS 205's `base_2b(d, 2, 64)`, most

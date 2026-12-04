@@ -125,10 +125,10 @@ def secretDomain (position : SecretPosition) : KeygenDomain :=
 
 /-- Chain `2t` of a one-time key. -/
 def evenChain (pair : ChainPair) : ChainIndex :=
-  ⟨2 * pair.val, by have := pair.isLt; simp only [numChains]; omega⟩
+  ⟨2 * pair.val, by have := pair.isLt; have := numChains_even; omega⟩
 /-- Chain `2t + 1` of a one-time key. -/
 def oddChain (pair : ChainPair) : ChainIndex :=
-  ⟨2 * pair.val + 1, by have := pair.isLt; simp only [numChains]; omega⟩
+  ⟨2 * pair.val + 1, by have := pair.isLt; have := numChains_even; omega⟩
 
 theorem chainPair_evenChain (pair : ChainPair) : chainPair (evenChain pair) = pair := by
   apply Fin.ext; simp only [chainPair, evenChain]; omega

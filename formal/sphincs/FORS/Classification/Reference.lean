@@ -17,9 +17,15 @@ set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 10000
 attribute [local irreducible] firstEncoding encodingAttemptLimit Seeded.forsKey
 
-def dummyWord : Encoding := fun _ => ⟨2, by decide⟩
+/-- The code is not empty (`two_pow_le_codeCount`). -/
+theorem exists_valid : ∃ word : Encoding, TargetSum.Valid word := by
+  have hpos : 0 < codeCount targetSum := lt_of_lt_of_le (Nat.two_pow_pos 114) two_pow_le_codeCount
+  obtain ⟨word, hword⟩ := Finset.card_pos.mp hpos
+  exact ⟨word, (Finset.mem_filter.mp hword).2⟩
 
-theorem dummyWord_valid : TargetSum.Valid dummyWord := by decide
+noncomputable def dummyWord : Encoding := exists_valid.choose
+
+theorem dummyWord_valid : TargetSum.Valid dummyWord := exists_valid.choose_spec
 
 variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
   (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (referenceMessage : HashInput)

@@ -7,7 +7,7 @@ import FORS.Reduction.EagerOracle
 
 Under a uniform table `T` of short inputs and one public parameter `P`, two independent uniform
 tables of secrets `v` and `w` give the same root of the top layer with probability at most
-`(h_top + 5) / 2^128` (`probEvent_root_collision`).
+`(h_top + 2^w + 1) / 2^128` (`probEvent_root_collision`), `2^w` the length of a chain.
 
 The argument follows one path of the tree. Two equal values at a node either come from two
 different inputs at that node's address, which collide in 16 bytes (`2^-128`: the two inputs are
@@ -106,8 +106,8 @@ the two tables of outputs, collide in 16 bytes, while different, with probabilit
 `2^-128`. -/
 theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
     (left right : Eager.Table → Outputs → Outputs → HashInput)
-    (hleft : ∀ table v w, (left table v w).length ≤ 1024)
-    (hright : ∀ table v w, (right table v w).length ≤ 1024)
+    (hleft : ∀ table v w, (left table v w).length ≤ 16 * numChains)
+    (hright : ∀ table v w, (right table v w).length ≤ 16 * numChains)
     (hleftDep : ∀ v w table table', (∀ input, ¬AtDomain parameter domain input →
       table input = table' input) → left table v w = left table' v w)
     (hrightDep : ∀ v w table table', (∀ input, ¬AtDomain parameter domain input →
@@ -119,7 +119,7 @@ theorem probEvent_fresh (parameter : PublicParameter) (domain : HashDomain)
           truncateHash (answersOf x.1
             (tweakableHashInput parameter domain (right x.1 x.2.1 x.2.2))) | sample] ≤
       (2 ^ 128 : ℝ≥0∞)⁻¹ := by
-  have hshort : ∀ payload : HashInput, payload.length ≤ 1024 →
+  have hshort : ∀ payload : HashInput, payload.length ≤ 16 * numChains →
       IsShort (tweakableHashInput parameter domain payload) := by
     intro payload hlen
     simp only [IsShort, bound, tweakableHashInput_length]
@@ -210,18 +210,10 @@ theorem nodePayload_inj {a b a' b' : Digest} (h : nodePayload a b = nodePayload 
   obtain ⟨h1, h2⟩ := List.append_inj h (by simp [bytesLE_length])
   exact ⟨bytesLE_injective h1, bytesLE_injective h2⟩
 
-theorem leafPayload_cons (f : ChainIndex → Digest) :
-    leafPayload f = bytesLE 16 (f ⟨0, by decide⟩) ++
-      (List.ofFn fun i : Fin 63 => f (Fin.succ i)).flatMap (bytesLE 16) := by
-  unfold leafPayload
-  change (List.ofFn (n := 63 + 1) f).flatMap (bytesLE 16) = _
-  rw [List.ofFn_succ]
-  rfl
-
 theorem leafPayload_head {e e' : ChainIndex → Digest} (h : leafPayload e = leafPayload e') :
-    e ⟨0, by decide⟩ = e' ⟨0, by decide⟩ := by
-  rw [leafPayload_cons, leafPayload_cons] at h
-  exact bytesLE_injective (List.append_inj h (by simp [bytesLE_length])).1
+    e ⟨0, numChains_pos⟩ = e' ⟨0, numChains_pos⟩ :=
+  congrFun (flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16)
+    (fun _ _ => bytesLE_injective) h) _
 
 /-! ### What a value reads -/
 
@@ -268,7 +260,7 @@ theorem chain_ne_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chai
   simp only [hashDomainFields, fields_word3] at this
   have hs : step.val < chainLength - 1 := step.isLt
   have hs' : step'.val < chainLength - 1 := step'.isLt
-  have hlen : chainLength - 1 < 2 ^ 32 := by decide
+  have hlen : chainLength - 1 < 2 ^ 32 := by have := chainLength_le; omega
   exact h (Fin.ext (ofNat_inj_of_lt' (by omega) (by omega) this))
 
 theorem node_ne_node (lay lay' : Layer) (tree tree' : TreeIndex) (level level' nodeIdx nodeIdx' : Nat)
@@ -413,8 +405,9 @@ theorem probEvent_chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (cha
         · exact Or.inl hfresh
         · exact Or.inr (bytesLE_injective hpayload)
       · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => value table v)
-          (fun table _ w => value table w) (fun _ _ _ => by simp [value, bytesLE_length])
-          (fun _ _ _ => by simp [value, bytesLE_length])
+          (fun table _ w => value table w)
+          (fun _ _ _ => by have := numChains_ge; simp only [value, bytesLE_length]; omega)
+          (fun _ _ _ => by have := numChains_ge; simp only [value, bytesLE_length]; omega)
           (fun v _ table table' h => hdep v table table' h)
           (fun _ w table table' h => hdep w table table' h)) (ih (by omega))) (le_of_eq ?_)
         push_cast
@@ -425,8 +418,8 @@ theorem probEvent_leaf (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         leafVal (answersOf x.1) parameter lay tree leaf (secretsOfOutputs x.2.1) =
           leafVal (answersOf x.1) parameter lay tree leaf (secretsOfOutputs x.2.2) | sample] ≤
-      ((5 : ℕ) : ℝ≥0∞) * eps := by
-  let chainIdx : ChainIndex := ⟨0, by decide⟩
+      ((chainLength + 1 : ℕ) : ℝ≥0∞) * eps := by
+  let chainIdx : ChainIndex := ⟨0, numChains_pos⟩
   let ends : Eager.Table → Outputs → ChainIndex → Digest := fun table v c =>
     chainVal (answersOf table) parameter lay tree leaf c 0 (chainLength - 1)
       (hashHalf c.val (secretsOfOutputs v (.ots lay tree leaf (chainPair c))))
@@ -455,9 +448,8 @@ theorem probEvent_leaf (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
       (fun v _ table table' h => hdep v table table' h)
       (fun _ w table table' h => hdep w table table' h))
       (probEvent_chain lay tree leaf chainIdx parameter (chainLength - 1) le_rfl)) (le_of_eq ?_)
-    have h4 : ((chainLength - 1 + 1 : ℕ) : ℝ≥0∞) = 4 := by
-      norm_num [chainLength, winternitzBits]
-    rw [h4]
+    have hlength : chainLength - 1 + 1 = chainLength := by have := two_le_chainLength; omega
+    rw [hlength]
     push_cast
     ring
 
@@ -466,7 +458,7 @@ theorem probEvent_node (lay : Layer) (tree : TreeIndex) (parameter : PublicParam
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         nodeVal (answersOf x.1) parameter lay tree (secretsOfOutputs x.2.1) level nodeIdx =
           nodeVal (answersOf x.1) parameter lay tree (secretsOfOutputs x.2.2) level nodeIdx |
-        sample] ≤ ((level + 5 : ℕ) : ℝ≥0∞) * eps := by
+        sample] ≤ ((level + chainLength + 1 : ℕ) : ℝ≥0∞) * eps := by
   induction level generalizing nodeIdx with
   | zero => simpa [nodeVal] using probEvent_leaf lay tree (leafOfNat nodeIdx) parameter
   | succ level ih =>
@@ -497,8 +489,9 @@ theorem probEvent_node (lay : Layer) (tree : TreeIndex) (parameter : PublicParam
         · exact Or.inl hfresh
         · exact Or.inr (nodePayload_inj hpayload).1
       · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => payload table v)
-          (fun table _ w => payload table w) (fun _ _ _ => by simp [payload, nodePayload_length])
-          (fun _ _ _ => by simp [payload, nodePayload_length])
+          (fun table _ w => payload table w)
+          (fun _ _ _ => by have := numChains_ge; simp only [payload, nodePayload_length]; omega)
+          (fun _ _ _ => by have := numChains_ge; simp only [payload, nodePayload_length]; omega)
           (fun v _ table table' h => hdep v table table' h)
           (fun _ w table table' h => hdep w table table' h))
           (ih (by omega) (2 * nodeIdx))) (le_of_eq ?_)
@@ -524,7 +517,7 @@ theorem probEvent_root_collision (parameter : PublicParameter) :
     Pr[fun x : Eager.Table × Outputs × Outputs =>
         rootVal (answersOf x.1) parameter (secretsOfOutputs x.2.1) =
           rootVal (answersOf x.1) parameter (secretsOfOutputs x.2.2) | sample] ≤
-      ((maxLayerHeight + 5 : ℕ) : ℝ≥0∞) * eps := by
+      ((maxLayerHeight + chainLength + 1 : ℕ) : ℝ≥0∞) * eps := by
   have hkept := keptHeight_top_le
   have hmax := maxLayerHeight_lt
   unfold rootVal
@@ -581,8 +574,10 @@ theorem probEvent_root_collision (parameter : PublicParameter) :
         · exact (nodePayload_inj hpayload).2
     · refine le_trans (add_le_add (probEvent_fresh parameter _ (fun table v _ => payload table v)
         (fun table _ w => payload table w)
-        (fun _ _ _ => by simp only [payload]; split <;> simp [nodePayload_length])
-        (fun _ _ _ => by simp only [payload]; split <;> simp [nodePayload_length])
+        (fun _ _ _ => by
+          have := numChains_ge; simp only [payload]; split <;> rw [nodePayload_length] <;> omega)
+        (fun _ _ _ => by
+          have := numChains_ge; simp only [payload]; split <;> rw [nodePayload_length] <;> omega)
         (fun v _ table table' h => hdep v table table' h)
         (fun _ w table table' h => hdep w table table' h)) (probEvent_base _)) ?_
       rw [← two_mul]

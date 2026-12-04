@@ -162,7 +162,9 @@ theorem cellKnown_last (parameter : PublicParameter) (lay : Layer) (tree : TreeI
   simp only [coordinateAtCell, Option.some.injEq] at h
   subst coordinate
   left
-  simp [Position.lastChainStep, chainLength, winternitzBits]
+  have := two_le_chainLength
+  simp only [Position.lastChainStep]
+  omega
 
 theorem cellKnown_fleaf (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf) :
     CellKnown parameter (.inr (.fleaf index κ leaf)) := by
