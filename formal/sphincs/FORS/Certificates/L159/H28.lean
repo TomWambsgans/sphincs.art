@@ -1,6 +1,8 @@
 import FORS.Certificates.L159.H28.B28k32
 import FORS.Certificates.L159.H28.B20k32
 import FORS.Certificates.L159.H28.B12k32
+import FORS.Certificates.L159.H28.Lk21
+import FORS.Certificates.L159.H28.Lk22
 import FORS.Certificates.L159.H28.Lk32
 
 /-! Certificates for the FORS lifetimes of the signer-friendly parameter set at 159 bits, total height 28

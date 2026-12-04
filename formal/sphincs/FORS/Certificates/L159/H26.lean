@@ -1,7 +1,6 @@
 import FORS.Certificates.L159.H26.B26k32
 import FORS.Certificates.L159.H26.B20k32
 import FORS.Certificates.L159.H26.B12k32
-import FORS.Certificates.L159.H26.Lk32
 
 /-! Certificates for the FORS lifetimes of the signer-friendly parameter set at 159 bits, total height 26
 (hash values of 20 bytes: digests of 160 bits; WOTS+C of 80 chains of length 4: key generation makes

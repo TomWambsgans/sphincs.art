@@ -189,7 +189,8 @@ SPLITS = {24: (10, 7, 7), 26: (10, 8, 8), 28: (10, 9, 9)}
 # q / 2^(D - 1). A set fixes the WOTS+C code, `chains` = v chains of length `clen` = w (v log2(w) = D), hence the hash
 # calls of key generation per leaf of the top tree, `leaf` = v / s + v (w - 1) + 2 (the chain starts, s = 32 // n per
 # derivation: two at n = 16, one above; the chain steps, the leaf hash and its tree node), and the layers of its
-# layered keys, `splits` (top layer first, by height). `vbound` is the chain bound v of the small-route checks (a
+# layered keys, `splits` (top layer first, by height; `layers` names those of the layered keys of a height that differ
+# from it, by (h, k, a): layers_of). `vbound` is the chain bound v of the small-route checks (a
 # codeword has at most v - 1 unit neighbours at one chain and v (v - 1) in all): 64 in the two sets at 127 bits, whose
 # checkers are written for it, the number of chains above. `signer`: 64 chains of length 4, the parameters every
 # command works at unless told otherwise; `compact`: 32 chains of length 16 (16 derivations, 480 chain steps). The
@@ -199,11 +200,12 @@ PSETS = {
     'compact': dict(level=127, family='compact', n=16, chains=32, clen=16, vbound=64, leaf=498,
                     splits={26: (10, 8, 8), 28: (12, 8, 8)}),
     'signer159': dict(level=159, family='signer', n=20, chains=80, clen=4, vbound=80, leaf=322,
-                      splits={24: (10, 7, 7), 26: (10, 8, 8), 28: (12, 8, 8)}),
+                      splits={24: (10, 7, 7), 28: (12, 8, 8)},
+                      layers={(28, 22, 10): (10, 6, 6, 6), (28, 21, 11): (10, 6, 6, 6)}),
     'compact159': dict(level=159, family='compact', n=20, chains=40, clen=16, vbound=40, leaf=642,
                        splits={26: (12, 7, 7), 28: (10, 6, 6, 6)}),
     'signer191': dict(level=191, family='signer', n=24, chains=96, clen=4, vbound=96, leaf=386,
-                      splits={24: (10, 7, 7), 28: (12, 8, 8)}),
+                      splits={24: (10, 7, 7), 28: (12, 8, 8)}, layers={(28, 27, 10): (10, 6, 6, 6)}),
     'compact191': dict(level=191, family='compact', n=24, chains=48, clen=16, vbound=48, leaf=770,
                        splits={26: (12, 7, 7), 28: (10, 6, 6, 6)}),
 }
@@ -234,12 +236,17 @@ def set_config(h, shape='pruned', b=None, k=24, a=10, pset='signer'):
     assert shape in ('pruned', 'layered') and pset in PSETS
     TOTAL, KQ, SHAPE, PSET = h, Fr(1, 2 ** h), shape, pset
     D, VC = 8 * PSETS[pset]['n'], PSETS[pset]['vbound']
-    LAYERED_TOP = PSETS[pset]['splits'][h][0] if shape == 'layered' else None
+    LAYERED_TOP = layers_of(pset, h, k, a)[0] if shape == 'layered' else None
     FK, FA = k, a
     P1, P2 = moment_tables(a)
 
+def layers_of(pset, h, k, a):
+    """the layers (top first) of the layered key of height h with FORS of k trees of height a in a parameter set:
+    those of the height (`splits`), unless the set names others for this FORS shape (`layers`)"""
+    return PSETS[pset].get('layers', {}).get((h, k, a)) or PSETS[pset]['splits'][h]
+
 def num_layers():
-    return len(PSETS[PSET]['splits'][TOTAL]) if SHAPE == 'layered' else 1
+    return len(layers_of(PSET, TOTAL, FK, FA)) if SHAPE == 'layered' else 1
 
 def kcredit(b):
     """Key generation, in hash calls: `leaf` per leaf of the kept subtree (32 + 64 * 3 + 2 = 226 for the signer-friendly
@@ -1126,18 +1133,27 @@ def cset(c):
     """the parameter set of a configuration (a key of PSETS)"""
     return c.get('set', 'signer')
 
-def splits_of(c): return PSETS[cset(c)]['splits'][c['h']]
+def splits_of(c): return layers_of(cset(c), c['h'], c['k'], c['a'])
+
+def same_trees(c):
+    """a layered key of a higher level whose set has another layered key of its height with as many FORS trees, of
+    another height: the tags and the theorem names of the two then end with the height of the trees"""
+    ps = cset(c)
+    return c['shape'] == 'layered' and level_of(ps) != 127 and \
+        sum(1 for (h, shape, _, k, _) in level_keys(ps) if (h, shape, k) == (c['h'], 'layered', c['k'])) > 1
 
 def tag_of(c):
     """The tag of a configuration in the Lean names and the module paths. Signer-friendly set: `h<h>_b<b>`, `h<h>_L`,
     `h<h>_Lk<k>` (a layered key with lighter FORS). Compact set, where a height and a shape come with several
     numbers of FORS trees: `c<h>_b<b>k<k>`, `c<h>_Lk<k>` (the trees are 13 high in a pruned key, 11 in a layered
     one: check_tags). The sets of the higher levels: `s<n>h<h>_b<b>k<k>`, `s<n>h<h>_Lk<k>` (signer-friendly) and
-    `c<n>h<h>_b<b>k<k>`, `c<n>h<h>_Lk<k>` (compact), n = 20 or 24 the bytes of a hash value."""
+    `c<n>h<h>_b<b>k<k>`, `c<n>h<h>_Lk<k>` (compact), n = 20 or 24 the bytes of a hash value; two layered keys of one
+    height with the same number of trees also name the height of their trees, `s20h28_Lk22a10` (same_trees)."""
     ps = cset(c)
     if level_of(ps) != 127:
         return '%s%dh%d_%s' % (family(ps)[0], PSETS[ps]['n'], c['h'],
-                               'Lk%d' % c['k'] if c['shape'] == 'layered' else 'b%dk%d' % (c['b'], c['k']))
+                               'Lk%d%s' % (c['k'], 'a%d' % c['a'] if same_trees(c) else '') if c['shape'] == 'layered'
+                               else 'b%dk%d' % (c['b'], c['k']))
     if ps == 'compact':
         return 'c%d_%s' % (c['h'], 'Lk%d' % c['k'] if c['shape'] == 'layered' else 'b%dk%d' % (c['b'], c['k']))
     return 'h%d_%s' % (c['h'], ('Lk%d' % c['k'] if light(c) else 'L') if c['shape'] == 'layered' else 'b%d' % c['b'])
@@ -1377,7 +1393,7 @@ def emit_one(out, c, full, middle=None):
 OPT_COST = {'J': 2.2, 'F': 0.7}
 OPT_CHUNK = 9.0
 
-CERT_NAME = re.compile(r'^([a-z]+\d*)_(h\d+_(?:b\d+|Lk\d+|L)|c\d+_(?:b\d+k\d+|Lk\d+)|[sc]\d+h\d+_(?:b\d+k\d+|Lk\d+))(_.*)?$')
+CERT_NAME = re.compile(r'^([a-z]+\d*)_(h\d+_(?:b\d+|Lk\d+|L)|c\d+_(?:b\d+k\d+|Lk\d+)|[sc]\d+h\d+_(?:b\d+k\d+|Lk\d+(?:a\d+)?))(_.*)?$')
 
 def cert_items(text):
     """the header (up to the options) and the declarations (paragraphs) of a certificate file"""
@@ -1510,10 +1526,12 @@ HEIGHTS = (20, 22, 24, 26, 28)
 def pname(c):
     """the name of a configuration's theorem (with `_bits`, `_bits100`) in Lifetimes*.lean; in every set but the
     signer-friendly one at 127 bits (namespaces `FORS.LifetimesCompact`, `FORS.Lifetimes159`, `FORS.LifetimesCompact159`,
-    ...), every name ends with the number of FORS trees"""
+    ...), every name ends with the number of FORS trees (and the height of the trees where two layered keys of one
+    height have as many: `h28_layered_k22a10`, same_trees)"""
     if cset(c) != 'signer':
         return ('h%d_layered' % c['h'] if c['shape'] == 'layered' else
-                'h%d_full' % c['h'] if c['b'] == c['h'] else 'h%d_pruned%d' % (c['h'], c['b'])) + '_k%d' % c['k']
+                'h%d_full' % c['h'] if c['b'] == c['h'] else 'h%d_pruned%d' % (c['h'], c['b'])) + \
+            '_k%d%s' % (c['k'], 'a%d' % c['a'] if same_trees(c) else '')
     if c['shape'] == 'layered':
         return 'h%d_layered' % c['h'] + ('_k%d' % c['k'] if light(c) else '')
     return 'h%d_full' % c['h'] if c['b'] == c['h'] else 'h%d_pruned%d' % (c['h'], c['b'])
@@ -1790,9 +1808,12 @@ COMPACT_ATTACK = {
 # key, its kept subtrees of height 20 and 12 (when lower than the tree) and the uniform (layered) key; 19
 # signer-friendly and 20 compact configurations per level. LEVEL_PRUNED: by set and L, (h, k, a) of the pruned key (the
 # signer-friendly tree is L - 4 high, the compact one min(L - 2, 28)); LEVEL_UNIFORM: (h, k, a) of the uniform key,
-# whose layers are PSETS[set]['splits'][h] (10 + 6 + 6 + 6 for the compact keys of height 28). The uniform
-# signer-friendly keys of 2^24 have one tree more than the least k whose cover lifetime over 1.2 reaches 2^24 (26x9
-# and 32x9): with 25 and 31 trees the two routes certify about 16.0 and 14.5 million signatures.
+# whose layers are layers_of(set, h, k, a) (10 + 6 + 6 + 6 for the compact keys of height 28, and for three
+# signer-friendly keys of height 28: 2^28 and 2^30 at 159 bits, 2^28 at 191 bits, smaller and cheaper than the
+# three-layer keys they replace). The uniform signer-friendly keys of 2^24 have one tree more than the least k whose
+# cover lifetime over 1.2 reaches 2^24 (26x9 and 32x9): with 25 and 31 trees the two routes certify about 16.0 and
+# 14.5 million signatures; so have the four-layer keys of 2^28 (22x10 at 159 bits, 27x10 at 191 bits): with 21 and 26
+# trees the two routes certify 261.7 and 254.1 million signatures, short of 2^28.
 LEVEL_PRUNED = {
     'signer159': {L: (L - 4, 32, 10) for L in (24, 26, 28, 30, 32)},
     'compact159': {24: (22, 19, 12), 26: (24, 19, 12), 28: (26, 19, 12), 30: (28, 19, 12), 32: (28, 22, 12)},
@@ -1800,9 +1821,9 @@ LEVEL_PRUNED = {
     'compact191': {24: (22, 23, 12), 26: (24, 23, 12), 28: (26, 23, 12), 30: (28, 23, 12), 32: (28, 27, 12)},
 }
 LEVEL_UNIFORM = {
-    'signer159': {24: (24, 26, 9), 26: (24, 30, 9), 28: (24, 32, 10), 30: (26, 32, 10), 32: (28, 32, 10)},
+    'signer159': {24: (24, 26, 9), 26: (24, 30, 9), 28: (28, 22, 10), 30: (28, 21, 11), 32: (28, 32, 10)},
     'compact159': {24: (26, 17, 11), 26: (26, 19, 11), 28: (26, 21, 11), 30: (26, 26, 11), 32: (28, 26, 11)},
-    'signer191': {24: (24, 32, 9), 26: (24, 37, 9), 28: (24, 39, 10), 30: (28, 31, 10), 32: (28, 39, 10)},
+    'signer191': {24: (24, 32, 9), 26: (24, 37, 9), 28: (28, 27, 10), 30: (28, 31, 10), 32: (28, 39, 10)},
     'compact191': {24: (26, 21, 11), 26: (26, 23, 11), 28: (26, 26, 11), 30: (28, 26, 11), 32: (28, 32, 11)},
 }
 LEVEL_KEPT = (20, 12)       # the kept subtree heights with a theorem
@@ -1843,14 +1864,14 @@ LEVEL_PARAMS = {
         (24, 'pruned', 12, 32, 10): (110000, -7.125),
         (24, 'layered', 24, 26, 9): (23720000, -7.125),
         (24, 'layered', 24, 30, 9): (71220000, -7.0),
-        (24, 'layered', 24, 32, 10): (342500000, -8.125),
         (26, 'pruned', 26, 32, 10): (1397000000, -8.625),
         (26, 'pruned', 20, 32, 10): (25110000, -7.75),
         (26, 'pruned', 12, 32, 10): (117100, -7.125),
-        (26, 'layered', 26, 32, 10): (1397000000, -8.625),
         (28, 'pruned', 28, 32, 10): (5696000000, -9.0),
         (28, 'pruned', 20, 32, 10): (26760000, -7.875),
         (28, 'pruned', 12, 32, 10): (124500, -7.125),
+        (28, 'layered', 28, 21, 11): (1253000000, -10.75),
+        (28, 'layered', 28, 22, 10): (443700000, -8.75),
         (28, 'layered', 28, 32, 10): (5696000000, -9.0),
     },
     'compact159': {
@@ -1886,13 +1907,13 @@ LEVEL_PARAMS = {
         (24, 'pruned', 12, 39, 10): (101800, -7.25),
         (24, 'layered', 24, 32, 9): (21510000, -7.0),
         (24, 'layered', 24, 37, 9): (68390000, -7.0),
-        (24, 'layered', 24, 39, 10): (324800000, -7.625),
         (26, 'pruned', 26, 39, 10): (1321000000, -7.75),
         (26, 'pruned', 20, 39, 10): (23290000, -7.5),
         (26, 'pruned', 12, 39, 10): (107300, -7.25),
         (28, 'pruned', 28, 39, 10): (5368000000, -8.125),
         (28, 'pruned', 20, 39, 10): (24630000, -7.5),
         (28, 'pruned', 12, 39, 10): (113100, -7.25),
+        (28, 'layered', 28, 27, 10): (393300000, -7.75),
         (28, 'layered', 28, 31, 10): (1377000000, -7.875),
         (28, 'layered', 28, 39, 10): (5368000000, -8.125),
     },
@@ -1935,14 +1956,14 @@ LEVEL_ATTACK = {
         (24, 'pruned', 12, 32, 10): 128511,
         (24, 'layered', 24, 26, 9): 32008420,
         (24, 'layered', 24, 30, 9): 88060142,
-        (24, 'layered', 24, 32, 10): 368112497,
         (26, 'pruned', 26, 32, 10): 1472449955,
         (26, 'pruned', 20, 32, 10): 27580899,
         (26, 'pruned', 12, 32, 10): 136146,
-        (26, 'layered', 26, 32, 10): 1472449955,
         (28, 'pruned', 28, 32, 10): 5889799790,
         (28, 'pruned', 20, 32, 10): 29265200,
         (28, 'pruned', 12, 32, 10): 144166,
+        (28, 'layered', 28, 21, 11): 1309694033,
+        (28, 'layered', 28, 22, 10): 524245522,
         (28, 'layered', 28, 32, 10): 5889799790,
     },
     'compact159': {
@@ -1978,13 +1999,13 @@ LEVEL_ATTACK = {
         (24, 'pruned', 12, 39, 10): 120591,
         (24, 'layered', 24, 32, 9): 30652149,
         (24, 'layered', 24, 37, 9): 87445462,
-        (24, 'layered', 24, 39, 10): 363478574,
         (26, 'pruned', 26, 39, 10): 1453914261,
         (26, 'pruned', 20, 39, 10): 26534444,
         (26, 'pruned', 12, 39, 10): 126722,
         (28, 'pruned', 28, 39, 10): 5815657005,
         (28, 'pruned', 20, 39, 10): 27918671,
         (28, 'pruned', 12, 39, 10): 133113,
+        (28, 'layered', 28, 27, 10): 513234449,
         (28, 'layered', 28, 31, 10): 1606313403,
         (28, 'layered', 28, 39, 10): 5815657005,
     },
@@ -2028,14 +2049,14 @@ LEVEL_BITS = {
         (24, 'pruned', 12, 32, 10): 309000,
         (24, 'layered', 24, 26, 9): 160500000,
         (24, 'layered', 24, 30, 9): 298300000,
-        (24, 'layered', 24, 32, 10): 919800000,
         (26, 'pruned', 26, 32, 10): 3679000000,
         (26, 'pruned', 20, 32, 10): 67520000,
         (26, 'pruned', 12, 32, 10): 325600,
-        (26, 'layered', 26, 32, 10): 3679000000,
         (28, 'pruned', 28, 32, 10): 14710000000,
         (28, 'pruned', 20, 32, 10): 71200000,
         (28, 'pruned', 12, 32, 10): 343100,
+        (28, 'layered', 28, 21, 11): 6234000000,
+        (28, 'layered', 28, 22, 10): 3100000000,
         (28, 'layered', 28, 32, 10): 14710000000,
     }},
     'compact159': {127: {
@@ -2071,13 +2092,13 @@ LEVEL_BITS = {
         (24, 'pruned', 12, 39, 10): 256300,
         (24, 'layered', 24, 32, 9): 126900000,
         (24, 'layered', 24, 37, 9): 251700000,
-        (24, 'layered', 24, 39, 10): 798200000,
         (26, 'pruned', 26, 39, 10): 3192000000,
         (26, 'pruned', 20, 39, 10): 57270000,
         (26, 'pruned', 12, 39, 10): 268000,
         (28, 'pruned', 28, 39, 10): 12770000000,
         (28, 'pruned', 20, 39, 10): 59940000,
         (28, 'pruned', 12, 39, 10): 280300,
+        (28, 'layered', 28, 27, 10): 2450000000,
         (28, 'layered', 28, 31, 10): 5090000000,
         (28, 'layered', 28, 39, 10): 12770000000,
     }},

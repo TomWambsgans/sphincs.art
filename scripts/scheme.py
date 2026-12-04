@@ -108,17 +108,22 @@ class Variant:
         self.secrets = 32 // n                      # the secrets one derivation gives: 2 at n = 16, else 1
         self.alpha = n_sum(v, q, t) / q**v          # probability that a counter gives sum t
         self.layer_bytes = 4 + v * n                # counter and chain values; the path adds h_l nodes
-        self.layered = {sum(lay): lay for lay, _ in uniform.values()}  # the layers of a uniform key, by height
-        assert all(self.layered[sum(lay)] == lay for lay, _ in uniform.values()), name
+        # the layers of a uniform key by height, where the set has one layering at that height (at 159 bits the
+        # signer-friendly keys of height 28 have two: 10 + 6 + 6 + 6 and 12 + 8 + 8)
+        by_height = {}
+        for lay, _ in uniform.values():
+            by_height.setdefault(sum(lay), set()).add(lay)
+        self.uniform_heights = set(by_height)
+        self.layered = {h: next(iter(lays)) for h, lays in by_height.items() if len(lays) == 1}
 
     def layers(self, h, shape):
-        """Layer heights of a key of height h, top first: those of the set's uniform key of that height, or the
-        one tree of a pruned key."""
+        """Layer heights of a key of height h, top first: those of the set's uniform key of that height (which
+        must have one layering there: otherwise the caller gives the layers), or the one tree of a pruned key."""
         return self.layered[h] if shape == "layered" else (h,)
 
     def heights(self):
         """The height of every key of the set, pruned or uniform."""
-        return {self.pruned_height(L) for L in LIFETIMES} | set(self.layered)
+        return {self.pruned_height(L) for L in LIFETIMES} | self.uniform_heights
 
 
 # Signer-friendly: the first parameters.
@@ -153,20 +158,22 @@ COMPACT = Variant("compact", 32, 16, 301,
 # length 16. The keys are sized, as the compact set was, for the cover attack's lifetime over MARGIN: pruned keys
 # of the same heights, with FORS trees of height 10 (signer-friendly) or 12 (compact); signer-friendly uniform
 # keys with lower layers of 7 or 8 (one more FORS tree than the margin asks at 2^24, for the certificate
-# generator); compact uniform keys with lower layers of 7, and with four layers, 10 + 6 + 6 + 6, at 2^32
+# generator), or with four layers, 10 + 6 + 6 + 6, where those are smaller and faster on every count (2^28 and
+# 2^30 at 159 bits, 2^28 at 191 bits; one more tree than the margin asks at 2^28, again for the generator);
+# compact uniform keys with lower layers of 7, and with four layers, 10 + 6 + 6 + 6, at 2^32
 # (159 bits) and from 2^30 (191 bits), where a Ledger would take 86 to 105 s to sign with the layers 12 + 8 + 8
 # of 127 bits (50 to 61 s with the four, for 804 or 1,156 more bytes). A pruned key has configurations for the
 # full key and the kept subtrees of height 12 and 20.
 SIGNER_159 = Variant("signer", 80, 4, 156,
-                     {24: ((10, 7, 7), (26, 9)), 26: ((10, 7, 7), (30, 9)), 28: ((10, 7, 7), (32, 10)),
-                      30: ((10, 8, 8), (32, 10)), 32: ((12, 8, 8), (32, 10))},
+                     {24: ((10, 7, 7), (26, 9)), 26: ((10, 7, 7), (30, 9)), 28: ((10, 6, 6, 6), (22, 10)),
+                      30: ((10, 6, 6, 6), (21, 11)), 32: ((12, 8, 8), (32, 10))},
                      lambda L: L - 4, lambda L: (32, 10), n=20, level=159)
 COMPACT_159 = Variant("compact", 40, 16, 367,
                       {24: ((12, 7, 7), (17, 11)), 26: ((12, 7, 7), (19, 11)), 28: ((12, 7, 7), (21, 11)),
                        30: ((12, 7, 7), (26, 11)), 32: ((10, 6, 6, 6), (26, 11))},
                       lambda L: min(L - 2, 28), lambda L: (22, 12) if L == 32 else (19, 12), n=20, level=159)
 SIGNER_191 = Variant("signer", 96, 4, 183,
-                     {24: ((10, 7, 7), (32, 9)), 26: ((10, 7, 7), (37, 9)), 28: ((10, 7, 7), (39, 10)),
+                     {24: ((10, 7, 7), (32, 9)), 26: ((10, 7, 7), (37, 9)), 28: ((10, 6, 6, 6), (27, 10)),
                       30: ((12, 8, 8), (31, 10)), 32: ((12, 8, 8), (39, 10))},
                      lambda L: L - 4, lambda L: (39, 10), n=24, level=191)
 COMPACT_191 = Variant("compact", 48, 16, 432,

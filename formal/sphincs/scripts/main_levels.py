@@ -18,7 +18,7 @@ def cons(ps, shape):
 def params(ps, key, N, named=True):
     h, shape, b, k, a = key
     if shape == 'layered':
-        lay = vc.PSETS[ps]['splits'][h]
+        lay = vc.layers_of(ps, h, k, a)
         return ('%s (h := %d) (d := %d) (ℓ := %d) (k := %d) (a := %d) (N := %s)' if named else
                 '%s %d %d %d %d %d %s') % (cons(ps, shape), h, len(lay), lay[1], k, a, us(N))
     return ('%s (h := %d) (b := %d) (k := %d) (a := %d) (N := %s)' if named else
@@ -29,7 +29,7 @@ def doc(ps, key, N, bits=None):
     fors = '%d FORS trees of height %d' % (k, a)
     tail = '%s signatures%s.' % (format(N, ','), '' if bits is None else ' at %d bits' % bits)
     if shape == 'layered':
-        return 'Layered key (%s), %s: %s' % (' + '.join(map(str, vc.PSETS[ps]['splits'][h])), fors, tail)
+        return 'Layered key (%s), %s: %s' % (' + '.join(map(str, vc.layers_of(ps, h, k, a))), fors, tail)
     if b == h:
         return 'Full key, %s: %s' % (fors, tail)
     return 'Pruned key, kept subtree of height %d, %s: %s' % (b, fors, tail)
@@ -74,10 +74,13 @@ def block(out, ps, bits):
         N = table[key]
         if h != h0:
             h0 = h
-            lay = vc.PSETS[ps]['splits'].get(h0)
+            lays = []                   # the layers of the layered keys of this height (two layerings at some heights)
+            for (h1, shape1, _, k1, a1) in keys:
+                if h1 == h0 and shape1 == 'layered' and vc.layers_of(ps, h1, k1, a1) not in lays:
+                    lays.append(vc.layers_of(ps, h1, k1, a1))
             if names: out.append('')
             out.append('/-! ## %d bits, %s, h = %d%s%s -/\n' % (
-                level, fam, h0, ' (layered: %s)' % ' + '.join(map(str, lay)) if lay else '',
+                level, fam, h0, ' (layered: %s)' % ' and '.join(' + '.join(map(str, lay)) for lay in lays) if lays else '',
                 '' if main else ', at %d bits' % bits))
         c = dict(set=ps, h=h, shape=shape, b=b, k=k, a=a)
         name = pre + vc.pname(c) + suffix

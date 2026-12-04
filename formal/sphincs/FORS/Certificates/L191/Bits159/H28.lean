@@ -1,6 +1,7 @@
 import FORS.Certificates.L191.Bits159.H28.B28k39
 import FORS.Certificates.L191.Bits159.H28.B20k39
 import FORS.Certificates.L191.Bits159.H28.B12k39
+import FORS.Certificates.L191.Bits159.H28.Lk27
 import FORS.Certificates.L191.Bits159.H28.Lk31
 import FORS.Certificates.L191.Bits159.H28.Lk39
 
