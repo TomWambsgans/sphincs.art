@@ -1,6 +1,6 @@
 import FORS.SmallBudget.SampleBound
 import FORS.SmallBudget.Slack
-import FORS.Checkers.Levels
+import FORS.CoverBound.NearOption
 
 /-! **The small route of the deterministic signer, at a digest of `D` bits and at most `v` chains.**
 Small budgets (`q - keygenCost ≤ qh`): the sample bound averaged over the prepared samples, in closed form

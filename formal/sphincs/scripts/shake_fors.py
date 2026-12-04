@@ -34,7 +34,7 @@ notation, `rfl` simp lemmas used by `simp`/`dsimp`, instances found only
 during elaboration, tactics.
 
     {
-      "skip": ["FORS", "FORS.Axioms", "FORS.Certificates.*", "FORS.Lifetimes", "FORS.Lifetimes100"],
+      "skip": ["FORS", "FORS.Axioms", "FORS.Certificates.*", "FORS.Lifetimes*"],
       "keep": {"FORS.A": ["FORS.B"]},     # FORS.A imports FORS.B directly, always
       "add":  {"FORS.A": ["Mathlib.X"]}   # the same (for an import FORS.A does not have yet)
     }

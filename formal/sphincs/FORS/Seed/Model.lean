@@ -1,6 +1,5 @@
 import FORS.Seed.Guess
 import FORS.Scheme.Recovery
-import FORS.Scheme.Uniform
 
 /-!
 Seed-independent prepared key material and its exact full-output oracle programming interface.

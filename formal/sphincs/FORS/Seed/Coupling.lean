@@ -3,6 +3,7 @@ import FORS.Statement
 import FORS.Base.Prelude
 import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
 import FORS.Scheme.RandomOracle
+import FORS.Scheme.Uniform
 
 /-! Finite fresh-table preparation and the candidate's parameter-dependent derivation table.
 The generic finite-table proof is adapted from leanVM b7a107256. Preparation explicitly performs
