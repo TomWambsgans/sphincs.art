@@ -8,9 +8,9 @@ key builds the top layer only. The parameter set (Variant): signer-friendly (SIG
 length 4, a pruned tree of height h = log2(lifetime) - 4 and a hypertree of height 24 to 28; or compact
 (COMPACT), WOTS+C with 32 chains of length 16, a pruned tree of height h = min(log2(lifetime) - 2, 28) and a
 hypertree of height 26 or 28, which gives smaller signatures for more hashes (the comment above COMPACT). The
-security level: 127 bits, with hash values of n = 16 bytes (SIGNER and COMPACT, the two sets of the note, the
-Rust crate and the Lean proofs), or 159 bits with n = 20 and 191 bits with n = 24 (the comment above
-SIGNER_159), the same two sets with more chains and more FORS trees. Without a flag and with --table the
+security level: 127 bits, with hash values of n = 16 bytes (SIGNER and COMPACT; the Rust crate implements
+SIGNER), or 159 bits with n = 20 and 191 bits with n = 24 (the comment above SIGNER_159), the same two sets
+with more chains and more FORS trees. Without a flag and with --table the
 script prints the signer-friendly set at 127 bits; --json gives every configuration of the six sets
 (site/data.json).
 
@@ -24,14 +24,16 @@ permutation. A WOTS+C counter costs one permutation too. At n = 16 one derivatio
 halves of its 32-byte output): two WOTS+C chain starts, or the secrets of two sibling FORS leaves; at n = 20
 and 24 it gives one.
 
-At 127 bits the lifetimes are the ones proved in Lean, from the tables of
-formal/sphincs/scripts/fors_certificates.py (PARAMS and LAYERED for the signer-friendly set, COMPACT_PARAMS for
-the compact one), and, for comparison, the cover attack they are measured against (ATTACK and ATTACK_LIGHT,
-COMPACT_ATTACK); the site also shows the limits proved at 100 bits (PARAMS_BITS, COMPACT_BITS). A configuration
-whose limit that generator does not have yet (those of 159 and 191 bits) gets an estimate, flagged as one: the
-cover attack's lifetime over MARGIN (`limits`). The sizes and verification costs of the signer-friendly set at
-127 bits are also pinned by the Rust tests (crates/sphincs, `Config::verify_permutations`), and the signature
-sizes and hash calls of every set by the EVM verifiers (evm/gen.py, evm/gas.json).
+The lifetimes are the ones proved in Lean, from the tables of formal/sphincs/scripts/fors_certificates.py
+(PARAMS and LAYERED for the signer-friendly set at 127 bits, COMPACT_PARAMS for the compact one, LEVEL_PARAMS for
+the sets of 159 and 191 bits), and, for comparison, the cover attack they are measured against (ATTACK and
+ATTACK_LIGHT, COMPACT_ATTACK, LEVEL_ATTACK); the site also shows the limits proved at the second target of each
+level, 100, 127 and 159 bits (PARAMS_BITS, COMPACT_BITS, LEVEL_BITS). A configuration whose limit that generator
+did not have would get an estimate, flagged as one: the cover attack's lifetime over MARGIN (`limits`). The
+sizes and verification costs of the signer-friendly set at 127 bits are also pinned by the Rust tests
+(crates/sphincs, `Config::verify_permutations`), those of every set by Lean theorems
+(formal/sphincs/FORS/Configurations.lean), and the signature sizes and hash calls of every set by the EVM
+verifiers (evm/gen.py, evm/gas.json).
 
 A FORS instance is FIPS 205's FORS, as in leanVM's leanSPHINCS: k trees of height a hashed up to their roots,
 which T_k compresses into the n-byte FORS key that the bottom WOTS+C key signs. In the signer-friendly set
@@ -486,7 +488,7 @@ MARGIN = 1.2
 
 
 # The parameter sets whose limits are theorems of formal/sphincs/FORS/Main.lean.
-PROVED_SETS = ("signer", "compact")
+PROVED_SETS = ("signer", "compact", "signer159", "compact159", "signer191", "compact191")
 
 
 def certificate_set(var):

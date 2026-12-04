@@ -2492,8 +2492,8 @@
    "lifetime": 20580000,
    "attack": 23007041,
    "lifetime100": 57490000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2533,8 +2533,8 @@
    "lifetime": 96830,
    "attack": 114328,
    "lifetime100": 278100,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2576,8 +2576,8 @@
    "lifetime": 23720000,
    "attack": 32008420,
    "lifetime100": 160500000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2617,8 +2617,8 @@
    "lifetime": 83930000,
    "attack": 92028132,
    "lifetime100": 229900000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2658,8 +2658,8 @@
    "lifetime": 103200,
    "attack": 121243,
    "lifetime100": 293200,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2699,8 +2699,8 @@
    "lifetime": 21990000,
    "attack": 24455360,
    "lifetime100": 60670000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2742,8 +2742,8 @@
    "lifetime": 71220000,
    "attack": 88060142,
    "lifetime100": 298300000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2783,8 +2783,8 @@
    "lifetime": 342500000,
    "attack": 368112497,
    "lifetime100": 919800000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2824,8 +2824,8 @@
    "lifetime": 110000,
    "attack": 128511,
    "lifetime100": 309000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2865,8 +2865,8 @@
    "lifetime": 23470000,
    "attack": 25978827,
    "lifetime100": 64010000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2909,8 +2909,8 @@
    "lifetime": 443700000,
    "attack": 524245522,
    "lifetime100": 3100000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2950,8 +2950,8 @@
    "lifetime": 1397000000,
    "attack": 1472449955,
    "lifetime100": 3679000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -2991,8 +2991,8 @@
    "lifetime": 117100,
    "attack": 136146,
    "lifetime100": 325600,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3032,8 +3032,8 @@
    "lifetime": 25110000,
    "attack": 27580899,
    "lifetime100": 67520000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3076,8 +3076,8 @@
    "lifetime": 1253000000,
    "attack": 1309694033,
    "lifetime100": 6234000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3117,8 +3117,8 @@
    "lifetime": 5696000000,
    "attack": 5889799790,
    "lifetime100": 14710000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3158,8 +3158,8 @@
    "lifetime": 124500,
    "attack": 144166,
    "lifetime100": 343100,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3199,8 +3199,8 @@
    "lifetime": 26760000,
    "attack": 29265200,
    "lifetime100": 71200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -3242,8 +3242,8 @@
    "lifetime": 5696000000,
    "attack": 5889799790,
    "lifetime100": 14710000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3283,8 +3283,8 @@
    "lifetime": 25230000,
    "attack": 27584102,
    "lifetime100": 135800000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3324,8 +3324,8 @@
    "lifetime": 37520,
    "attack": 46602,
    "lifetime100": 203900,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3365,8 +3365,8 @@
    "lifetime": 6883000,
    "attack": 7732627,
    "lifetime100": 37080000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3408,8 +3408,8 @@
    "lifetime": 19890000,
    "attack": 28149794,
    "lifetime100": 423400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3449,8 +3449,8 @@
    "lifetime": 104800000,
    "attack": 110336391,
    "lifetime100": 543500000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3490,8 +3490,8 @@
    "lifetime": 42200,
    "attack": 51657,
    "lifetime100": 221800,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3531,8 +3531,8 @@
    "lifetime": 7834000,
    "attack": 8648092,
    "lifetime100": 40440000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3574,8 +3574,8 @@
    "lifetime": 106700000,
    "attack": 125731663,
    "lifetime100": 894200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3615,8 +3615,8 @@
    "lifetime": 429800000,
    "attack": 441345548,
    "lifetime100": 2174000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3656,8 +3656,8 @@
    "lifetime": 47450,
    "attack": 57152,
    "lifetime100": 241000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3697,8 +3697,8 @@
    "lifetime": 8874000,
    "attack": 9648300,
    "lifetime100": 44070000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3740,8 +3740,8 @@
    "lifetime": 303900000,
    "attack": 327423512,
    "lifetime100": 1558000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3781,8 +3781,8 @@
    "lifetime": 1722000000,
    "attack": 1765382178,
    "lifetime100": 8696000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3822,8 +3822,8 @@
    "lifetime": 53180,
    "attack": 63120,
    "lifetime100": 261700,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3863,8 +3863,8 @@
    "lifetime": 10010000,
    "attack": 10739543,
    "lifetime100": 47990000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3906,8 +3906,8 @@
    "lifetime": 1333000000,
    "attack": 1365105631,
    "lifetime100": 4008000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3947,8 +3947,8 @@
    "lifetime": 5096000000,
    "attack": 5187159106,
    "lifetime100": 17770000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -3988,8 +3988,8 @@
    "lifetime": 136600,
    "attack": 150119,
    "lifetime100": 437600,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -4029,8 +4029,8 @@
    "lifetime": 27270000,
    "attack": 28114841,
    "lifetime100": 92250000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -4073,8 +4073,8 @@
    "lifetime": 5376000000,
    "attack": 5460422497,
    "lifetime100": 16030000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4114,8 +4114,8 @@
    "lifetime": 19720000,
    "attack": 22717422,
    "lifetime100": 49880000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4155,8 +4155,8 @@
    "lifetime": 91340,
    "attack": 109070,
    "lifetime100": 234100,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4198,8 +4198,8 @@
    "lifetime": 21510000,
    "attack": 30652149,
    "lifetime100": 126900000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4239,8 +4239,8 @@
    "lifetime": 80070000,
    "attack": 90869653,
    "lifetime100": 199500000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4280,8 +4280,8 @@
    "lifetime": 96460,
    "attack": 114710,
    "lifetime100": 245000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4321,8 +4321,8 @@
    "lifetime": 20810000,
    "attack": 23935869,
    "lifetime100": 52250000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4364,8 +4364,8 @@
    "lifetime": 68390000,
    "attack": 87445462,
    "lifetime100": 251700000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4405,8 +4405,8 @@
    "lifetime": 324800000,
    "attack": 363478574,
    "lifetime100": 798200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4446,8 +4446,8 @@
    "lifetime": 101800,
    "attack": 120591,
    "lifetime100": 256300,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4487,8 +4487,8 @@
    "lifetime": 22010000,
    "attack": 25207540,
    "lifetime100": 54710000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4531,8 +4531,8 @@
    "lifetime": 393300000,
    "attack": 513234449,
    "lifetime100": 2450000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4572,8 +4572,8 @@
    "lifetime": 1321000000,
    "attack": 1453914261,
    "lifetime100": 3192000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4613,8 +4613,8 @@
    "lifetime": 107300,
    "attack": 126722,
    "lifetime100": 268000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4654,8 +4654,8 @@
    "lifetime": 23290000,
    "attack": 26534444,
    "lifetime100": 57270000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4697,8 +4697,8 @@
    "lifetime": 1377000000,
    "attack": 1606313403,
    "lifetime100": 5090000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4738,8 +4738,8 @@
    "lifetime": 5368000000,
    "attack": 5815657005,
    "lifetime100": 12770000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4779,8 +4779,8 @@
    "lifetime": 113100,
    "attack": 133113,
    "lifetime100": 280300,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4820,8 +4820,8 @@
    "lifetime": 24630000,
    "attack": 27918671,
    "lifetime100": 59940000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "signer",
@@ -4863,8 +4863,8 @@
    "lifetime": 5368000000,
    "attack": 5815657005,
    "lifetime100": 12770000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -4904,8 +4904,8 @@
    "lifetime": 22100000,
    "attack": 26158443,
    "lifetime100": 106300000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -4945,8 +4945,8 @@
    "lifetime": 32130,
    "attack": 41291,
    "lifetime100": 151400,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -4986,8 +4986,8 @@
    "lifetime": 5988000,
    "attack": 7226983,
    "lifetime100": 28700000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5029,8 +5029,8 @@
    "lifetime": 19250000,
    "attack": 30966183,
    "lifetime100": 327400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5070,8 +5070,8 @@
    "lifetime": 91540000,
    "attack": 104633755,
    "lifetime100": 425200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5111,8 +5111,8 @@
    "lifetime": 35550,
    "attack": 45207,
    "lifetime100": 162900,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5152,8 +5152,8 @@
    "lifetime": 6688000,
    "attack": 7970030,
    "lifetime100": 30980000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5195,8 +5195,8 @@
    "lifetime": 83280000,
    "attack": 109480634,
    "lifetime100": 648900000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5236,8 +5236,8 @@
    "lifetime": 380300000,
    "attack": 418535002,
    "lifetime100": 1700000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5277,8 +5277,8 @@
    "lifetime": 39370,
    "attack": 49415,
    "lifetime100": 175100,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5318,8 +5318,8 @@
    "lifetime": 7464000,
    "attack": 8772212,
    "lifetime100": 33400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5361,8 +5361,8 @@
    "lifetime": 316100000,
    "attack": 364618075,
    "lifetime100": 1365000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5402,8 +5402,8 @@
    "lifetime": 1572000000,
    "attack": 1674139990,
    "lifetime100": 6803000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5443,8 +5443,8 @@
    "lifetime": 43390,
    "attack": 53935,
    "lifetime100": 188200,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5484,8 +5484,8 @@
    "lifetime": 8318000,
    "attack": 9637182,
    "lifetime100": 35990000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5528,8 +5528,8 @@
    "lifetime": 1299000000,
    "attack": 1458472279,
    "lifetime100": 5460000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5569,8 +5569,8 @@
    "lifetime": 5461000000,
    "attack": 5563316565,
    "lifetime100": 15690000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5610,8 +5610,8 @@
    "lifetime": 122000,
    "attack": 145330,
    "lifetime100": 378100,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5651,8 +5651,8 @@
    "lifetime": 27010000,
    "attack": 28596235,
    "lifetime100": 77880000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   },
   {
    "variant": "compact",
@@ -5695,8 +5695,8 @@
    "lifetime": 5615000000,
    "attack": 5802676186,
    "lifetime100": 14370000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified"
+   "estimate": false,
+   "secondary_estimate": false
   }
  ],
  "threshold": [
@@ -6934,8 +6934,8 @@
    "b": 12,
    "lifetime": 96830,
    "lifetime100": 278100,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 32769,
    "grind": 1048576,
@@ -6959,8 +6959,8 @@
    "b": 24,
    "lifetime": 23720000,
    "lifetime100": 160500000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 245760,
    "prep": 74753,
    "grind": 16777216,
@@ -6984,8 +6984,8 @@
    "b": 12,
    "lifetime": 103200,
    "lifetime100": 293200,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 32769,
    "grind": 4194304,
@@ -7009,8 +7009,8 @@
    "b": 20,
    "lifetime": 21990000,
    "lifetime100": 60670000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 251658240,
    "prep": 32769,
    "grind": 4194304,
@@ -7034,8 +7034,8 @@
    "b": 24,
    "lifetime": 71220000,
    "lifetime100": 298300000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 245760,
    "prep": 76801,
    "grind": 16777216,
@@ -7059,8 +7059,8 @@
    "b": 12,
    "lifetime": 110000,
    "lifetime100": 309000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 32769,
    "grind": 16777216,
@@ -7084,8 +7084,8 @@
    "b": 20,
    "lifetime": 23470000,
    "lifetime100": 64010000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 251658240,
    "prep": 32769,
    "grind": 16777216,
@@ -7109,8 +7109,8 @@
    "b": 28,
    "lifetime": 443700000,
    "lifetime100": 3100000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 245760,
    "prep": 68609,
    "grind": 268435456,
@@ -7134,8 +7134,8 @@
    "b": 12,
    "lifetime": 117100,
    "lifetime100": 325600,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 32769,
    "grind": 67108864,
@@ -7159,8 +7159,8 @@
    "b": 20,
    "lifetime": 25110000,
    "lifetime100": 67520000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 251658240,
    "prep": 32769,
    "grind": 67108864,
@@ -7184,8 +7184,8 @@
    "b": 28,
    "lifetime": 1253000000,
    "lifetime100": 6234000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 245760,
    "prep": 89089,
    "grind": 268435456,
@@ -7209,8 +7209,8 @@
    "b": 12,
    "lifetime": 124500,
    "lifetime100": 343100,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 32769,
    "grind": 268435456,
@@ -7234,8 +7234,8 @@
    "b": 20,
    "lifetime": 26760000,
    "lifetime100": 71200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 251658240,
    "prep": 32769,
    "grind": 268435456,
@@ -7259,8 +7259,8 @@
    "b": 28,
    "lifetime": 5696000000,
    "lifetime100": 14710000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 983040,
    "prep": 155649,
    "grind": 268435456,
@@ -7284,8 +7284,8 @@
    "b": 12,
    "lifetime": 37520,
    "lifetime100": 203900,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 77825,
    "grind": 4194304,
@@ -7309,8 +7309,8 @@
    "b": 20,
    "lifetime": 6883000,
    "lifetime100": 37080000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 629145600,
    "prep": 77825,
    "grind": 4194304,
@@ -7334,8 +7334,8 @@
    "b": 26,
    "lifetime": 19890000,
    "lifetime100": 423400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 188417,
    "grind": 67108864,
@@ -7359,8 +7359,8 @@
    "b": 12,
    "lifetime": 42200,
    "lifetime100": 221800,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 77825,
    "grind": 16777216,
@@ -7384,8 +7384,8 @@
    "b": 20,
    "lifetime": 7834000,
    "lifetime100": 40440000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 629145600,
    "prep": 77825,
    "grind": 16777216,
@@ -7409,8 +7409,8 @@
    "b": 26,
    "lifetime": 106700000,
    "lifetime100": 894200000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 192513,
    "grind": 67108864,
@@ -7434,8 +7434,8 @@
    "b": 12,
    "lifetime": 47450,
    "lifetime100": 241000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 77825,
    "grind": 67108864,
@@ -7459,8 +7459,8 @@
    "b": 20,
    "lifetime": 8874000,
    "lifetime100": 44070000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 629145600,
    "prep": 77825,
    "grind": 67108864,
@@ -7484,8 +7484,8 @@
    "b": 26,
    "lifetime": 303900000,
    "lifetime100": 1558000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 196609,
    "grind": 67108864,
@@ -7509,8 +7509,8 @@
    "b": 12,
    "lifetime": 53180,
    "lifetime100": 261700,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 77825,
    "grind": 268435456,
@@ -7534,8 +7534,8 @@
    "b": 20,
    "lifetime": 10010000,
    "lifetime100": 47990000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 629145600,
    "prep": 77825,
    "grind": 268435456,
@@ -7559,8 +7559,8 @@
    "b": 26,
    "lifetime": 1333000000,
    "lifetime100": 4008000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 206849,
    "grind": 67108864,
@@ -7584,8 +7584,8 @@
    "b": 12,
    "lifetime": 136600,
    "lifetime100": 437600,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2457600,
    "prep": 90113,
    "grind": 268435456,
@@ -7609,8 +7609,8 @@
    "b": 20,
    "lifetime": 27270000,
    "lifetime100": 92250000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 629145600,
    "prep": 90113,
    "grind": 268435456,
@@ -7634,8 +7634,8 @@
    "b": 28,
    "lifetime": 5376000000,
    "lifetime100": 16030000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 614400,
    "prep": 168449,
    "grind": 268435456,
@@ -7659,8 +7659,8 @@
    "b": 12,
    "lifetime": 91340,
    "lifetime100": 234100,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 39937,
    "grind": 1048576,
@@ -7684,8 +7684,8 @@
    "b": 24,
    "lifetime": 21510000,
    "lifetime100": 126900000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 294912,
    "prep": 90113,
    "grind": 16777216,
@@ -7709,8 +7709,8 @@
    "b": 12,
    "lifetime": 96460,
    "lifetime100": 245000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 39937,
    "grind": 4194304,
@@ -7734,8 +7734,8 @@
    "b": 20,
    "lifetime": 20810000,
    "lifetime100": 52250000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 301989888,
    "prep": 39937,
    "grind": 4194304,
@@ -7759,8 +7759,8 @@
    "b": 24,
    "lifetime": 68390000,
    "lifetime100": 251700000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 294912,
    "prep": 92673,
    "grind": 16777216,
@@ -7784,8 +7784,8 @@
    "b": 12,
    "lifetime": 101800,
    "lifetime100": 256300,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 39937,
    "grind": 16777216,
@@ -7809,8 +7809,8 @@
    "b": 20,
    "lifetime": 22010000,
    "lifetime100": 54710000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 301989888,
    "prep": 39937,
    "grind": 16777216,
@@ -7834,8 +7834,8 @@
    "b": 28,
    "lifetime": 393300000,
    "lifetime100": 2450000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 294912,
    "prep": 82945,
    "grind": 268435456,
@@ -7859,8 +7859,8 @@
    "b": 12,
    "lifetime": 107300,
    "lifetime100": 268000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 39937,
    "grind": 67108864,
@@ -7884,8 +7884,8 @@
    "b": 20,
    "lifetime": 23290000,
    "lifetime100": 57270000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 301989888,
    "prep": 39937,
    "grind": 67108864,
@@ -7909,8 +7909,8 @@
    "b": 28,
    "lifetime": 1377000000,
    "lifetime100": 5090000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 179201,
    "grind": 268435456,
@@ -7934,8 +7934,8 @@
    "b": 12,
    "lifetime": 113100,
    "lifetime100": 280300,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 39937,
    "grind": 268435456,
@@ -7959,8 +7959,8 @@
    "b": 20,
    "lifetime": 24630000,
    "lifetime100": 59940000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 301989888,
    "prep": 39937,
    "grind": 268435456,
@@ -7984,8 +7984,8 @@
    "b": 28,
    "lifetime": 5368000000,
    "lifetime100": 12770000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 1179648,
    "prep": 187393,
    "grind": 268435456,
@@ -8009,8 +8009,8 @@
    "b": 12,
    "lifetime": 32130,
    "lifetime100": 151400,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 94209,
    "grind": 4194304,
@@ -8034,8 +8034,8 @@
    "b": 20,
    "lifetime": 5988000,
    "lifetime100": 28700000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 754974720,
    "prep": 94209,
    "grind": 4194304,
@@ -8059,8 +8059,8 @@
    "b": 26,
    "lifetime": 19250000,
    "lifetime100": 327400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 227329,
    "grind": 67108864,
@@ -8084,8 +8084,8 @@
    "b": 12,
    "lifetime": 35550,
    "lifetime100": 162900,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 94209,
    "grind": 16777216,
@@ -8109,8 +8109,8 @@
    "b": 20,
    "lifetime": 6688000,
    "lifetime100": 30980000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 754974720,
    "prep": 94209,
    "grind": 16777216,
@@ -8134,8 +8134,8 @@
    "b": 26,
    "lifetime": 83280000,
    "lifetime100": 648900000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 231425,
    "grind": 67108864,
@@ -8159,8 +8159,8 @@
    "b": 12,
    "lifetime": 39370,
    "lifetime100": 175100,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 94209,
    "grind": 67108864,
@@ -8184,8 +8184,8 @@
    "b": 20,
    "lifetime": 7464000,
    "lifetime100": 33400000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 754974720,
    "prep": 94209,
    "grind": 67108864,
@@ -8209,8 +8209,8 @@
    "b": 26,
    "lifetime": 316100000,
    "lifetime100": 1365000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 237569,
    "grind": 67108864,
@@ -8234,8 +8234,8 @@
    "b": 12,
    "lifetime": 43390,
    "lifetime100": 188200,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 94209,
    "grind": 268435456,
@@ -8259,8 +8259,8 @@
    "b": 20,
    "lifetime": 8318000,
    "lifetime100": 35990000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 754974720,
    "prep": 94209,
    "grind": 268435456,
@@ -8284,8 +8284,8 @@
    "b": 28,
    "lifetime": 1299000000,
    "lifetime100": 5460000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 737280,
    "prep": 191489,
    "grind": 268435456,
@@ -8309,8 +8309,8 @@
    "b": 12,
    "lifetime": 122000,
    "lifetime100": 378100,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 2949120,
    "prep": 110593,
    "grind": 268435456,
@@ -8334,8 +8334,8 @@
    "b": 20,
    "lifetime": 27010000,
    "lifetime100": 77880000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 754974720,
    "prep": 110593,
    "grind": 268435456,
@@ -8359,8 +8359,8 @@
    "b": 28,
    "lifetime": 5615000000,
    "lifetime100": 14370000000,
-   "estimate": "certified",
-   "secondary_estimate": "certified",
+   "estimate": false,
+   "secondary_estimate": false,
    "keygen": 737280,
    "prep": 203777,
    "grind": 268435456,
