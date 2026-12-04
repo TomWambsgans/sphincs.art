@@ -353,12 +353,14 @@ class Costs:
 
     def tree_cost(self, height, cache_nodes):
         """Per-signature work in a tree of 2^height leaves: the best of keeping one level c (rebuild the 2^c
-        leaves below the cached node, hash the cached level up) or keeping every level >= c."""
+        leaves below the cached node, hash the cached level up) or keeping every level >= c. The subtree below
+        the cached node is rebuilt up to its two top nodes: its root is the cached node itself, and the root of
+        the whole tree is the public key's."""
         if 2 ** (height + 1) - 1 <= cache_nodes:
             return 0
-        best = 2**height * self.leaf + (2**height - 1) * self.node
+        best = 2**height * self.leaf + (2**height - 2) * self.node
         for c in range(1, height + 1):
-            below = 2**c * self.leaf + (2**c - 1) * self.node
+            below = 2**c * self.leaf + (2**c - 2) * self.node
             if 2 ** (height - c + 1) - 1 <= cache_nodes:
                 best = min(best, below)
             if 2 ** (height - c) <= cache_nodes:
