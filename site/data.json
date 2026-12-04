@@ -8383,6 +8383,20 @@
   "host_rate": 500000,
   "device_rate": 5800.0
  },
+ "committees": [
+  {
+   "t": 2,
+   "n": 3,
+   "bits_per_and": 1.0,
+   "rounds_per_layer": 1
+  },
+  {
+   "t": 3,
+   "n": 5,
+   "bits_per_and": 1.2,
+   "rounds_per_layer": 2
+  }
+ ],
  "rates": {
   "Ledger Nano S+": 5800.0,
   "laptop": 134217728,

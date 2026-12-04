@@ -581,6 +581,7 @@ def site_data():
                                          ledger_prepared=np_, ledger_grind=2**h // np_,
                                          keygen_gb=keygen * ands * BITS_PER_AND / 8 / 1e9,
                                          prep_mb=prep * ands * BITS_PER_AND / 8 / 1e6))
+    out["committees"] = COMMITTEES
     out["rates"] = DEVICES
     out["wallet"] = dict(prepared=THRESHOLD_PREPARED, stark_verify=STARK_VERIFY, stark_verify_s=STARK_VERIFY_SECONDS,
                          host_rate=HOST_RATE, device_rate=DEVICE_RATE)
@@ -646,6 +647,20 @@ AND_DEPTH = 24  # of one Keccak-f call: one layer of AND gates per round (XOR an
 # the semi-honest cost of replicated sharing among three parties (Araki et al., CCS 2016), the malicious check
 # being sublinear (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020).
 BITS_PER_AND = 1
+
+
+# The committees t-of-(2t - 1) the site shows. Replicated sharing over GF(2) generalizes to n = 2t - 1 operators
+# through one collector, at (n - 1) + (t - 1) bits per AND gate in all, so ((n - 1) + (t - 1)) / n per operator
+# (1 for 2-of-3, 1.2 for 3-of-5), and at two rounds per layer of AND gates instead of one from 3-of-5 on. The
+# traffic and the rounds of a threshold entry are those of 2-of-3: a committee multiplies the traffic by its
+# bits_per_and, and the rounds per layer of AND gates (all but the round that opens) by its rounds_per_layer.
+def committee(t):
+    n = 2 * t - 1
+    return dict(t=t, n=n, bits_per_and=(n - 1 + t - 1) / n, rounds_per_layer=1 if t == 2 else 2)
+
+
+COMMITTEES = [committee(2), committee(3)]
+assert COMMITTEES[0]["bits_per_and"] == BITS_PER_AND
 
 
 # Communication rounds of the MPC: one per layer of AND gates, the hash chains of every key in parallel and their

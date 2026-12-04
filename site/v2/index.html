@@ -199,12 +199,8 @@ svg .fors polygon, svg .lyr polygon { fill: none; stroke: var(--tree); stroke-wi
 .plain { font-variant-numeric: tabular-nums; }
 .plain td { white-space: nowrap; }
 .thr { margin-top: 0.5rem; }
-@media (min-width: 1000px) {   /* on a wide screen, the text and the table side by side */
-  .thr-pair { display: grid; grid-template-columns: 2fr 1fr; gap: 2.5rem; align-items: start; }
-  .thr-pair .lead { margin-top: 0; }
-  .thr-pair .thr { margin-top: 0.2rem; }
-}
-.thr .bn { margin: 0.5rem 0 0; }
+.thr .bn { margin: 0 0 0.5rem; }
+.thr-tabs { display: flex; flex-wrap: wrap; gap: 1rem 4rem; }   /* one table per committee, side by side where they fit */
 .thr .cmp { width: auto; table-layout: auto; }
 .thr .cmp th, .thr .cmp td { padding-right: 2rem; white-space: nowrap; }
 .thr .cmp tbody th { font-weight: 400; }
@@ -924,18 +920,10 @@ footer a + a { margin-left: 1.25rem; }
       </table>
       </div>
 
-      <h2>Threshold, <i>t</i>-of-(2<i>t</i>&nbsp;&minus;&nbsp;1)</h2>
-      <div class="thr-pair" data-stable>
-      <p class="lead" data-stable>As in <a href="https://eprint.iacr.org/2026/2142">PRAWNS</a>, the secret values are XOR-encrypted under a context-aware threshold PRF. Unlike PRAWNS, key generation is an honest-majority MPC among the 2<i>t</i>&nbsp;&minus;&nbsp;1 operators, with no trusted dealer (i.e. it's DKG). It builds only <span data-shape="pruned">the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.</span><span data-shape="layered" hidden>the top XMSS layer.</span> Preprocessing, before a message: the operators pick a FTS leaf at random<span data-shape="pruned"> in the kept subtree</span> and MPC-generate its <span class="forest-only">WOTS forest</span><span class="fors-only">FORS key</span><span data-shape="layered" hidden> and the trees of the lower layers</span> (an idea from <a href="https://www.riva.xyz/">Riva Labs</a>). Online: they grind the randomizer in the clear onto it (about 2<sup><i>h</i></sup> hashes), and open via the context-aware threshold PRF only the <span class="forest-only">forest chain values</span><span class="fors-only"><i>k</i> FORS secrets</span> the message selects. Secure against <i>t</i>&nbsp;&minus;&nbsp;1 malicious operators (with abort). Key generation and preprocessing need all 2<i>t</i>&nbsp;&minus;&nbsp;1 operators online; signing needs only <i>t</i>. An arbitrary number of signatures can be preprocessed in advance.</p>
-      <div class="thr">
-        <div class="scroll">
-        <table class="cmp plain">
-          <thead><tr><th><span class="sub">For 2-of-3</span></th><th>Keygen</th><th>Preprocessing<br><span class="sub">(per signature)</span></th></tr></thead>
-          <tbody data-f="th-traffic"></tbody>
-        </table>
-        </div>
+      <h2>Threshold, <i>t</i>-of-(2<i>t</i>&nbsp;&minus;&nbsp;1)<span class="info w" tabindex="0" role="button" aria-label="More information" id="thr-tip" data-tip="">i</span></h2>
+      <div class="thr" data-stable>
         <p class="bn" data-f="th-life">&nbsp;</p>
-      </div>
+        <div class="thr-tabs" data-f="th-traffic"></div>
       </div>
     </div>
   </section>
@@ -1084,8 +1072,9 @@ footer a + a { margin-left: 1.25rem; }
   }
   function bytes(gb) {   // two significant digits, rounded up: 3.6 GB, 230 MB
     var r = function (v) { return up(v, 2); };
-    if (gb >= 999.5) return r(gb / 1000) + '&nbsp;TB';
-    if (gb >= 0.995) return r(gb) + '&nbsp;GB';
+    // the unit of the rounded figure: 994.6 MB rounds up to 1 GB, not to "1000 MB"
+    if (r(gb) >= 1000) return r(gb / 1000) + '&nbsp;TB';
+    if (r(gb * 1000) >= 1000) return r(gb) + '&nbsp;GB';
     return r(gb * 1000) + '&nbsp;MB';
   }
   function pow2t(e) { return '2' + String(e).replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }   // in a tip
@@ -1193,6 +1182,21 @@ footer a + a { margin-left: 1.25rem; }
 
     [].forEach.call(document.querySelectorAll('[data-shape]'), function (e) { e.hidden = e.dataset.shape !== S.shape; });
 
+    // the tip of the threshold section's title: how the scheme works, for the chosen shape and few-time signature
+    var T1 = 't − 1', T2 = '2t − 1', layT = S.shape === 'layered';
+    document.getElementById('thr-tip').setAttribute('data-tip',
+      '(not audited, not production ready)\n' +
+      'As in [PRAWNS](https://eprint.iacr.org/2026/2142), the secret values are XOR-encrypted under a context-aware threshold PRF. ' +
+      'Unlike PRAWNS, key generation is an honest-majority MPC among the ' + T2 + " operators, with no trusted dealer (i.e. it's DKG). It builds only " +
+      (layT ? 'the top XMSS layer.' : 'the kept subtree of the XMSS tree and the pseudorandom surrogate nodes above it.') +
+      '\nPreprocessing, before a message: the operators pick a FTS leaf at random' + (layT ? '' : ' in the kept subtree') +
+      ' and MPC-generate its ' + (isForest() ? 'WOTS forest' : 'FORS key') + (layT ? ' and the trees of the lower layers' : '') +
+      ' (an idea from [Riva Labs](https://www.riva.xyz/)).' +
+      '\nOnline: they grind the randomizer in the clear onto it (about ' + pow2t(main.h) + ' hashes), and open via the ' +
+      'context-aware threshold PRF only the ' + (isForest() ? 'forest chain values' : 'k FORS secrets') + ' the message selects.' +
+      '\nSecure against ' + T1 + ' malicious operators (with abort). Key generation and preprocessing need all ' + T2 +
+      ' operators online; signing needs only t. An arbitrary number of signatures can be preprocessed in advance.');
+
     // one signer: the pruned key at three sizes, or the layered key, on three devices; the Ledger with the help of the host
     var lay_ = S.shape === 'layered', ledger = rate('Ledger Nano S+');
     var devs = [
@@ -1248,18 +1252,30 @@ footer a + a { margin-left: 1.25rem; }
     });
 
     // threshold, with the chosen hash, for the chosen shape: the layered key, or a pruned key with the Ledger's subtree
-    // traffic per operator at about 1 bit per AND gate
-    var MPC = '<th>Traffic' + info('Per operator, for 2-of-3.&#10;Thanks to honest-majority MPC with replicated sharing (Araki et al., CCS 2016), each AND gate costs roughly 1 bit of bandwidth per operator, with malicious security (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020)') + '</th>';
     var th = lay_ ? thr('layered') : thr('pruned', devs[0].b);
-    var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + (keccak() ? 'Keccak-f permutation' : S.hash + ' compression') + '), for 2-of-3') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
-    set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
-      life1(isForest() ? th.lifetime : th.fors.lifetime) + ' signatures' + deg(th) + '.');
-    // hidden for a layered key but keeping its place, so that switching the shape does not move the page
-    var thLife = document.querySelector('[data-f="th-life"]');
-    thLife.style.visibility = lay_ ? 'hidden' : ''; thLife.setAttribute('aria-hidden', lay_ ? 'true' : 'false');
-    set('th-traffic', '<tr>' + MPC + '<td>' + bytes(th.keygen_gb) + '</td><td>' + vs(bytes(th.fors.prep_mb / 1000), bytes(th.prep_mb / 1000)) + '</td></tr>' +
-      '<tr>' + ROUNDS + '<td>' + comma(th.keygen_rounds) + '</td><td>' + vs(comma(th.fors.prep_rounds), comma(th.prep_rounds)) + '</td></tr>');
+    set('th-life', '(subtree of 2<sup>' + devs[0].b + '</sup>, lifetime of ' + life1(isForest() ? th.lifetime : th.fors.lifetime) + ' signatures' + deg(th) + ', as on the Ledger)');
+    // not for a layered key (the block keeps the height of its taller shape, so the page below does not move)
+    document.querySelector('[data-f="th-life"]').hidden = lay_;
+    // one table per committee: the traffic per operator, at the committee's bits per AND gate, and the rounds,
+    // at its rounds per layer of AND gates plus the one that opens. The data is that of 2-of-3; replicated sharing
+    // among n = 2t - 1 operators goes through one collector, at ((n - 1) + (t - 1)) / n bits per AND gate per
+    // operator and two rounds per layer (the note, "Threshold costs"): 1.2 bits for 3-of-5.
+    set('th-traffic', [{ t: 2, n: 3, bits: 1, per: 1 }, { t: 3, n: 5, bits: 1.2, per: 2 }].map(function (c) {
+      var name = c.t + '-of-' + c.n, first = c.per === 1;
+      var rd = function (r) { return comma((r - 1) * c.per + 1); };
+      var MPC = '<th>Traffic' + info('Per operator, for ' + name + '.&#10;' + (first ?
+        'Thanks to honest-majority MPC with replicated sharing (Araki et al., CCS 2016), each AND gate costs roughly 1 bit of bandwidth per operator' :
+        'Replicated sharing among ' + c.n + ' operators goes through one collector: each AND gate costs roughly ' + c.bits + ' bits of bandwidth per operator') +
+        ', with malicious security (Boyle et al., CCS 2019; Goyal and Song, CRYPTO 2020)') + '</th>';
+      var ROUNDS = '<th>Rounds' + info((first ? 'One communication round' : 'Two communication rounds, through the collector,') +
+        ' per layer of AND gates (' + comma(th.and_depth) + ' per ' + (keccak() ? 'Keccak-f permutation' : S.hash + ' compression') + '), for ' + name) + '</th>';
+      return '<div class="scroll"><table class="cmp plain"><thead><tr><th><span class="sub">For ' + name + '</span></th>' +
+        '<th>Keygen</th><th>Preprocessing<br><span class="sub">(per signature)</span></th></tr></thead><tbody>' +
+        '<tr>' + MPC + '<td>' + bytes(th.keygen_gb * c.bits) + '</td><td>' +
+        vs(bytes(th.fors.prep_mb * c.bits / 1000), bytes(th.prep_mb * c.bits / 1000)) + '</td></tr>' +
+        '<tr>' + ROUNDS + '<td>' + rd(th.keygen_rounds) + '</td><td>' + vs(rd(th.fors.prep_rounds), rd(th.prep_rounds)) + '</td></tr></tbody></table></div>';
+    }).join(''));
 
     // what the forest changes, against the FORS figures of the same configuration (gains rounded down, losses up)
     document.getElementById('v-tip').setAttribute('data-tip', forsTip(V) + '\n\n' + forestTip(main.coords) + '\n\n' +
