@@ -206,8 +206,8 @@ env LEAN_NUM_THREADS=1 nice -n 19 lake exe cache get
 env LEAN_NUM_THREADS=1 nice -n 19 lake build FORS
 ```
 
-No `sorry`, `native_decide`, or new axioms are used. A build from scratch takes about 2.5 min on 128
-cores (it was 6 min): the certificate checks depend only on the checker definitions
+No `sorry`, `native_decide`, or new axioms are used. A build from scratch takes about 3 min on 64
+threads (75 CPU-minutes, both parameter sets): the certificate checks depend only on the checker definitions
 ([Checkers/](FORS/Checkers)), not on the proof, and each configuration's checks are split into small
 modules (`Certificates/H<h>/<config>/{Data,Small,Checks<i>,SW}.lean`, collected by
 `Certificates/H<h>.lean`), so they run in parallel with the proof chain.
