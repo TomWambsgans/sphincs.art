@@ -317,9 +317,11 @@ def verifier_source(s):
     A node of a path hashes the value and its sibling, the value on the left or on the right by the low bit
     of its index: the value is written first, as a word, and the sibling is then copied from the calldata,
     n bytes exactly, on the other side (on the right it overwrites the tail of the value; on the left the
-    tail of the value is past the hashed length). At n = 16 the two places differ by a shift of that bit. At
-    n > 16 they do not (20 and 24 are not powers of two), and the place is read in a constant instead:
-    `byte(bit, payload | payload + n | 0...)`, 6 gas where a multiplication by n would take 8.
+    tail of the value is past the hashed length). The place of the value is read in a constant,
+    `byte(bit, payload | payload + n | 0...)`, and the sibling's is their sum minus it: 6 gas for the place,
+    where a multiplication by n and an addition would take 14. At n = 16 the two places differ by a shift of
+    the bit, which with the addition takes 12: the constant is used there too (measured: 0.7 to 3.5% less
+    execution gas).
 
     The digest input is P | root | m | BE32(i) | R at 0, n, 2n, 2n + 32, 2n + 36: P, the root and m are words
     written in that order, each over the tail of the one before (at n = 16 P | root is the one word `pk`),
@@ -375,16 +377,6 @@ def verifier_source(s):
 """
 
     def level(index, z, offset):
-        if N == 16:
-            return f"""                {{
-                    let b := shl(4, and({index}, 1))
-                    {index} := shr(1, {index})
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, {offset}), 16)
-                    mstore(0x10, or(or(base, {z << 32:#x}), {index}))
-                    h := keccak256(0, 0x50)
-                }}
-"""
         # `b`: where the value goes, the payload's first or second place; the sibling goes to the other
         return f"""                {{
                     let b := byte(and({index}, 1), {(PL << 8 | PL + N) << 240:#x})

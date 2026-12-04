@@ -16,82 +16,82 @@ contract SignerU30 {
                 mstore(0x10, or(base, t))
                 h := keccak256(0, 0x40)
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 16), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 16), 16)
                     mstore(0x10, or(or(base, 0x100000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 32), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 32), 16)
                     mstore(0x10, or(or(base, 0x200000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 48), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 48), 16)
                     mstore(0x10, or(or(base, 0x300000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 64), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 64), 16)
                     mstore(0x10, or(or(base, 0x400000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 80), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 80), 16)
                     mstore(0x10, or(or(base, 0x500000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 96), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 96), 16)
                     mstore(0x10, or(or(base, 0x600000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 112), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 112), 16)
                     mstore(0x10, or(or(base, 0x700000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 128), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 128), 16)
                     mstore(0x10, or(or(base, 0x800000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 144), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 144), 16)
                     mstore(0x10, or(or(base, 0x900000000), t))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(t, 1))
+                    let b := byte(and(t, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     t := shr(1, t)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 160), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 160), 16)
                     mstore(0x10, or(or(base, 0xa00000000), t))
                     h := keccak256(0, 0x50)
                 }
@@ -567,66 +567,66 @@ contract SignerU30 {
             function path8(h0, e, p, base) -> h {
                 h := h0
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 0), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 0), 16)
                     mstore(0x10, or(or(base, 0x100000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 16), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 16), 16)
                     mstore(0x10, or(or(base, 0x200000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 32), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 32), 16)
                     mstore(0x10, or(or(base, 0x300000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 48), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 48), 16)
                     mstore(0x10, or(or(base, 0x400000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 64), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 64), 16)
                     mstore(0x10, or(or(base, 0x500000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 80), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 80), 16)
                     mstore(0x10, or(or(base, 0x600000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 96), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 96), 16)
                     mstore(0x10, or(or(base, 0x700000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 112), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 112), 16)
                     mstore(0x10, or(or(base, 0x800000000), e))
                     h := keccak256(0, 0x50)
                 }
@@ -636,82 +636,82 @@ contract SignerU30 {
             function path10(h0, e, p, base) -> h {
                 h := h0
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 0), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 0), 16)
                     mstore(0x10, or(or(base, 0x100000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 16), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 16), 16)
                     mstore(0x10, or(or(base, 0x200000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 32), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 32), 16)
                     mstore(0x10, or(or(base, 0x300000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 48), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 48), 16)
                     mstore(0x10, or(or(base, 0x400000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 64), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 64), 16)
                     mstore(0x10, or(or(base, 0x500000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 80), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 80), 16)
                     mstore(0x10, or(or(base, 0x600000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 96), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 96), 16)
                     mstore(0x10, or(or(base, 0x700000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 112), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 112), 16)
                     mstore(0x10, or(or(base, 0x800000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 128), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 128), 16)
                     mstore(0x10, or(or(base, 0x900000000), e))
                     h := keccak256(0, 0x50)
                 }
                 {
-                    let b := shl(4, and(e, 1))
+                    let b := byte(and(e, 1), 0x3040000000000000000000000000000000000000000000000000000000000000)
                     e := shr(1, e)
-                    mstore(add(0x30, b), h)
-                    calldatacopy(sub(0x40, b), add(p, 144), 16)
+                    mstore(b, h)
+                    calldatacopy(sub(0x70, b), add(p, 144), 16)
                     mstore(0x10, or(or(base, 0xa00000000), e))
                     h := keccak256(0, 0x50)
                 }
