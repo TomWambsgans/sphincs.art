@@ -3,7 +3,10 @@
 
 For each configuration (scripts/scheme.py: both parameter sets, every lifetime, pruned and uniform) this
 writes src/<Name>.sol, a verifier in inline assembly with the parameters as literals, and test/<Name>.t.sol,
-a Foundry test that checks a valid signature, tampered ones, and logs the gas of one verification. A
+a Foundry test that checks a valid signature, logs the gas of one verification, and checks that tampered
+signatures are rejected (a bit of every byte, every bit of the key, the message and the counters, other
+lengths, a signature whose bottom layer is signed at a sum that is not the target, and signatures made for a
+root that differs in one bit). A
 verifier does not depend on the subtree a pruned key keeps. The signatures come from the reference signer
 below (Python, slow, any parameter set) and, for the signer-friendly configurations, from crates/sphincs as
 well (vectors/<Name>.json, written by its example evm_vectors), so those verifiers are checked against the
@@ -18,7 +21,8 @@ first), with the WOTS+C code as a parameter: chains of 2^w positions (128 / w ch
     python3 evm/gen.py --measure       runs `forge test` and writes gas.json, which scripts/scheme.py reads
 
 The gas of a verifier is that of a call to it from the test contract, the address warm: the same for every
-signature within 0.3% (the target sum fixes the number of chain steps); gas.json keeps the largest.
+signature within about 0.5% (the target sum fixes the number of chain steps); gas.json keeps the largest of its
+test vectors.
 """
 
 import json
@@ -85,17 +89,18 @@ class Scheme:
         ends = b"".join(self.chain(layer, tree, leaf, i, 0, self.c - 1, secrets[i]) for i in range(self.v))
         return th(self.P, adrs(layer, tree, WOTS_PK, leaf), ends)
 
-    def codeword(self, h32):
+    def digits(self, h32):
         bits = int.from_bytes(h32, "big")
-        x = [(bits >> (256 - self.w * (i + 1))) & (self.c - 1) for i in range(self.v)]
+        return [(bits >> (256 - self.w * (i + 1))) & (self.c - 1) for i in range(self.v)]
+
+    def codeword(self, h32):
+        x = self.digits(h32)
         return x if sum(x) == self.T else None
 
-    def encode(self, layer, tree, leaf, message, counter):
-        return self.codeword(H(self.P + adrs(layer, tree, WOTS_ENC, leaf) + message + counter.to_bytes(4, "big")))
-
-    def wots_sign(self, layer, tree, leaf, message):
-        counter = 0
-        while (x := self.encode(layer, tree, leaf, message, counter)) is None:
+    def wots_sign(self, layer, tree, leaf, message, total=None):
+        """`total`: the sum of the digits signed, the target sum unless a test asks for a signature to reject."""
+        counter, prefix = 0, self.P + adrs(layer, tree, WOTS_ENC, leaf) + message
+        while sum(x := self.digits(H(prefix + counter.to_bytes(4, "big")))) != (self.T if total is None else total):
             counter += 1
         secrets = self.wots_secrets(layer, tree, leaf)
         return counter.to_bytes(4, "big") + b"".join(
@@ -154,11 +159,14 @@ class Scheme:
         self.root = node
         return self.P + self.root
 
-    def sign(self, m):
+    def sign(self, m, off_sum=False, root=None):
+        """For the tests, signatures to reject. `off_sum`: the bottom layer is signed at the sum T - 1, which only
+        the sum check rejects. `root`: the digest takes this root, so the signature is one of the key (P, root),
+        which only the comparison with the root rejects."""
         below_top, i = self.below(self.d - 1), 0
         while True:
             R = H(b"R" + self.seed + m + i.to_bytes(8, "big"))[:16]
-            idx, leaves = self.fields(self.digest(self.P, self.root, m, R))
+            idx, leaves = self.fields(self.digest(self.P, root or self.root, m, R))
             if (idx >> below_top) >> self.kept == self.start >> self.kept:
                 break
             i += 1
@@ -167,7 +175,7 @@ class Scheme:
         for layer, height in enumerate(self.layers):
             e = idx >> self.below(layer)
             tree, leaf = e >> height, e & ((1 << height) - 1)
-            sig += self.wots_sign(layer, tree, leaf, message)
+            sig += self.wots_sign(layer, tree, leaf, message, self.T - 1 if off_sum and layer == 0 else None)
             if layer == self.d - 1:
                 local = leaf - self.start
                 path = [self.top_levels[z][(local >> z) ^ 1] if z < self.kept else self.surrogates[z - self.kept]
@@ -235,7 +243,7 @@ def configs():
     out = []
     for var in scheme.VARIANTS:
         code = "WOTS+C %d chains of length %d, target sum %d" % (var.v, var.q, var.t)
-        for L, h, shape, b, (k, a), _, lay in scheme.variant_configurations(var):
+        for L, h, shape, b, (k, a), lay in scheme.variant_configurations(var):
             if shape == "pruned" and b != h:
                 continue
             note = ("pruned 2^%d: one tree of height %d" % (L, h) if shape == "pruned" else
@@ -243,7 +251,7 @@ def configs():
             s = Scheme(name_of(var, L, shape), list(lay)[::-1], var.q.bit_length() - 1, var.t, k, a,
                        kept=8 if shape == "pruned" else None, note=note)
             s.variant, s.lifetime, s.shape = var.name, L, shape
-            C = scheme.Costs(scheme.HASHES[0], (k, a), var, 0, lay)
+            C = scheme.Costs(scheme.HASHES[0], (k, a), var, lay)
             assert (s.v, s.c) == (var.v, var.q) and s.sig_size == scheme.size(h, shape, (k, a), var, lay), s.name
             s.expected_calls = C.verify_calls(h, shape)
             out.append(s)
@@ -262,6 +270,8 @@ def verifier_source(s):
     overwritten or past the hashed length), so no value is shifted. An address is written whole (one `mstore`
     at 0x10) or by its low bytes (`mstore8`): the chain at 0x2b, the step at 0x2f."""
     A, K, W, V, C1 = s.a, s.k, s.w, s.v, s.c - 1
+    # The address is assembled by `or` without masks, and the sum is checked in lanes: the fields must fit.
+    assert max(s.layers) <= 32 and K << A <= 1 << 32 and V <= 256 and s.T < (1 << 8 if W == 2 else 1 << 16)
     o = 8 * (s.tb + s.lb)                       # the bit where the FORS leaves start in the digest
     LEAF = 0x80                                 # P | ADRS(WOTS_PK) | the chain ends
     ROOTS = (LEAF + 0x30 + 16 * V + 0x20 + 31) // 32 * 32          # P | ADRS(FORS_ROOTS) | the roots
@@ -368,7 +378,8 @@ pragma solidity ^0.8.24;
 contract {s.name} {{
     function verify(bytes32 pk, bytes32 m, bytes calldata sig) external pure returns (bool) {{
         assembly {{
-            // Memory: P at 0x00, the address at 0x10, the payload from 0x30 (see evm/gen.py).
+            // Memory: P at 0x00, the address at 0x10, the payload from 0x30 (see evm/gen.py). The block uses memory
+            // from 0 without allocating, free-memory pointer included, and always ends in `return`: not to be inlined.
             // {LEAF:#x}: the input of a one-time leaf. {ROOTS:#x}: the input of the FORS key.
 
             /// The root of the FORS tree of the leaf of tree index `t`, whose secret and path are at `p`.
@@ -414,15 +425,27 @@ contract {s.name} {{
 """
 
 
-def test_source(s, vectors):
+def test_source(s, vectors, rejected):
     cases = ""
-    for i, (label, pk, m, sig) in enumerate(vectors):
+    for label, pk, m, sig in vectors:
         cases += f"""
     function test_{label}() public {{
         check("{label}", 0x{pk.hex()}, 0x{m.hex()},
             hex"{sig.hex()}");
     }}
 """
+    for label, pk, m, sig in rejected:
+        cases += f"""
+    function test_{label}() public view {{
+        (bool ok,) = run(abi.encodeCall(v.verify, (0x{pk.hex()}, 0x{m.hex()},
+            hex"{sig.hex()}")));
+        require(!ok, "{label}: accepted");
+    }}
+"""
+    counters, at = [], 16 + 16 * (s.a + 1) * s.k
+    for height in s.layers:
+        counters.append(at)
+        at += 4 + 16 * s.v + 16 * height
     return f"""// SPDX-License-Identifier: MIT OR Apache-2.0
 // Generated by evm/gen.py.
 pragma solidity ^0.8.24;
@@ -444,6 +467,14 @@ contract {s.name}Test {{
         used = g - gasleft();
     }}
 
+    /// The call with one bit of its calldata flipped (byte `at`, bit `bit`) is rejected.
+    function flipped(bytes memory cd, uint256 at, uint256 bit) internal view {{
+        cd[at] ^= bytes1(uint8(1 << bit));
+        (bool ok,) = run(cd);
+        require(!ok, "a tampered call is accepted");
+        cd[at] ^= bytes1(uint8(1 << bit));
+    }}
+
     function check(string memory label, bytes32 pk, bytes32 m, bytes memory sig) internal {{
         bytes memory cd = abi.encodeCall(v.verify, (pk, m, sig));
         (bool ok,) = run(cd);                      // warms the account
@@ -457,16 +488,23 @@ contract {s.name}Test {{
         emit log_named_uint(string.concat(label, ": calldata bytes"), cd.length);
         emit log_named_uint(string.concat(label, ": calldata zero bytes"), zeros);
         emit log_named_uint(string.concat(label, ": execution gas (call, warm)"), used);
-        for (uint256 at = 0; at < sig.length; at += 97) {{
-            sig[at] ^= 0x01;
-            (ok,) = run(abi.encodeCall(v.verify, (pk, m, sig)));
-            require(!ok, "a tampered signature is accepted");
-            sig[at] ^= 0x01;
+        // the calldata: selector, pk at 4, m at 36, offset, length, the signature at 132
+        for (uint256 i = 0; i < 512; i++) flipped(cd, 4 + i / 8, i % 8);                 // every bit of pk and m
+        for (uint256 i = 0; i < sig.length; i++) flipped(cd, 132 + i, i % 8);            // a bit of every byte
+        uint256[{len(counters)}] memory counters = [{", ".join(("uint256(%d)" if i == 0 else "%d") % c for i, c in enumerate(counters))}];
+        for (uint256 c = 0; c < counters.length; c++) {{
+            for (uint256 i = 0; i < 32; i++) flipped(cd, 132 + counters[c] + i / 8, i % 8);   // every bit of a counter
         }}
-        (ok,) = run(abi.encodeCall(v.verify, (pk, m ^ bytes32(uint256(1)), sig)));
-        require(!ok, "another message is accepted");
-        (ok,) = run(abi.encodeCall(v.verify, (pk ^ bytes32(uint256(1)), m, sig)));
-        require(!ok, "another root is accepted");
+        (ok,) = run(cd);
+        require(ok);
+        // other lengths: one byte more, one byte less
+        (ok,) = run(abi.encodeCall(v.verify, (pk, m, bytes.concat(sig, hex"00"))));
+        require(!ok, "a longer signature is accepted");
+        assembly {{
+            mstore(sig, sub(mload(sig), 1))
+        }}
+        (ok,) = run(abi.encodeCall(v.verify, (pk, m, sig)));
+        require(!ok, "a shorter signature is accepted");
     }}
 {cases}}}
 """
@@ -478,9 +516,14 @@ def build(s):
     sig = s.sign(m)
     ok, calls = s.verify(pk, m, sig)
     assert ok and calls == s.expected_calls, s.name
-    bad = bytearray(sig)
-    bad[40] ^= 1
-    assert not s.verify(pk, m, bytes(bad))[0]
+    off_sum = s.sign(m, off_sum=True)
+    assert not s.verify(pk, m, off_sum)[0] and len(off_sum) == len(sig)
+    rejected = [("python_off_sum", pk, m, off_sum)]
+    for bit in (0, 127):                        # the key (P, the root with one bit flipped), signed as that key
+        other = (int.from_bytes(s.root, "big") ^ (1 << bit)).to_bytes(16, "big")
+        forged = s.sign(m, root=other)
+        assert not s.verify(s.P + other, m, forged)[0]
+        rejected.append(("python_root_bit%d" % bit, s.P + other, m, forged))
     vectors = [("python", pk, m, sig)]
     if s.variant == "signer":
         r = json.load(open(os.path.join(HERE, "vectors", s.name + ".json")))
@@ -490,7 +533,7 @@ def build(s):
     os.makedirs(os.path.join(HERE, "src"), exist_ok=True)
     os.makedirs(os.path.join(HERE, "test"), exist_ok=True)
     open(os.path.join(HERE, "src", s.name + ".sol"), "w").write(verifier_source(s))
-    open(os.path.join(HERE, "test", s.name + ".t.sol"), "w").write(test_source(s, vectors))
+    open(os.path.join(HERE, "test", s.name + ".t.sol"), "w").write(test_source(s, vectors, rejected))
     return s.name, s.sig_size, calls
 
 

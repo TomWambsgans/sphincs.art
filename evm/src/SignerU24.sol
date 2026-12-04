@@ -6,7 +6,8 @@ pragma solidity ^0.8.24;
 contract SignerU24 {
     function verify(bytes32 pk, bytes32 m, bytes calldata sig) external pure returns (bool) {
         assembly {
-            // Memory: P at 0x00, the address at 0x10, the payload from 0x30 (see evm/gen.py).
+            // Memory: P at 0x00, the address at 0x10, the payload from 0x30 (see evm/gen.py). The block uses memory
+            // from 0 without allocating, free-memory pointer included, and always ends in `return`: not to be inlined.
             // 0x80: the input of a one-time leaf. 0x4e0: the input of the FORS key.
 
             /// The root of the FORS tree of the leaf of tree index `t`, whose secret and path are at `p`.

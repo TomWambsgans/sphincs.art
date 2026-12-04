@@ -101,7 +101,7 @@ ALPHA = n_sum(V, Q, T) / Q**V  # probability that a counter gives sum T
 
 class Variant:
     """A parameter set: the WOTS+C code (v chains of length q, target sum t), the uniform key of each lifetime
-    (its layers, top first, FORS (k, a) and proof-of-work bits), the pruned key of each lifetime (its height and
+    (its layers, top first, and FORS (k, a)), the pruned key of each lifetime (its height and
     its FORS shape), and the hashes it is defined with."""
 
     def __init__(self, name, v, q, t, uniform, pruned_height, pruned_fors, hashes):
@@ -113,7 +113,7 @@ class Variant:
 
 
 # Signer-friendly: today's parameters, proved in Lean.
-SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka, 0) for L, (h, ka) in UNIFORM.items()}, lambda L: L - 4,
+SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFORM.items()}, lambda L: L - 4,
                  lambda L: (24, 10), ("Keccak-256", "BLAKE2s", "SHA-256"))
 # Compact: sized for the EVM after Glamsterdam (EIP-7976: a transaction pays at least 64 gas per calldata byte),
 # where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, COMPACT_MARGIN;
@@ -121,8 +121,9 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka, 0) for L, (h, ka) in UN
 # signing in a minute (350K hashes) and generating a uniform key in at most 10, with trees at most 28 high as the
 # signer-friendly ones (so that a host can still grind onto a prepared instance), and no proof of work on the
 # digest (FORS+C), which that grinding could not afford. Chains of length 16 are FIPS 205's and fit the 128-bit
-# digest (32 chains); with the measured costs they beat chains of length 8 under the calldata floor and above it
-# (length 32 saves 6% of the bytes for 40% more execution). Target sum 301: about 1,000 counter tries per layer. A uniform key
+# digest (32 chains). Against chains of length 8, each with its best shape, they cost 4 to 11% less under the
+# calldata floor and 5 to 11% more above it; chains of length 32 save 2 to 6% more under the floor for 6 to 29%
+# more above it. Target sum 301: about 1,000 counter tries per layer. A uniform key
 # has FORS trees of height 11 under layers of 8. A pruned key is one tree two levels taller than a
 # signer-friendly one (at most 28), with 13 FORS trees of height 13: the smallest whose full key reaches the
 # lifetime with the margin. A shorter tree gives a signer that keeps a small subtree fewer landing bits: a Ledger
@@ -130,8 +131,8 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka, 0) for L, (h, ka) in UN
 # an instance signs 16 times and the keys take more FORS trees of the same heights: 21 of height 11 for a uniform
 # key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Not proved in Lean.
 COMPACT = Variant("compact", 32, 16, 301,
-                  {24: ((10, 8, 8), (13, 11), 0), 26: ((12, 8, 8), (13, 11), 0), 28: ((12, 8, 8), (15, 11), 0),
-                   30: ((12, 8, 8), (17, 11), 0), 32: ((12, 8, 8), (21, 11), 0)},
+                  {24: ((10, 8, 8), (13, 11)), 26: ((12, 8, 8), (13, 11)), 28: ((12, 8, 8), (15, 11)),
+                   30: ((12, 8, 8), (17, 11)), 32: ((12, 8, 8), (21, 11))},
                   lambda L: min(L - 2, 28), lambda L: (16, 13) if L == 32 else (13, 13),
                   ("Keccak-256",))
 VARIANTS = (SIGNER, COMPACT)
@@ -202,12 +203,12 @@ def size(h, shape, ka, var=SIGNER, lay=None):
 
 class Costs:
     """Per-call and per-component compressions of one hash, with a FORS of k trees of height a (`fts`), for a
-    parameter set `var`, `pow_bits` bits of proof of work on the digest and, for a uniform key, its layers `lay`
-    (top first; those of the signer-friendly key of its height by default)."""
+    parameter set `var` and, for a uniform key, its layers `lay` (top first; those of the signer-friendly key of
+    its height by default)."""
 
-    def __init__(self, H, fts, var=SIGNER, pow_bits=0, lay=None):
+    def __init__(self, H, fts, var=SIGNER, lay=None):
         c = H.call
-        self.H, self.fts, self.var, self.pow_bits, self.lay = H, fts, var, pow_bits, lay
+        self.H, self.fts, self.var, self.lay = H, fts, var, lay
         V, Q = var.v, var.q
         self.derive, self.step, self.node = c(32), c(N), c(2 * N)
         self.wots_pk = c(V * N)
@@ -240,7 +241,7 @@ class Costs:
         k, a = self.fts
         hb = self.layers(h, shape)[-1]
         index = -(-(h - hb) // 8) + -(-hb // 8)
-        return index + -(-(k * a + self.pow_bits) // 8), index
+        return index + -(-(k * a) // 8), index
 
     def digest_calls(self, h, shape):
         """Hash calls of the digest, 32 of its bytes per call."""
@@ -323,8 +324,8 @@ class Costs:
         ls = self.layers(h, shape)
         bb = self.kept(h, shape, b)
         attempt = self.grind_attempt(h, shape)
-        # the randomizer is ground into the kept subtree (a pruned key) and until the proof-of-work bits are zero
-        grind = 2 ** ((h - bb if shape == "pruned" else 0) + self.pow_bits) * attempt
+        # the randomizer is ground into the kept subtree (a pruned key)
+        grind = 2 ** (h - bb if shape == "pruned" else 0) * attempt
         # the landing digest is computed once more in full, then the FORS instance is built
         total = self.rnd + self.digest_state + grind + self.digest_calls(h, shape) * self.digest + self.fts_sign
         total += len(ls) * self.wots_sign()
@@ -408,13 +409,13 @@ def configurations():
 
 
 def variant_configurations(var):
-    """(L, h, shape, b, FORS (k, a), proof-of-work bits, layers) of every configuration of a parameter set."""
+    """(L, h, shape, b, FORS (k, a), layers) of every configuration of a parameter set."""
     for L in LIFETIMES:
         h = var.pruned_height(L)
         for b in [h] + [bb for bb in (PRUNED if var is SIGNER else (12, 20)) if bb < h]:
-            yield L, h, "pruned", b, var.pruned_fors(L), 0, (h,)
-        lay, ka, g = var.uniform[L]
-        yield L, sum(lay), "layered", sum(lay), ka, g, lay
+            yield L, h, "pruned", b, var.pruned_fors(L), (h,)
+        lay, ka = var.uniform[L]
+        yield L, sum(lay), "layered", sum(lay), ka, lay
 
 
 # The limits of the compact keys at 100 bits: the largest the certificate generator certifies with the small
@@ -447,12 +448,12 @@ COMPACT_BITS100 = {
 }
 
 
-def estimated(h, shape, b, ka, g):
+def estimated(h, shape, b, ka):
     """(estimated limit, cover attack, limit at 100 bits) of a configuration that is not proved: at 127 bits the
-    cover model's lifetime (the proof-of-work bits count as the landing of a pruned key does), less COMPACT_MARGIN;
-    at 100 bits what the certificate generator certifies (COMPACT_BITS100)."""
+    cover model's lifetime, less COMPACT_MARGIN; at 100 bits what the certificate generator certifies
+    (COMPACT_BITS100)."""
     k, a = ka
-    x = fors_log2_lifetime(h + g, h, a, k) if shape == "layered" else fors_log2_lifetime(h, b, a, k)
+    x = fors_log2_lifetime(h, h if shape == "layered" else b, a, k)
     attack = math.floor(2**x)
     return math.floor(attack / COMPACT_MARGIN), attack, COMPACT_BITS100[(h, shape, b, k, a)]
 
@@ -480,12 +481,12 @@ def site_data():
             if H.name not in var.hashes:
                 continue
             ands = ANDS[H.name]
-            for L, h, shape, b, ka, g, lay in variant_configurations(var):
-                C = Costs(H, ka, var, g, lay)
+            for L, h, shape, b, ka, lay in variant_configurations(var):
+                C = Costs(H, ka, var, lay)
                 if var is SIGNER:
                     (lifetime, attack), lifetime100 = proved(L, h, shape, b), proved100(L, h, shape, b)
                 else:
-                    lifetime, attack, lifetime100 = estimated(h, shape, b, ka, g)
+                    lifetime, attack, lifetime100 = estimated(h, shape, b, ka)
                 signs = {}
                 for kib in (16, 1024, 16 * 1024):
                     base, grind, tree = C.sign(h, shape, b, kib * 1024)
@@ -493,24 +494,22 @@ def site_data():
                 nbytes, calls = size(h, shape, ka, var, lay), C.verify_calls(h, shape)
                 gas = evm_gas(var, L, shape, nbytes, calls, len(lay)) if H.name == "Keccak-256" else None
                 out["configs"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b,
-                                           layers=list(lay), k=ka[0], a=ka[1], pow=g,
+                                           layers=list(lay), k=ka[0], a=ka[1],
                                            wots=dict(v=var.v, len=var.q, t=var.t, tries=round(1 / var.alpha)),
                                            size=nbytes, verify=C.verify(h, shape), verify_calls=calls, gas=gas,
                                            keygen=round(C.keygen(h, shape, b)), sign=signs,
-                                           grind=round(2 ** ((h - b if shape == "pruned" else 0) + g)),
+                                           grind=2 ** (h - b if shape == "pruned" else 0),
                                            lifetime=lifetime, attack=attack, lifetime100=lifetime100,
                                            estimate=var is not SIGNER))
                 if shape == "pruned" and b == h:
                     continue  # the full key is not for threshold signing
                 keygen, prep = C.mpc_keygen(h, shape, b), C.mpc_prep(h, shape)
-                # the Ledger signs with a 16 KiB cache: alone, or assisted from prepared instances; with a proof of
-                # work the host would grind 2^(h + g) randomizers onto a prepared instance: the Ledger signs alone
+                # the Ledger signs with a 16 KiB cache: alone, or assisted from prepared instances
                 base, grind, tree = C.sign(h, shape, b, 16 * 1024)
                 attempt = C.grind_attempt(h, shape)
-                np_ = 1 if g else ledger_prepared(h, H.name, C.device_online(), base + tree,
-                                                  b if shape == "pruned" else h, attempt)
+                np_ = ledger_prepared(h, H.name, C.device_online(), base + tree, b if shape == "pruned" else h, attempt)
                 out["threshold"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b, lifetime=lifetime,
-                                             lifetime100=lifetime100, estimate=var is not SIGNER, no_assist=bool(g), pow=g,
+                                             lifetime100=lifetime100, estimate=var is not SIGNER,
                                              keygen=round(keygen), prep=round(prep),
                                              grind=2**h // THRESHOLD_PREPARED, grind_attempt=attempt, and_depth=and_depth(H.name),
                                              keygen_rounds=rounds(H.name, var.q - 1),
