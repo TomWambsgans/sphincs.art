@@ -2,7 +2,7 @@
 
 Exploring leanSphincs: a hash-based stateless signature scheme for Post-Quantum Ethereum.
 
-- [Website](https://sphincs.art/)
+- [Website](https://sphincs.art/v3-beta/): the version of this repository, in beta ([sphincs.art](https://sphincs.art/) still serves v2.1)
 - [Note (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/leanSPHINCS.pdf)
 - [Slides (PDF)](https://github.com/TomWambsgans/sphincs.art/releases/download/doc-latest/slides.pdf): the privacy of a pruned key.
 - [Security proofs in Lean 4](formal/sphincs/README.md), for both parameter sets
