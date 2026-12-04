@@ -13,9 +13,9 @@ RHO = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14, 27, 41, 56, 8, 25, 43, 62, 18
 PI = [10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4, 15, 23, 19, 13, 12, 2, 20, 14, 22, 9, 6, 1]
 
 
-def permutation(secret, out_lanes=range(25)):
+def permutation(secret, out_bytes=200):
     """secret[lane][bit]: whether that state bit is secret. Returns the secret-secret AND gates of one
-    Keccak-f whose outputs are the lanes `out_lanes` (theta makes every earlier gate live)."""
+    Keccak-f whose output is the first `out_bytes` bytes of the state (theta makes every earlier gate live)."""
     a = [list(lane) for lane in secret]
     ands = 0
     for r in range(ROUNDS):
@@ -27,25 +27,25 @@ def permutation(secret, out_lanes=range(25)):
             nxt = a[PI[i]]
             a[PI[i]] = [carried[(j - RHO[i]) % 64] for j in range(64)]
             carried = nxt
-        live = range(25) if r < ROUNDS - 1 else out_lanes
+        live = 200 if r < ROUNDS - 1 else out_bytes
         new = [lane[:] for lane in a]
         for l in range(25):
             x, y = l % 5, l // 5
             b, cc = a[(x + 1) % 5 + 5 * y], a[(x + 2) % 5 + 5 * y]
             for i in range(64):
-                if b[i] and cc[i] and l in live:
+                if b[i] and cc[i] and 8 * l + i // 8 < live:
                     ands += 1
                 new[l][i] = a[l][i] or b[i] or cc[i]
         a = new
     return ands
 
 
-def th(steps=1):
-    """AND gates per hash and AND-depth of `steps` chained hashes Th(P, ADRS, x) = Keccak-256(P | ADRS | x)[:16]:
-    P (16 bytes) and ADRS (32 bytes) public (bytes 0..47), the 16-byte x secret (bytes 48..63), the padding
-    public, the output truncated to 16 bytes."""
-    secret = [[48 <= (8 * l + i // 8) < 64 for i in range(64)] for l in range(25)]
-    return permutation(secret, out_lanes=[0, 1]), ROUNDS * steps
+def th(steps=1, n=16):
+    """AND gates per hash and AND-depth of `steps` chained hashes Th(P, ADRS, x) = Keccak-256(P | ADRS | x)[:n]:
+    P (n bytes) and ADRS (32 bytes) public (bytes 0..n+31), the n-byte x secret (the n bytes after them), the
+    padding public, the output truncated to n bytes; n = 16 (127 bits of security), 20 (159) or 24 (191)."""
+    secret = [[n + 32 <= (8 * l + i // 8) < 2 * n + 32 for i in range(64)] for l in range(25)]
+    return permutation(secret, out_bytes=n), ROUNDS * steps
 
 
 if __name__ == "__main__":
@@ -53,3 +53,4 @@ if __name__ == "__main__":
     ands, _ = th()
     print(f"Th on a secret 16-byte value: {ands} AND gates; AND-depth of 1, 2, 3 chained hashes: "
           f"{[th(s)[1] for s in (1, 2, 3)]}")
+    print(f"Th on a secret 20-byte and 24-byte value: {th(n=20)[0]} and {th(n=24)[0]} AND gates")

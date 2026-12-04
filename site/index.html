@@ -344,12 +344,14 @@ footer .versions a + a { margin-left: 0; }
     </header>
     <div class="params">
       <div class="toggles" id="toggles">
-        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" tabindex="0" role="button" aria-label="About the lifetime" data-tip="How many signatures can be made, at ≥ 127 bits of security in the ROM, [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs). Security degrades gracefully beyond that.&#10;&#10;With Pruning this is the lifetime of the full tree; a device that keeps a subtree has the lifetime shown in its column.">i</span></span>
+        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" tabindex="0" role="button" aria-label="About the lifetime" data-tip="" data-tpl="How many signatures can be made, at ≥ {bits} bits of security in the ROM, {proof}. Security degrades gracefully beyond that.&#10;&#10;With Pruning this is the lifetime of the full tree; a device that keeps a subtree has the lifetime shown in its column.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-h" data-key="lt"><button type="button" role="radio" data-val="24" aria-label="2 to the 24">2<sup>24</sup></button><button type="button" role="radio" data-val="26" aria-label="2 to the 26">2<sup>26</sup></button><button type="button" role="radio" data-val="28" aria-label="2 to the 28">2<sup>28</sup></button><button type="button" role="radio" data-val="30" aria-label="2 to the 30">2<sup>30</sup></button><button type="button" role="radio" data-val="32" aria-label="2 to the 32">2<sup>32</sup></button></div>
-        <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="About the modes" data-tip="# Uniform&#10;A hypertree of three XMSS layers (the “layered” key of the note): the randomizer selects one of the 2ʰ FORS instances at random.&#10;&#10;# Pruning&#10;A single, large XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves and use pseudorandom nodes for the rest; signing grinds until its index lands in the subtree (an idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verification is unchanged.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FORS instances at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the FORS instances already used, and when grinding lands on one of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FORS instances repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
+        <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="About the modes" data-tip="" data-tpl="# Uniform&#10;A hypertree of {layers} XMSS layers (the “layered” key of the note): the randomizer selects one of the 2ʰ FORS instances at random.&#10;&#10;# Pruning&#10;A single, large XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves and use pseudorandom nodes for the rest; signing grinds until its index lands in the subtree (an idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verification is unchanged.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FORS instances at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the FORS instances already used, and when grinding lands on one of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FORS instances repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-shape" data-key="shape"><button type="button" role="radio" data-val="layered">Uniform</button><button type="button" role="radio" data-val="pruned">Pruning</button></div>
         <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="About the parameter sets" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-var" data-key="variant"><button type="button" role="radio" data-val="signer">Signer-friendly</button><button type="button" role="radio" data-val="compact">Compact</button></div>
+        <span class="sl"><span id="tl-level">Security</span><span class="info w dn" tabindex="0" role="button" aria-label="About the security levels" data-tip="Hash values of 16, 20 or 24 bytes: a higher level has longer signatures and more hashes.&#10;&#10;127 bits is NIST level 1 and 191 bits level 3; 159 bits is in between.">i</span></span>
+        <div class="seg" role="radiogroup" aria-labelledby="tl-level" data-key="level"><button type="button" role="radio" data-val="127">127 bits</button><button type="button" role="radio" data-val="159">159 bits</button><button type="button" role="radio" data-val="191">191 bits</button></div>
       </div>
       <div class="scroll">
       <table>
@@ -1031,17 +1033,34 @@ footer .versions a + a { margin-left: 0; }
 </script>
 <script>
 // The figures: every number comes from data.json (python3 scripts/scheme.py --json > site/data.json),
-// for the configuration chosen with the three toggles (lifetime, mode, parameter set).
+// for the configuration chosen with the four toggles (lifetime, mode, parameter set, security level).
 (function () {
   // every load starts from the defaults: choices are not remembered
   // lt: log2 of the lifetime; shape: the mode, 'layered' (Uniform) or 'pruned' (Pruning); variant: the parameter
-  // set, 'signer' (signer-friendly) or 'compact'. The height of the key is in its configuration.
-  var S = { lt: 30, shape: 'layered', variant: 'signer' }, D = null;
+  // set, 'signer' (signer-friendly) or 'compact'; level: the security level, in bits. The height of the key is
+  // in its configuration.
+  var S = { lt: 30, shape: 'layered', variant: 'signer', level: 127 }, D = null;
   try { localStorage.removeItem('leanSphincs.config'); } catch (e) {}   // a choice saved by an earlier version
   // the unit of every cost, in short and in full (a word joiner after the hyphen: no line ends on "Keccak-")
   var PERM = 'permutations', KF = 'Keccak-\u2060f', KECCAK = KF + ' permutations';
   var LEAN = '[proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
-  var LIFE_TIP = '127 bits of security (ROM), ' + LEAN + '.';
+  // how a lifetime is known: proved in Lean, or (est) estimated from the cover attack, with the margin of the data
+  function proof(est) {
+    if (!est) return LEAN;
+    if (!(D.margin > 1)) throw new Error('no margin');
+    return 'estimated as the cover attack\'s limit with a ' + Math.round((D.margin - 1) * 100) + '% margin, not yet proved in Lean';
+  }
+  // the security of a lifetime, in a tip
+  function lifeTip(est) { return S.level + ' bits of security (ROM), ' + proof(est) + '.'; }
+  // the tips of the Lifetime and Mode labels are written with {bits}, {proof} and {layers} (data-tpl): filled for
+  // the choice, and before the data loads for the default one, whose lifetime is proved and which has three layers
+  function fill(est, layers) {
+    [].forEach.call(document.querySelectorAll('[data-tpl]'), function (e) {
+      e.setAttribute('data-tip', e.getAttribute('data-tpl').replace('{bits}', S.level).replace('{proof}', proof(est))
+        .replace('{layers}', { 3: 'three', 4: 'four' }[layers] || layers));
+    });
+  }
+  fill(false, 3);
   // the list layout of the device table (the media query of the style sheet)
   var LIST = '(max-width: 999px)';
   // the devices: Keccak-f permutations per second, from data.json (rates[device])
@@ -1061,11 +1080,15 @@ footer .versions a + a { margin-left: 0; }
     for (var i = 0; i < u.length; i++) if (x >= u[i][0]) return x / u[i][0] + u[i][1];
     return String(x);
   }
-  // a lifetime: the limit proved in Lean, to two significant digits rounded down (150K, 31M, 1.4B)
-  function lifeOf(c) { return life1(c.lifetime); }
-  // the limit proved in Lean at 100 bits, in the (i) next to a lifetime (on: the device of that lifetime, for its name)
+  // a lifetime: the limit proved in Lean, or an estimate of it, marked; to two significant digits rounded down
+  // (150K, 31M, 1.4B)
+  function lifeOf(c) { return (c.estimate ? '&asymp;&thinsp;' : '') + life1(c.lifetime); }
+  // the limit at the second target of the level (100 bits at 127), in the (i) next to a lifetime (on: the device
+  // of that lifetime, for its name)
   function deg(c, on) {
-    return info('this lifetime' + (on ? ' on ' + on : '') + ' at 100 bits of security', life1(c.lifetime100) + ' signatures still at 100 bits of security, ' + LEAN + '.');
+    var bits = level().secondary_bits;
+    return info('this lifetime' + (on ? ' on ' + on : '') + ' at ' + bits + ' bits of security', (c.secondary_estimate ? '≈ ' : '') + life1(c.lifetime100) +
+      ' signatures still at ' + bits + ' bits of security, ' + proof(c.secondary_estimate) + '.');
   }
   function life1(n) {
     if (!(n > 0)) throw new Error('no lifetime');
@@ -1100,31 +1123,39 @@ footer .versions a + a { margin-left: 0; }
     return r(gb * 1000) + '&nbsp;MB';
   }
   function pow2t(e) { return '2' + String(e).replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }   // in a tip
+  // the chosen level: n, the bytes of a hash value, and secondary_bits, its second target
+  function level() {
+    var l = D.levels && D.levels[S.level];
+    if (!l || !(l.n > 0) || !(l.secondary_bits > 0)) throw new Error('no level ' + S.level);
+    return l;
+  }
+  // a row of the data is of the chosen parameter set, level and lifetime
+  function chosen(c) { return c.variant === S.variant && c.level === S.level && c.lt === S.lt; }
   // the configuration of the chosen lifetime: the layered key, or the pruned key keeping 2^b leaves (the full
   // key when b is not given)
   function cfg(shape, b) {
     for (var i = 0; i < D.configs.length; i++) {
       var c = D.configs[i];
-      if (c.variant === S.variant && c.lt === S.lt && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
+      if (chosen(c) && c.shape === shape && (shape === 'layered' || c.b === (b === undefined ? c.h : b))) return c;
     }
-    throw new Error('no configuration ' + [S.variant, S.lt, shape, b].join(' '));
+    throw new Error('no configuration ' + [S.variant, S.level, S.lt, shape, b].join(' '));
   }
   // the subtree a device keeps of the pruned key of the chosen lifetime: the tallest in the data of at most
   // 2^max leaves (the full tree when it is not taller)
   function kept(max) {
     var best = null;
     D.configs.forEach(function (c) {
-      if (c.variant === S.variant && c.lt === S.lt && c.shape === 'pruned' && c.b <= max && (best === null || c.b > best)) best = c.b;
+      if (chosen(c) && c.shape === 'pruned' && c.b <= max && (best === null || c.b > best)) best = c.b;
     });
-    if (best === null) throw new Error('no pruned configuration ' + [S.variant, S.lt, 'b <= ' + max].join(' '));
+    if (best === null) throw new Error('no pruned configuration ' + [S.variant, S.level, S.lt, 'b <= ' + max].join(' '));
     return best;
   }
   function thr(shape, b) {
     for (var i = 0; i < D.threshold.length; i++) {
       var t = D.threshold[i];
-      if (t.variant === S.variant && t.lt === S.lt && t.shape === shape && (b === undefined || t.b === b)) return t;
+      if (chosen(t) && t.shape === shape && (b === undefined || t.b === b)) return t;
     }
-    throw new Error('no threshold figures for 2^' + S.lt + ', ' + S.variant + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
+    throw new Error('no threshold figures for 2^' + S.lt + ', ' + S.variant + ', ' + S.level + ', ' + shape + (b === undefined ? '' : ', b = ' + b));
   }
   // a text with an (i) after it: its last word and the (i) stay on one line
   function glued(text, i) { return text.replace(/(\S+)$/, '<span class="glue">$1' + i + '</span>'); }
@@ -1197,7 +1228,7 @@ footer .versions a + a { margin-left: 0; }
 
   function render(quiet) {
     toggles();
-    var W = D.wallet, main = cfg(S.shape), lay = cfg('layered');
+    var W = D.wallet, LV = level(), main = cfg(S.shape), lay = cfg('layered');
     // the STARK prover's rate, as written: 500K Keccak-f permutations
     var prover = fmt(W.host_rate) + ' ' + KECCAK;
 
@@ -1213,13 +1244,14 @@ footer .versions a + a { margin-left: 0; }
     var kgas = function (x) { return Math.ceil(x / 1000) + 'K'; }, G = main.gas;
     set('gas', kgas(G.floor) + ' / ' + kgas(G.above) + info('the EVM gas', comma(G.floor) + ' gas: the least a transaction carrying this signature pays after Glamsterdam, ' +
       '15,000 base ([EIP-2780](https://eips.ethereum.org/EIPS/eip-2780)) + 64 per calldata byte ([EIP-7976](https://eips.ethereum.org/EIPS/eip-7976)), ' +
-      'for verify(pk, m, sig) = ' + comma(G.calldata) + ' bytes.&#10;&#10;' +
+      'for verify(' + (LV.n > 16 ? 'P, root' : 'pk') + ', m, sig) = ' + comma(G.calldata) + ' bytes.&#10;&#10;' +
       comma(G.above) + ' gas: what the signature adds to a transaction already over that floor, its calldata at 16 / 4 gas per non-zero / zero byte ' +
       'plus the verifier&#39;s measured execution (' + comma(G.execution) + ' gas).', ' w'));
     // aggregation: signatures verified per second by a prover of 500K Keccak-f permutations per second (rounded down)
     set('verify', glued(comma(main.verify) + ' ' + KECCAK, info('verification', comma(Math.floor(W.host_rate / main.verify)) + ' signatures aggregated per second, at ' +
       prover + ' proved per second, neglecting glue overhead.')));
     set('dia-h', String(main.h));
+    fill(main.estimate, lay.layers.length);
 
     [].forEach.call(document.querySelectorAll('[data-shape]'), function (e) { e.hidden = e.dataset.shape !== S.shape; });
 
@@ -1244,12 +1276,16 @@ footer .versions a + a { margin-left: 0; }
         prover + ' proved per second), which the Ledger verifies (optimistically ≈ ' + time(W.stark_verify_s) +
         ' after a Ledger OS update; [benchmark](https://github.com/TomWambsgans/hardware-wallet-benchmark)), then opens the FORS secrets itself. Idea from [Riva Labs](https://www.riva.xyz/).';
     };
-    // a lifetime cell: the proved limit, its (i) at 100 bits and, for a pruned key, what the device keeps
+    // a lifetime cell: the limit, its (i) at the second target and, for a pruned key, what the device keeps
     var life = function (c, d, what) {
-      return mlab('Lifetime', 'the security of the lifetimes', LIFE_TIP) + '<div>' + lifeOf(c) + ' signatures' + deg(c, d.about) +
+      return mlab('Lifetime', 'the security of the lifetimes', lifeTip(c.estimate)) + '<div>' + lifeOf(c) + ' signatures' + deg(c, d.about) +
         (what ? ' <span class="note">(' + what + ')</span>' : '') + '</div>';
     };
-    [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', LIFE_TIP); });
+    // the (i) of the row: its lifetimes are all proved, all estimates, or the marked ones are estimates
+    var ests = (lay_ ? [lay] : devs.map(function (d) { return cfg('pruned', d.b); })).map(function (c) { return !!c.estimate; });
+    var mixed = ests.indexOf(true) >= 0 && ests.indexOf(false) >= 0;
+    var rowTip = mixed ? lifeTip(false).slice(0, -1) + '; ≈: ' + proof(true) + '.' : lifeTip(ests[0]);
+    [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', rowTip); });
     // one of the two lifetime rows is shown: the layered key has the same lifetime on every device
     document.querySelector('[data-f="life-0"]').closest('tr').classList.toggle('gone', lay_);
     document.querySelector('[data-f="life-all"]').closest('tr').classList.toggle('gone', !lay_);
@@ -1280,7 +1316,7 @@ footer .versions a + a { margin-left: 0; }
     var ROUNDS = '<th scope="row">Rounds' + info('the rounds', 'One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + KF + ' permutation), for 2-of-3.') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
     set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
-      life1(th.lifetime) + ' ' + glued('signatures.', deg(th)));
+      lifeOf(th) + ' ' + glued('signatures.', deg(th)));
     document.querySelector('[data-f="th-life"]').hidden = lay_;
     set('th-traffic', '<tr>' + MPC + '<td>' + bytes(th.keygen_gb) + '</td><td>' + bytes(th.prep_mb / 1000) + '</td></tr>' +
       '<tr>' + ROUNDS + '<td>' + comma(th.keygen_rounds) + '</td><td>' + comma(th.prep_rounds) + '</td></tr>');
@@ -1326,7 +1362,7 @@ footer .versions a + a { margin-left: 0; }
   // a choice the data has no figures for is undone, and said
   function choose(key, val) {
     var old = S[key], e;
-    S[key] = key === 'lt' ? +val : val;
+    S[key] = key === 'lt' || key === 'level' ? +val : val;
     e = draw();
     if (!e) { report(); return; }
     S[key] = old;
@@ -1408,6 +1444,7 @@ footer .versions a + a { margin-left: 0; }
   setCode(code);
   function gap() { return KEY.h + 18; }                    // from a leaf to the root of the tree below, around a key
   function cx(j) { return X + (j - (KEY.n - 1) / 2) * KEY.dx; }   // the column of chain j
+  function labelX() { return X + Math.max(30, (KEY.n - 1) / 2 * KEY.dx + 9); }   // the label of a key, right of its chains
   // the chains of a key whose top is at yt, and the dots of their positions
   function chains(yt, lines, dots) {
     for (var j = 0; j < KEY.n; j++) {
@@ -1473,7 +1510,7 @@ footer .versions a + a { margin-left: 0; }
         el('circle', { cx: n1(cx(j)), cy: n1(yt + KEY.dy * p), r: 1.9 }, on);
         l.key.chains.push([cx(j), yt + KEY.dy * p]);
       });
-      el('text', { x: n1(X + 30), y: n1(yt + 11), 'class': 'lb' }, layered).textContent = 'WOTS+C';
+      el('text', { x: n1(labelX()), y: n1(yt + 11), 'class': 'lb' }, layered).textContent = 'WOTS+C';
       el('line', { x1: n1(l.leaf[0]), y1: n1(l.leaf[1]), x2: n1(X), y2: n1(yt - 1), 'class': 'conn' }, layered);
       el('line', { x1: n1(X), y1: n1(yb + 2), x2: n1(X), y2: n1(ls[i + 1].root[1] - 3) , 'class': 'brace' }, layered);
     });
@@ -1528,7 +1565,8 @@ footer .versions a + a { margin-left: 0; }
       ' L' + n1(x1 - 7) + ',' + (TIP + 7) + ' Q' + n1(x1) + ',' + (TIP + 7) + ' ' + n1(x1) + ',' + (TIP + 14) }, fts);
     // the small WOTS+C key of the bottom leaf, as between the layers: its chains are drawn for the code
     fts.wchain = el('g', { 'class': 'chain' }, fts); fts.wdot = el('g', { 'class': 'dot' }, fts);
-    el('text', { x: n1(X + 30), y: WT + 11, 'class': 'lb' }, fts).textContent = 'WOTS+C';
+    fts.wlabel = el('text', { y: WT + 11, 'class': 'lb' }, fts);
+    fts.wlabel.textContent = 'WOTS+C';
     fts.won = el('g', { 'class': 'on' }, fts);            // the encoding of that key
     // 4 of the k trees, the dots between the two pairs standing for the others; the opened leaf of each and its
     // path up to the root; the k roots hash into the key the WOTS+C key signs
@@ -1587,6 +1625,7 @@ footer .versions a + a { margin-left: 0; }
     // the encoding of the WOTS+C key of the bottom leaf, and the path from the opened leaf of each FORS tree drawn
     clear(fts.wchain); clear(fts.wdot); clear(fts.won); clear(fts.vpaths); clear(fts.von);
     chains(WT, fts.wchain, fts.wdot);
+    fts.wlabel.setAttribute('x', n1(labelX()));
     wc = [];
     wotsc().forEach(function (p, j) {
       el('circle', { cx: n1(cx(j)), cy: n1(WT + KEY.dy * p), r: 1.9 }, fts.won);
