@@ -1,6 +1,6 @@
 //! Test vectors for the EVM verifiers of `evm/`: a key, a message and a signature of every lifetime
 //! and shape of the crate, one JSON file each (`pk`, `m`, `sig` in hex), named as `evm/gen.py` names
-//! its verifiers. The pruned keys keep a subtree of height 8, which the verifier does not see.
+//! its verifiers. The pruned keys keep a subtree of height 8, which verification does not depend on.
 //!
 //! `cargo run --release --example evm_vectors -- evm/vectors`
 

@@ -12,10 +12,16 @@
 //! 32-byte address `ADRS` (FIPS 205's SHAKE layout). The key derivations, the randomizer and the
 //! message digest have no address, after leanVM's leanSPHINCS, with two changes for speed: one
 //! derivation gives two secrets (two WOTS+C chain starts, or the secrets of two sibling FORS leaves),
-//! and the digest puts the index first and the randomizer last, so that a grinding attempt is one
-//! permutation.
-//! Every hash call goes through the module `hash`, which also counts Keccak-f permutations
-//! (thread-local) so tests can check the note's costs.
+//! and the digest puts the index first and the randomizer last (the index first in its bytes, the
+//! randomizer last in the input of its calls), so that a grinding attempt is one permutation.
+//!
+//! [`key_gen`] has one step that the specification does not have: it first hashes the configuration
+//! into the seed ([`configured_seed`]), then runs the specification's key generation on the result
+//! ([`key_gen_from_sk_seed`]).
+//!
+//! Every hash call goes through the module `hash`, which also counts the Keccak-f permutations of the
+//! specification's calls (thread-local) so tests can check the note's costs. The configured seed is
+//! one more hash, which the cost model does not count.
 
 mod hash;
 pub use hash::*;
@@ -63,17 +69,17 @@ pub const FORS_HEIGHT: usize = 10;
 /// signatures, formal/sphincs/README.md).
 pub const HEIGHTS: [usize; 5] = [20, 22, 24, 26, 28];
 /// The layered keys, one per lifetime: `(log2 lifetime, h, k, a)`. The lifetimes `2^24` and `2^26`
-/// share the height 24 with `2^28` and use a lighter FORS.
+/// share the height 24 with `2^28` and use a lighter FORS. A layered key ([`Shape::Layered`]) is also
+/// called uniform (here, in [`Config::uniform`], and in scripts/scheme.py).
 pub const UNIFORM: [(usize, usize, usize, usize); 5] =
     [(24, 24, 19, 9), (26, 24, 23, 9), (28, 24, 24, 10), (30, 26, 24, 10), (32, 28, 24, 10)];
-/// The tallest height: the address fields are sized for it.
-pub const MAX_H: usize = 28;
 /// The kept subtree heights `b` of a pruned key besides the full key `b = h`: those whose
 /// lifetime is proved in Lean (`PRUNED` in scripts/scheme.py); `b = 20` at `h = 20` is the full key.
 pub const PRUNED: [usize; 6] = [8, 10, 12, 13, 14, 20];
 
 /// The layer heights of a layered key of height `h`, top layer first: three layers, a top layer of 10
-/// (about 41 s of key generation on a Ledger) and two equal bottom layers of 7 to 9.
+/// (about 41 s of key generation on a Ledger) and two equal bottom layers of 7 to 9. Panics unless
+/// `h` is 24, 26 or 28.
 pub fn layered_heights(h: usize) -> &'static [usize] {
     match h {
         24 => &[10, 7, 7],
@@ -126,12 +132,14 @@ impl Config {
     }
 
     /// The pruned key of lifetime about `2^log2_lifetime` (`h = log2_lifetime - 4`) keeping `2^b` leaves.
+    /// Panics as [`Config::new`] does: unless `h` is in [`HEIGHTS`], and `b = h` or `b` is in [`PRUNED`].
     pub fn pruned(log2_lifetime: usize, b: usize) -> Self {
         Self::new(log2_lifetime.checked_sub(4).expect("lifetime"), Shape::Pruned { b })
     }
 
     /// The layered key of lifetime about `2^log2_lifetime` ([`UNIFORM`]): `2^24` and `2^26` have
-    /// height 24 and FORS of 19 and 23 trees of height 9.
+    /// height 24 and FORS of 19 and 23 trees of height 9. Panics unless `log2_lifetime` is 24, 26, 28,
+    /// 30 or 32.
     pub fn uniform(log2_lifetime: usize) -> Self {
         let &(_, h, k, a) = UNIFORM.iter().find(|u| u.0 == log2_lifetime).expect("lifetime");
         Self { h, shape: Shape::Layered, k, a }
@@ -163,8 +171,17 @@ impl Config {
         }
     }
 
-    /// Bits of the index below layer `layer` (counted from the bottom).
-    pub fn below(&self, layer: usize) -> usize {
+    /// The height of the bottom layer: `h` for a pruned key.
+    pub fn bottom(&self) -> usize {
+        match self.shape {
+            Shape::Pruned { .. } => self.h,
+            Shape::Layered => *layered_heights(self.h).last().unwrap(),
+        }
+    }
+
+    /// Bits of the index below layer `layer` (counted from the bottom), which must be a layer of the
+    /// key.
+    pub(crate) fn below(&self, layer: usize) -> usize {
         self.layers()[..layer].iter().sum()
     }
 
@@ -180,7 +197,7 @@ impl Config {
     /// `MD = ceil(k a / 8)`, the bottom layer's tree `TB = ceil((h - h_bottom) / 8)` and its leaf
     /// `LB = ceil(h_bottom / 8)`.
     pub fn digest_parts(&self) -> (usize, usize, usize) {
-        let bottom = self.layers()[0];
+        let bottom = self.bottom();
         ((self.k * self.a).div_ceil(8), (self.h - bottom).div_ceil(8), bottom.div_ceil(8))
     }
 

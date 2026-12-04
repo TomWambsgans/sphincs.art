@@ -11,8 +11,12 @@
 //! surrogate (11).
 //!
 //! The key derivations, the randomizer and the message digest have no address: each hashes its bytes
-//! as they are ([`hash_raw`], [`Midstate::raw`]). Their lengths (44, 93 and 84 bytes) are not those of
-//! a tweakable input, which separates them.
+//! as they are ([`hash_raw`], `Midstate::raw`). So does the configured seed, the step of this crate's
+//! `key_gen` that the specification does not have (`hash_uncounted`). The lengths of these inputs (44,
+//! 93 and 84 bytes; 52 bytes for the configured seed, 54 when its FORS is not 24 trees of height 10)
+//! are not those of a tweakable input (the 48 bytes of `P | ADRS` and a payload: 64, 68, 80, 1,072
+//! bytes, and 352, 416 or 432 bytes for `T_k` over 19, 23 or 24 roots), nor each other's, which
+//! separates them.
 
 use std::cell::Cell;
 
@@ -113,12 +117,6 @@ pub fn adrs(tw: &Tweak) -> [u8; ADRS_LEN] {
 
 /// A hasher that has absorbed `P | ADRS`.
 fn start(pp: &PublicParam, tw: &Tweak) -> keccak::Hasher {
-    #[cfg(test)]
-    ADDRESSES.with(|log| {
-        if let Some(log) = log.borrow_mut().as_mut() {
-            log.push(adrs(tw));
-        }
-    });
     let mut hasher = keccak::Hasher::new();
     hasher.update(pp).update(&adrs(tw));
     hasher
@@ -128,8 +126,9 @@ thread_local! {
     static PERMUTATIONS: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Keccak-f permutations this thread has spent in [`th`], [`th_pair`], [`th_digests`], [`Midstate`]
-/// and [`hash_raw`].
+/// Keccak-f permutations this thread has spent in the specification's hash calls: [`th`],
+/// [`th_pair`], [`th_digests`], [`hash_raw`], and the encoding's and the digest's calls from a
+/// midstate. The configured seed ([`configured_seed`]) is not one of them.
 pub fn permutations() -> u64 {
     PERMUTATIONS.with(Cell::get)
 }
@@ -145,6 +144,8 @@ fn count_blocks(n: u64) {
 
 /// `Th(P, tw, payload)`, untruncated.
 fn th_full(pp: &PublicParam, tw: &Tweak, parts: &[&[u8]]) -> [u8; 32] {
+    #[cfg(test)]
+    log_call(tw, parts);
     count(TH_PREFIX_LEN + parts.iter().map(|p| p.len()).sum::<usize>());
     let mut hasher = start(pp, tw);
     for part in parts {
@@ -175,9 +176,10 @@ pub fn th_digests(pp: &PublicParam, tw: &Tweak, values: &[Digest]) -> Digest {
 /// `P | ADRS | message` before the encoding's counter, `P | root | m` before a digest call's
 /// `BE32(i) | R`. Every whole block of the fixed part is permuted here, once, and each
 /// [`Midstate::finish`] pays for the rest and the padding: one permutation (the tail must fit, with a
-/// byte of padding, the block where the fixed part ends).
+/// byte of padding, the block where the fixed part ends). Its functions panic on a tail of another
+/// length, so it stays in the crate.
 #[derive(Clone)]
-pub struct Midstate {
+pub(crate) struct Midstate {
     hasher: keccak::Hasher,
     /// The end of the fixed part that is not a whole block, in bytes.
     rest: usize,
@@ -185,13 +187,16 @@ pub struct Midstate {
 }
 
 impl Midstate {
-    /// A tweakable input, `P | ADRS | fixed`.
-    pub fn new(pp: &PublicParam, tw: &Tweak, fixed: &[u8], tail: usize) -> Self {
+    /// A tweakable input, `P | ADRS | fixed`, before a tail of `tail` bytes.
+    pub(crate) fn new(pp: &PublicParam, tw: &Tweak, fixed: &[u8], tail: usize) -> Self {
+        #[cfg(test)]
+        log_call(tw, &[fixed]);
         Self::absorb(start(pp, tw), TH_PREFIX_LEN, &[fixed], tail)
     }
 
-    /// An input without an address, the parts of `fixed` one after the other.
-    pub fn raw(fixed: &[&[u8]], tail: usize) -> Self {
+    /// An input without an address, the parts of `fixed` one after the other, before a tail of `tail`
+    /// bytes.
+    pub(crate) fn raw(fixed: &[&[u8]], tail: usize) -> Self {
         Self::absorb(keccak::Hasher::new(), 0, fixed, tail)
     }
 
@@ -207,8 +212,9 @@ impl Midstate {
         Self { hasher, rest, tail }
     }
 
-    /// The untruncated 32-byte hash of the input completed by `tail`, of the length given to [`Midstate::new`].
-    pub fn finish(&self, tail: &[u8]) -> [u8; 32] {
+    /// The untruncated 32-byte hash of the input completed by `tail`, which must have the length given
+    /// to [`Midstate::new`] or [`Midstate::raw`].
+    pub(crate) fn finish(&self, tail: &[u8]) -> [u8; 32] {
         assert_eq!(tail.len(), self.tail);
         count(self.rest + tail.len());
         let mut hasher = self.hasher.clone();
@@ -221,6 +227,13 @@ impl Midstate {
 /// calls), the parts one after the other, untruncated, counted.
 pub fn hash_raw(parts: &[&[u8]]) -> [u8; 32] {
     count(parts.iter().map(|p| p.len()).sum());
+    hash_uncounted(parts)
+}
+
+/// Keccak-256 of an input without an address, the parts one after the other, untruncated and not
+/// counted. Called by itself for the one input that the specification does not have, the configured
+/// seed ([`configured_seed`]), which is outside the cost model.
+pub(crate) fn hash_uncounted(parts: &[&[u8]]) -> [u8; 32] {
     let mut hasher = keccak::Hasher::new();
     for part in parts {
         hasher.update(part);
@@ -228,18 +241,40 @@ pub fn hash_raw(parts: &[&[u8]]) -> [u8; 32] {
     hasher.finalize()
 }
 
+/// In tests, a tweakable hash call: its address and its payload.
+#[cfg(test)]
+pub(crate) type Call = ([u8; ADRS_LEN], Vec<u8>);
+
 #[cfg(test)]
 thread_local! {
-    /// In tests, when set, the address of every hash call, in order ([`addresses_of`]).
-    static ADDRESSES: std::cell::RefCell<Option<Vec<[u8; ADRS_LEN]>>> = const { std::cell::RefCell::new(None) };
+    /// In tests, when set, every tweakable hash call, in order ([`calls_of`]).
+    static CALLS: std::cell::RefCell<Option<Vec<Call>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// In tests: runs `f` and returns the address of every hash call it made, in order.
+/// In tests, when the log is set, adds a call to it: of a [`Midstate`], the fixed part of the payload,
+/// once, whatever the tails that complete it.
+#[cfg(test)]
+fn log_call(tw: &Tweak, payload: &[&[u8]]) {
+    CALLS.with(|log| {
+        if let Some(log) = log.borrow_mut().as_mut() {
+            log.push((adrs(tw), payload.concat()));
+        }
+    });
+}
+
+/// In tests: runs `f` and returns every tweakable hash call it made, in order. The encoding is one
+/// call per message, with the message as its payload: its counters are not logged.
+#[cfg(test)]
+pub(crate) fn calls_of(f: impl FnOnce()) -> Vec<Call> {
+    CALLS.with(|log| *log.borrow_mut() = Some(Vec::new()));
+    f();
+    CALLS.with(|log| log.borrow_mut().take().unwrap())
+}
+
+/// In tests: runs `f` and returns the address of every tweakable hash call it made, in order.
 #[cfg(test)]
 pub(crate) fn addresses_of(f: impl FnOnce()) -> Vec<[u8; ADRS_LEN]> {
-    ADDRESSES.with(|log| *log.borrow_mut() = Some(Vec::new()));
-    f();
-    ADDRESSES.with(|log| log.borrow_mut().take().unwrap())
+    calls_of(f).into_iter().map(|(address, _)| address).collect()
 }
 
 /// In tests, a point from which to measure: the permutations the cost model counts ([`permutations`])

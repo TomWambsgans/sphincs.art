@@ -57,8 +57,9 @@ fn fors_key(pp: &PublicParam, inst: &OtsKey, roots: &[Digest]) -> Digest {
 }
 
 /// `fors_sign` and the key it opens, each tree built once: the FORS key of the instance signed by the
-/// bottom WOTS+C key `inst`, with `leaves.len()` trees of height `a`, and its opening at `leaves`.
-pub fn fors_open(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usize, leaves: &[usize]) -> (Digest, ForsOpening) {
+/// bottom WOTS+C key `inst`, with `leaves.len()` trees of height `a`, and its opening at `leaves`,
+/// each of which must be less than `2^a`.
+pub(crate) fn fors_open(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usize, leaves: &[usize]) -> (Digest, ForsOpening) {
     let (roots, opening): (Vec<Digest>, ForsOpening) = leaves
         .iter()
         .enumerate()
@@ -77,8 +78,9 @@ pub fn fors_open(pp: &PublicParam, master: &MasterSecret, inst: &OtsKey, a: usiz
     (fors_key(pp, inst, &roots), opening)
 }
 
-/// `fors_pkFromSig`: the FORS key an opening reaches at `leaves`; one tree per leaf.
-pub fn fors_recover(pp: &PublicParam, inst: &OtsKey, a: usize, leaves: &[usize], opening: &[ForsTreeOpening]) -> Digest {
+/// `fors_pkFromSig`: the FORS key an opening reaches at `leaves`. The opening must have one tree per
+/// leaf and paths of `a` nodes, which [`verify`] checks before it calls this.
+pub(crate) fn fors_recover(pp: &PublicParam, inst: &OtsKey, a: usize, leaves: &[usize], opening: &[ForsTreeOpening]) -> Digest {
     assert_eq!(leaves.len(), opening.len());
     let roots: Vec<Digest> = leaves
         .iter()

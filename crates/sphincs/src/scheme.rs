@@ -16,6 +16,10 @@
 //! from `SK.prf`, the message and `P`, and the digest from `P | root | m` and `R` in counter mode, the
 //! index first.
 //!
+//! The specification's `Gen` is [`key_gen_from_sk_seed`], which takes `S`. [`key_gen`] has one step
+//! before it, which the specification does not have: `S` is the hash of the configuration and of the
+//! seed it is given ([`configured_seed`]).
+//!
 //! Layers are counted from the bottom. At layer `l`, index `idx` is at position `e = idx >> below(l)`
 //! across the layer's trees: tree `e >> h_l` and leaf `e mod 2^(h_l)` in it ([`OtsKey`]). An address
 //! carries the layer and the tree, and the leaf or the node index inside the tree.
@@ -32,13 +36,16 @@ impl PublicKey {
     /// `P | root`, FIPS 205's `PK.seed | PK.root`.
     pub fn to_bytes(&self) -> [u8; PUB_KEY_SIZE] {
         let mut out = [0u8; PUB_KEY_SIZE];
-        out[..N].copy_from_slice(&self.public_param);
-        out[N..].copy_from_slice(&self.root);
+        out[..PUBLIC_PARAM_LEN].copy_from_slice(&self.public_param);
+        out[PUBLIC_PARAM_LEN..].copy_from_slice(&self.root);
         out
     }
 
     pub fn from_bytes(bytes: &[u8; PUB_KEY_SIZE]) -> Self {
-        Self { public_param: bytes[..N].try_into().unwrap(), root: bytes[N..].try_into().unwrap() }
+        Self {
+            public_param: bytes[..PUBLIC_PARAM_LEN].try_into().unwrap(),
+            root: bytes[PUBLIC_PARAM_LEN..].try_into().unwrap(),
+        }
     }
 }
 
@@ -132,28 +139,31 @@ pub const DIGEST_TAIL_LEN: usize = 4 + RANDOMIZER_LEN;
 
 /// The digest calls of a message before their tails: `P | root | m` absorbed once, then each call
 /// `BE32(i) | R` costs one permutation.
-pub fn digest_state(pk: &PublicKey, m: &Message) -> Midstate {
+pub(crate) fn digest_state(pk: &PublicKey, m: &Message) -> Midstate {
     Midstate::raw(&[&pk.public_param, &pk.root, m], DIGEST_TAIL_LEN)
 }
 
 /// Call `i` of the digest of randomizer `rho`, `H(P | root | m | BE32(i) | R)`, whole.
-pub fn digest_call(state: &Midstate, i: u32, rho: &Randomizer) -> [u8; 32] {
-    state.finish(&[&i.to_be_bytes()[..], rho].concat())
+pub(crate) fn digest_call(state: &Midstate, i: u32, rho: &Randomizer) -> [u8; 32] {
+    let mut tail = [0u8; DIGEST_TAIL_LEN];
+    tail[..4].copy_from_slice(&i.to_be_bytes());
+    tail[4..].copy_from_slice(rho);
+    state.finish(&tail)
 }
 
 /// `H_msg(R, P, root, m)` in counter mode: the calls `H(P | root | m | BE32(i) | R)`, whole, call 0
 /// first, of which the first [`Config::digest_bytes`] are the digest. The randomizer comes last, so
 /// every call of a message shares its first 64 bytes, and the message is not framed.
-pub fn h_msg(cfg: &Config, state: &Midstate, rho: &Randomizer) -> Vec<u8> {
+pub(crate) fn h_msg(cfg: &Config, state: &Midstate, rho: &Randomizer) -> Vec<u8> {
     (0..cfg.digest_calls() as u32).flat_map(|i| digest_call(state, i, rho)).collect()
 }
 
 /// The index alone, from the first `TB + LB` bytes of the digest: the bottom layer's tree, then its
 /// leaf, each a big-endian integer cut to its bits. Call 0 holds them, so a grinding attempt computes
-/// that call only.
-pub fn digest_index(cfg: &Config, digest: &[u8]) -> u64 {
+/// that call only. `digest` must hold these `TB + LB` bytes.
+pub(crate) fn digest_index(cfg: &Config, digest: &[u8]) -> u64 {
     let (_, tb, lb) = cfg.digest_parts();
-    let bottom = cfg.layers()[0];
+    let bottom = cfg.bottom();
     let int = |bytes: &[u8], bits: usize| bytes.iter().fold(0u64, |v, &b| v << 8 | u64::from(b)) & ((1 << bits) - 1);
     int(&digest[..tb], cfg.h() - bottom) << bottom | int(&digest[tb..tb + lb], bottom)
 }
@@ -161,8 +171,8 @@ pub fn digest_index(cfg: &Config, digest: &[u8]) -> u64 {
 /// The index and the FORS leaves a digest spells: the index first ([`digest_index`], the tree then
 /// the leaf), then the `MD` bytes of the leaves, `a` bits a tree, most significant first (FIPS 205's
 /// `base_2b`). FIPS 205's Algorithm 19 has the same fields with the leaves first; here the index leads
-/// so that grinding reads one call.
-pub fn digest_fields(cfg: &Config, digest: &[u8]) -> (u64, Vec<usize>) {
+/// so that grinding reads one call. `digest` must hold the [`Config::digest_bytes`] bytes of the digest.
+pub(crate) fn digest_fields(cfg: &Config, digest: &[u8]) -> (u64, Vec<usize>) {
     let (_, tb, lb) = cfg.digest_parts();
     let a = cfg.a();
     let from = 8 * (tb + lb);
@@ -183,7 +193,7 @@ pub fn xmss_node(pp: &PublicParam, layer: usize, tree: u32, level: usize, j: u64
 
 /// A tree of one layer: its kept subtree's levels and the surrogates above it.
 #[derive(Clone, Debug)]
-pub struct XmssTree {
+pub(crate) struct XmssTree {
     height: usize,
     /// Height of the kept subtree; `b = height` keeps the whole tree.
     b: usize,
@@ -197,8 +207,9 @@ pub struct XmssTree {
 }
 
 impl XmssTree {
-    /// `start` must be a multiple of `2^b`.
-    pub fn from_leaves(
+    /// The tree whose kept subtree has the `2^b` leaves `leaves`, the first being leaf `start` of the
+    /// tree, a multiple of `2^b`, under the `height - b` surrogates `surrogates`, lowest first.
+    pub(crate) fn from_leaves(
         pp: &PublicParam, layer: usize, tree: u32, height: usize, b: usize, start: u64, leaves: Vec<Digest>,
         surrogates: Vec<Digest>,
     ) -> Self {
@@ -223,16 +234,13 @@ impl XmssTree {
         Self { height, b, start, levels, surrogates, root }
     }
 
-    pub fn root(&self) -> Digest {
-        self.root
-    }
-
-    pub fn contains(&self, leaf: u64) -> bool {
+    /// Whether leaf `leaf` of the tree is in the kept subtree.
+    pub(crate) fn contains(&self, leaf: u64) -> bool {
         leaf >> self.b == self.start >> self.b
     }
 
     /// The authentication path of a leaf, which must be kept.
-    pub fn path(&self, leaf: u64) -> Vec<Digest> {
+    pub(crate) fn path(&self, leaf: u64) -> Vec<Digest> {
         assert!(self.contains(leaf));
         let local = (leaf - self.start) as usize;
         (0..self.height)
@@ -243,8 +251,9 @@ impl XmssTree {
     }
 }
 
-/// `Tree.fold`: the node the leaf of a one-time key and its path reach.
-pub fn tree_fold(pp: &PublicParam, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
+/// `Tree.fold`: the node the leaf of a one-time key and its path reach. The path must not be longer
+/// than the tree is tall, which [`verify`] checks before it calls this.
+pub(crate) fn tree_fold(pp: &PublicParam, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
     let e = u64::from(key.leaf);
     path.iter().enumerate().fold(leaf, |current, (level, sibling)| {
         let (left, right) = if (e >> level) & 1 == 0 { (current, *sibling) } else { (*sibling, current) };
@@ -253,14 +262,14 @@ pub fn tree_fold(pp: &PublicParam, key: &OtsKey, leaf: Digest, path: &[Digest]) 
 }
 
 /// The whole tree of height `height` that holds a one-time key, built from the master secret.
-pub fn layer_tree(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, height: usize) -> XmssTree {
+pub(crate) fn layer_tree(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, height: usize) -> XmssTree {
     let leaves = (0..1u32 << height)
         .map(|leaf| wots_leaf(pp, master, &OtsKey { leaf, ..*key }))
         .collect();
     XmssTree::from_leaves(pp, key.layer, key.tree, height, height, 0, leaves, Vec::new())
 }
 
-/// A secret key, made by [`key_gen`] only.
+/// A secret key, made by [`key_gen`] or [`key_gen_from_sk_seed`] only.
 #[derive(Clone)]
 pub struct SecretKey {
     cfg: Config,
@@ -292,23 +301,23 @@ impl SecretKey {
 /// not change.
 pub const SEED_DOMAIN: u8 = 0;
 
-/// The seed a key is built from, `H("leanSPHINCS seed" | configuration | seed)`: one seed used under
-/// two configurations (in particular two pruning heights `b`, or two FORS shapes) gives unrelated
-/// keys, which share no one-time key and no few-time signature. The configuration is the fixed domain
-/// byte [`SEED_DOMAIN`], `h`, the shape and `b`, then `k` and `a` when they are not 24 and 10. One
-/// hash, outside the cost model.
+/// The seed `S` that [`key_gen`] builds a key from, `H("leanSPHINCS seed" | configuration | seed)`:
+/// one seed used under two configurations (in particular two pruning heights `b`, or two FORS shapes)
+/// gives unrelated keys, which share no one-time key and no few-time signature. The configuration is
+/// the fixed domain byte [`SEED_DOMAIN`], `h`, the shape (0 pruned, 1 layered) and `b` (`h` for a
+/// layered key), then `k` and `a` when they are not 24 and 10: an input of 52 bytes, or 54.
+///
+/// This step is this crate's: the specification does not have it, and its `Gen` starts from `S`
+/// ([`key_gen_from_sk_seed`]). One hash, outside the cost model.
 pub fn configured_seed(cfg: &Config, seed: &MasterSecret) -> MasterSecret {
     let (shape, b) = match cfg.shape() {
         Shape::Pruned { b } => (0, b),
         Shape::Layered => (1, cfg.h()),
     };
-    let mut input = b"leanSPHINCS seed".to_vec();
-    input.extend_from_slice(&[SEED_DOMAIN, cfg.h() as u8, shape, b as u8]);
-    if (cfg.k(), cfg.a()) != (FORS_TREES, FORS_HEIGHT) {
-        input.extend_from_slice(&[cfg.k() as u8, cfg.a() as u8]);
-    }
-    input.extend_from_slice(seed);
-    keccak::hash(&input)
+    let configuration = [SEED_DOMAIN, cfg.h() as u8, shape, b as u8];
+    let fors = [cfg.k() as u8, cfg.a() as u8];
+    let fors: &[u8] = if (cfg.k(), cfg.a()) != (FORS_TREES, FORS_HEIGHT) { &fors } else { &[] };
+    hash_uncounted(&[b"leanSPHINCS seed", &configuration, fors, seed])
 }
 
 /// The two derivations of `slh_keygen_internal` from `S` (leanVM's): `P = Trunc_16(H(tag | S | 0))`
@@ -318,14 +327,20 @@ pub fn derive_key(sk_seed: &MasterSecret) -> (PublicParam, [u8; 32]) {
     (derive(0)[..N].try_into().unwrap(), derive(1))
 }
 
-/// `Gen`: the key of the configured seed ([`configured_seed`], [`key_gen_from_sk_seed`]).
+/// Key generation from a seed, in two steps: derive the configured seed `S` ([`configured_seed`]),
+/// which the specification does not have, then run the specification's `Gen` on `S`
+/// ([`key_gen_from_sk_seed`]). The key is the specification's key of `S`, not of `seed`.
 pub fn key_gen(cfg: &Config, seed: &MasterSecret) -> (SecretKey, PublicKey) {
     key_gen_from_sk_seed(cfg, &configured_seed(cfg, seed))
 }
 
-/// `Gen` from `S` itself, as leanVM's `key_gen` (the configured seed is not taken): derive `P` and
-/// `SK.prf`; for a pruned key the low bits of `P` place the kept subtree, and the surrogates are
-/// derived from `S`. A layered key builds its top layer.
+/// The specification's `Gen`, from `S` itself as leanVM's `key_gen` (the configured seed is not
+/// taken): derive `P` and `SK.prf`; for a pruned key the low `h - b` bits of `P` (its first 8 bytes
+/// read little endian) place the kept subtree, whose first leaf is `2^b` times them, and the
+/// surrogates are derived from `S`. A layered key builds its top layer.
+///
+/// One `S` under two configurations gives keys that share `P`, and that can share one-time keys and
+/// FORS secrets, which the configured seed prevents: with a seed, call [`key_gen`].
 pub fn key_gen_from_sk_seed(cfg: &Config, sk_seed: &MasterSecret) -> (SecretKey, PublicKey) {
     let (pp, prf) = derive_key(sk_seed);
     let layers = cfg.layers();
@@ -343,11 +358,12 @@ pub fn key_gen_from_sk_seed(cfg: &Config, sk_seed: &MasterSecret) -> (SecretKey,
 }
 
 /// The walk of a message's randomizers, from one hash `PRF_msg(SK.prf, P, M')`: the first half is
-/// the start `R_0`, the second half with its lowest bit set is the step `delta`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RandomizerWalk {
-    pub base: Randomizer,
-    pub step: Randomizer,
+/// the start `R_0`, the second half with its lowest bit set is the step `delta`. The step is secret
+/// (it tells the randomizers rejected before a signature's): the walk stays in the crate and has no
+/// `Debug`.
+pub(crate) struct RandomizerWalk {
+    base: Randomizer,
+    step: Randomizer,
 }
 
 /// `M' = 0x00 | len(tag) | tag | m`, pure SLH-DSA's framing of the message under the tag (FIPS 205
@@ -357,7 +373,7 @@ pub fn framed_message(m: &Message) -> Vec<u8> {
 }
 
 /// `H(SK.prf | P | M')`, 93 bytes: FIPS 205's `PRF_msg` with `opt_rand = P`.
-pub fn randomizer_walk(prf: &[u8; 32], public_param: &PublicParam, m: &Message) -> RandomizerWalk {
+pub(crate) fn randomizer_walk(prf: &[u8; 32], public_param: &PublicParam, m: &Message) -> RandomizerWalk {
     let out = hash_raw(&[prf, public_param, &framed_message(m)]);
     let mut step: Randomizer = out[N..].try_into().unwrap();
     step[0] |= 1;
@@ -367,7 +383,7 @@ pub fn randomizer_walk(prf: &[u8; 32], public_param: &PublicParam, m: &Message) 
 /// The randomizer of attempt `i`: `R_0 + i * delta`, as little-endian 128-bit numbers. No hash is
 /// needed from one attempt to the next, and `delta` is odd, so the walk does not come back before
 /// `2^128` attempts.
-pub fn randomizer(walk: &RandomizerWalk, i: u32) -> Randomizer {
+pub(crate) fn randomizer(walk: &RandomizerWalk, i: u32) -> Randomizer {
     let (base, step) = (u128::from_le_bytes(walk.base), u128::from_le_bytes(walk.step));
     base.wrapping_add(step.wrapping_mul(u128::from(i))).to_le_bytes()
 }
@@ -377,6 +393,11 @@ pub fn randomizer(walk: &RandomizerWalk, i: u32) -> Randomizer {
 /// FORS, sign its key with WOTS+C, then at each layer above sign the root of the tree below. The
 /// caller keeps the number of signatures within the limit of the configuration
 /// (formal/sphincs/README.md); nothing here counts them.
+///
+/// Panics if no randomizer `R_0 + i * delta` with `i < 2^32` lands, or if a WOTS+C key finds no
+/// counter below `2^32`: the specification's signer fails there too, and neither happens in practice
+/// (a randomizer lands with probability `2^(b - h)`, at least `2^-20`, and a counter encodes with
+/// probability about `2^-13.8`).
 pub fn sign(sk: &SecretKey, m: &Message) -> Signature {
     let (cfg, pp) = (&sk.cfg, &sk.pp);
     let pk = sk.public_key();
@@ -386,10 +407,10 @@ pub fn sign(sk: &SecretKey, m: &Message) -> Signature {
     let walk = randomizer_walk(&sk.prf, &pk.public_param, m);
     // `P | root | m` is absorbed once; an attempt is call 0 alone, which holds the index.
     let state = digest_state(&pk, m);
-    let rho = (0u32..)
+    let rho = (0..=u32::MAX)
         .map(|i| randomizer(&walk, i))
         .find(|rho| sk.top.contains(digest_index(cfg, &digest_call(&state, 0, rho)) >> below_top))
-        .unwrap();
+        .expect("no landing randomizer in 2^32 attempts");
     let (idx, leaves) = digest_fields(cfg, &h_msg(cfg, &state, &rho));
     // FORS's addresses are those of the bottom WOTS+C key that signs its key.
     let inst = OtsKey::at(0, layers[0], idx);
@@ -410,8 +431,13 @@ pub fn sign(sk: &SecretKey, m: &Message) -> Signature {
     Signature { randomizer: rho, fors, layers: signed }
 }
 
-/// `Ver`. A pruned key's `b` plays no part: the same signature verifies under every `b`, and the
-/// verifier cannot tell which limit the signer is under.
+/// `Ver`. A pruned key's `b` plays no part: the same signature verifies under every `b`. `b` is not
+/// hidden for all that: the index of a signature lies in the kept subtree, which the low `h - b` bits
+/// of `P` place ([`key_gen_from_sk_seed`]), so `idx >> b == LE64(P[..8]) mod 2^(h - b)`, and the
+/// least `b` for which this holds over a few signatures is the signer's.
+///
+/// A signature whose FORS opening, layers or paths do not have the configuration's lengths is
+/// [`VerifyError::Malformed`]: an error, never a panic.
 pub fn verify(cfg: &Config, pk: &PublicKey, m: &Message, sig: &Signature) -> Result<(), VerifyError> {
     let layers = cfg.layers();
     if sig.fors.len() != cfg.k()
@@ -454,19 +480,66 @@ mod tests {
     /// 192 chain steps and a leaf per one-time key, a node per leaf but one).
     fn keygen_permutations(cfg: &Config) -> u64 {
         let c = th_permutations;
-        let leaf = (V / 2) as u64 * c(MASTER_SECRET_LEN) + (V * (CHAIN_LEN - 1)) as u64 * c(N) + c(V * N);
         let (b, height) = (cfg.kept(), *cfg.layers().last().unwrap());
         2 * keccak::permutations(SEED_TAG.len() + MASTER_SECRET_LEN + 1)
-            + (1u64 << b) * leaf
+            + (1u64 << b) * leaf_permutations()
             + ((1u64 << b) - 1) * c(2 * N)
             + (height - b) as u64 * (c(MASTER_SECRET_LEN) + c(2 * N))
     }
 
+    /// The permutations of a one-time leaf from the seed: 32 derivations, 192 chain steps and the
+    /// hash of the 64 chain ends (8 permutations), 232.
+    fn leaf_permutations() -> u64 {
+        let c = th_permutations;
+        (V / 2) as u64 * c(MASTER_SECRET_LEN) + (V * (CHAIN_LEN - 1)) as u64 * c(N) + c(V * N)
+    }
+
+    /// The permutations of one signature, after the cost model of scripts/scheme.py (`Costs.sign`)
+    /// with the attempts and the counters of the signature in place of their expectations: the
+    /// randomizer (93 bytes), one digest call per grinding attempt, the landing digest once more in
+    /// full, the FORS instance (per tree `2^(a - 1)` derivations, `2^a` leaves and `2^a - 1` nodes,
+    /// then `T_k`), per layer one encoding per counter tried, 32 derivations and the 128 chain steps
+    /// of a codeword, and the whole trees below the top layer.
+    fn sign_permutations(cfg: &Config, attempts: u64, counters: &[u32]) -> u64 {
+        let c = th_permutations;
+        let (k, a) = (cfg.k() as u64, cfg.a());
+        let layers = cfg.layers();
+        assert_eq!(counters.len(), layers.len());
+        let digest_call = keccak::permutations(DIGEST_INPUT_LEN);
+        let fors = k * ((1u64 << (a - 1)) * c(MASTER_SECRET_LEN) + (1u64 << a) * c(N) + ((1u64 << a) - 1) * c(2 * N))
+            + c(cfg.k() * N);
+        let wots = |&counter: &u32| {
+            (u64::from(counter) + 1) * c(N + COUNTER_LEN) + (V / 2) as u64 * c(MASTER_SECRET_LEN) + TARGET_SUM as u64 * c(N)
+        };
+        let tree = |&height: &usize| (1u64 << height) * leaf_permutations() + ((1u64 << height) - 1) * c(2 * N);
+        keccak::permutations(93)
+            + attempts * digest_call
+            + cfg.digest_calls() as u64 * digest_call
+            + fors
+            + counters.iter().map(wots).sum::<u64>()
+            + layers[..layers.len() - 1].iter().map(tree).sum::<u64>()
+    }
+
+    /// The grinding attempts of a signature (the index of its randomizer in the walk of its message,
+    /// and one) and its WOTS+C counters, bottom layer first.
+    fn attempts_and_counters(sk: &SecretKey, m: &Message, sig: &Signature) -> (u64, Vec<u32>) {
+        let walk = randomizer_walk(&sk.prf, &sk.pp, m);
+        let i = (0..=u32::MAX).find(|&i| randomizer(&walk, i) == sig.randomizer).unwrap();
+        (u64::from(i) + 1, sig.layers.iter().map(|layer| layer.counter).collect())
+    }
+
+    /// The index of the signature of `m` under a layered key, whose randomizer is `R_0`.
+    fn layered_index(sk: &SecretKey, m: &Message) -> u64 {
+        let pk = sk.public_key();
+        let rho = randomizer_walk(&sk.prf, &sk.pp, m).base;
+        digest_index(&sk.cfg, &digest_call(&digest_state(&pk, m), 0, &rho))
+    }
+
     /// Every configuration of the note: a pruned key per height (at `b = max(h / 2, 12)`, so that key
     /// generation and grinding both stay small) and every layered key, the lifetimes `2^24` and `2^26`
-    /// with their lighter FORS included. A signature has the configuration's size, verifies at the
-    /// configuration's cost, and is rejected under another message, a tampered value, or another
-    /// public parameter.
+    /// with their lighter FORS included. A signature costs what the cost model gives for its attempts
+    /// and its counters, has the configuration's size, verifies at the configuration's cost, and is
+    /// rejected under another message, a tampered value, or another public parameter.
     #[test]
     fn every_configuration_signs_and_verifies() {
         let pruned_keys = HEIGHTS.map(|h| pruned(h, (h / 2).max(12)));
@@ -480,7 +553,9 @@ mod tests {
                 let m: Message = std::array::from_fn(|i| t ^ i as u8);
                 let before = Counted::start();
                 let sig = sign(&sk, &m);
-                before.spent();
+                let spent = before.spent();
+                let (attempts, counters) = attempts_and_counters(&sk, &m, &sig);
+                assert_eq!(spent, sign_permutations(&cfg, attempts, &counters), "{cfg:?}");
                 let bytes = sig.to_bytes();
                 assert_eq!(bytes.len(), cfg.sig_size(), "{cfg:?}");
                 assert_eq!(Signature::from_bytes(&cfg, &bytes).unwrap(), sig);
@@ -631,6 +706,44 @@ mod tests {
         assert_eq!(verify(&Config::uniform(28), &pk, &m, &sig), Err(VerifyError::Malformed));
     }
 
+    /// A signature with one FORS tree, one layer or one path node too many or too few is malformed,
+    /// under a pruned and a layered key: an error and not a panic, although the verifier reads the
+    /// FORS opening and the layers by the configuration's counts.
+    #[test]
+    fn wrong_counts_are_malformed() {
+        for cfg in [pruned(20, 8), Config::uniform(24)] {
+            let (sk, pk) = key_gen(&cfg, &seed(6));
+            let m = [2u8; MESSAGE_LEN];
+            let sig = sign(&sk, &m);
+            assert_eq!(verify(&cfg, &pk, &m, &sig), Ok(()));
+            let (last_tree, top) = (cfg.k() - 1, sig.layers.len() - 1);
+            let mut cases: Vec<(String, Signature)> = Vec::new();
+            let mut case = |what: String, alter: &dyn Fn(&mut Signature)| {
+                let mut bad = sig.clone();
+                alter(&mut bad);
+                cases.push((what, bad));
+            };
+            case("one FORS tree less".into(), &|s| _ = s.fors.pop());
+            case("one FORS tree more".into(), &|s| s.fors.push(s.fors[0].clone()));
+            case("no FORS tree".into(), &|s| s.fors.clear());
+            case("one layer less".into(), &|s| _ = s.layers.pop());
+            case("one layer more".into(), &|s| s.layers.push(s.layers[0].clone()));
+            case("no layer".into(), &|s| s.layers.clear());
+            for tree in [0, last_tree] {
+                case(format!("FORS tree {tree}, one path node less"), &|s| _ = s.fors[tree].path.pop());
+                case(format!("FORS tree {tree}, one path node more"), &|s| s.fors[tree].path.push([0; N]));
+            }
+            for layer in [0, top] {
+                case(format!("layer {layer}, one path node less"), &|s| _ = s.layers[layer].path.pop());
+                case(format!("layer {layer}, one path node more"), &|s| s.layers[layer].path.push([0; N]));
+            }
+            assert_eq!(cases.len(), 14);
+            for (what, bad) in cases {
+                assert_eq!(verify(&cfg, &pk, &m, &bad), Err(VerifyError::Malformed), "{cfg:?}: {what}");
+            }
+        }
+    }
+
     /// Pins the key and the signature bytes of a small pruned key, and of the layered keys, so that a
     /// change to the addresses, the hash inputs or the serialization cannot pass unnoticed.
     #[test]
@@ -662,6 +775,42 @@ mod tests {
         }
     }
 
+    /// Pins the cost of signing where it is deterministic: for the keys and the message of
+    /// `known_answers`. No value holds for every message, since the cost depends on the grinding (the
+    /// attempts of the randomizer and the counters tried); the attempts and the counters below are
+    /// those of these signatures, recomputed in Python without this crate (the walk from the
+    /// specification, the counters by the reference signer of evm/gen.py), and the totals are those
+    /// of `Costs` in scripts/scheme.py with them in place of their expectations.
+    ///
+    /// The pruned key (`h = 24`, `b = 11`), 86,351 permutations: 1 for the randomizer, 13,622
+    /// grinding attempts (the randomizer is `R_0 + 13621 delta`), 2 for the digest, 61,420 for FORS
+    /// (24 trees of 512 derivations, 1,024 leaves and 1,023 nodes, and 4 for `T_k`), 11,146 encodings
+    /// (the counter is 11,145), 32 derivations and 128 chain steps.
+    ///
+    /// The layered key of `2^24` (layers 10, 7, 7; 19 trees of height 9), 94,166 permutations: 1 for
+    /// the randomizer, 1 attempt, 1 for the digest, 24,304 for FORS (19 trees of 256 derivations, 512
+    /// leaves and 511 nodes, and 3 for `T_k`), 9,733 encodings (the counters are 6,022, 1,860 and
+    /// 1,848, bottom layer first), 3 times 32 derivations and 128 chain steps, and 59,646 for the two
+    /// trees of height 7 (128 leaves of 232 permutations and 127 nodes each).
+    #[test]
+    fn signing_costs_of_the_known_answers() {
+        let m: Message = std::array::from_fn(|i| (7 * i) as u8);
+        let small = Config { h: 24, shape: Shape::Pruned { b: 11 }, k: FORS_TREES, a: FORS_HEIGHT };
+        let cases: [(Config, u64, &[u32], u64); 2] =
+            [(small, 13_622, &[11_145], 86_351), (Config::uniform(24), 1, &[6_022, 1_860, 1_848], 94_166)];
+        for (cfg, attempts, counters, cost) in cases {
+            let (sk, _) = key_gen(&cfg, &seed(1));
+            let before = Counted::start();
+            let sig = sign(&sk, &m);
+            assert_eq!(before.spent(), cost, "{cfg:?}");
+            assert_eq!(attempts_and_counters(&sk, &m, &sig), (attempts, counters.to_vec()), "{cfg:?}");
+            assert_eq!(sign_permutations(&cfg, attempts, counters), cost, "{cfg:?}");
+        }
+        assert_eq!(1 + 13_622 + 2 + (24 * (512 + 1_024 + 1_023) + 4) + 11_146 + 32 + 128, 86_351);
+        let (fors, lower) = (19 * (256 + 512 + 511) + 3, 2 * (128 * 232 + 127));
+        assert_eq!(1 + 1 + 1 + fors + (6_023 + 1_861 + 1_849) + 3 * (32 + 128) + lower, 94_166);
+    }
+
     /// Key generation hashes every call at its own address: the derivations, the chains, the leaves,
     /// the nodes and the surrogates of a pruned key do not collide.
     #[test]
@@ -673,8 +822,97 @@ mod tests {
         assert_eq!(distinct.len(), addresses.len());
     }
 
+    /// Signing with a layered key (`2^24`: layers 10, 7, 7), five signatures chosen to meet: `a` and
+    /// `b` have the same index (the same FORS instance and the same three WOTS+C keys), `c` shares
+    /// the bottom tree of `a` and not its leaf, `d` shares the middle tree of `a` and not its leaf,
+    /// and `a` is signed again.
+    ///
+    /// Every address carries one payload, across key generation and the five signatures. The payload
+    /// of an encoding is its message, so each WOTS+C key signs one message: six keys for fifteen
+    /// encodings. In the signatures, a one-time key that two of them share gives both the same counter
+    /// and the same chain values, while the FORS instance that `a` and `b` share opens other leaves.
+    ///
+    /// In one signature, the calls that are not a recomputation have each their own address: the
+    /// only addresses hashed twice are the 32 derivations and the 128 chain steps of the two WOTS+C
+    /// keys below the top layer, once to sign and once in their tree.
+    #[test]
+    fn signing_gives_each_address_one_payload() {
+        use std::collections::{BTreeSet, HashMap};
+        let cfg = Config::uniform(24);
+        assert_eq!(cfg.layers(), [7, 7, 10]);
+        let mut key = None;
+        let keygen_calls = calls_of(|| key = Some(key_gen(&cfg, &seed(8))));
+        let (sk, pk) = key.unwrap();
+
+        // The messages: `t` in the first bytes. Two of one index, by the birthday bound on `2^24`.
+        let message = |t: u32| -> Message {
+            let mut m = [0u8; MESSAGE_LEN];
+            m[..4].copy_from_slice(&t.to_le_bytes());
+            m
+        };
+        let mut seen = HashMap::new();
+        let (ta, tb) = (0u32..).find_map(|t| seen.insert(layered_index(&sk, &message(t)), t).map(|first| (first, t))).unwrap();
+        let idx = layered_index(&sk, &message(ta));
+        assert_eq!(layered_index(&sk, &message(tb)), idx);
+        let other = |shared: usize, apart: usize| {
+            let fits = |t: &u32| {
+                let other = layered_index(&sk, &message(*t));
+                other >> shared == idx >> shared && other >> apart != idx >> apart
+            };
+            (0u32..).find(fits).unwrap()
+        };
+        let (tc, td) = (other(7, 0), other(14, 7));
+        let messages = [ta, tb, tc, td, ta].map(message);
+
+        let mut signatures = Vec::new();
+        let mut signing_calls = Vec::new();
+        for m in &messages {
+            signing_calls.push(calls_of(|| signatures.push(sign(&sk, m))));
+            assert_eq!(verify(&cfg, &pk, m, signatures.last().unwrap()), Ok(()));
+        }
+        let [a, b, c, d, again] = &signatures[..] else { unreachable!() };
+
+        // One address, one payload.
+        let mut payloads: HashMap<[u8; ADRS_LEN], &[u8]> = HashMap::new();
+        let mut repeated = 0;
+        for (address, payload) in keygen_calls.iter().chain(signing_calls.iter().flatten()) {
+            if let Some(first) = payloads.insert(*address, payload.as_slice()) {
+                assert_eq!(first, payload.as_slice(), "two payloads at the address {address:?}");
+                repeated += 1;
+            }
+        }
+        assert!(repeated > signing_calls[0].len(), "the signatures share addresses");
+
+        // One WOTS+C key, one message.
+        let encodings: Vec<_> = signing_calls.iter().flatten().filter(|(address, _)| address[19] == WOTS_ENC).collect();
+        let keys: BTreeSet<_> = encodings.iter().map(|(address, _)| address).collect();
+        assert_eq!((encodings.len(), keys.len()), (15, 6));
+        assert!(encodings.iter().all(|(_, message)| message.len() == N));
+
+        // The signatures: a shared one-time key signs the same message in the same way.
+        assert_eq!(a, again);
+        assert_eq!(a.layers, b.layers);
+        assert_ne!(a.fors, b.fors);
+        assert_ne!(a.randomizer, b.randomizer);
+        assert_eq!(a.layers[1..], c.layers[1..]);
+        assert_ne!((a.layers[0].counter, a.layers[0].wots), (c.layers[0].counter, c.layers[0].wots));
+        assert_eq!(a.layers[2], d.layers[2]);
+        assert_ne!((a.layers[1].counter, a.layers[1].wots), (d.layers[1].counter, d.layers[1].wots));
+
+        // One signature: FORS, two trees of height 7, and per layer an encoding, 32 derivations and
+        // the 128 chain steps of a codeword.
+        let fors = cfg.k() * ((1 << (cfg.a() - 1)) + (1 << cfg.a()) + (1 << cfg.a()) - 1) + 1;
+        let tree = (1 << 7) * (V / 2 + V * (CHAIN_LEN - 1) + 1) + (1 << 7) - 1;
+        let signed = 1 + V / 2 + TARGET_SUM;
+        let distinct: BTreeSet<_> = signing_calls[0].iter().map(|(address, _)| address).collect();
+        assert_eq!(signing_calls[0].len(), fors + 2 * tree + 3 * signed);
+        assert_eq!(distinct.len(), signing_calls[0].len() - 2 * (V / 2 + TARGET_SUM));
+        assert_eq!((signing_calls[0].len(), distinct.len()), (82_639, 82_319));
+    }
+
     /// One seed under two configurations gives unrelated keys: two pruning heights, two heights, two
-    /// shapes or two FORS shapes. Pins the configuration's bytes, the fixed domain byte first.
+    /// shapes or two FORS shapes. Pins the configuration's bytes, the fixed domain byte first, and the
+    /// lengths of the input, 52 bytes or 54, which no other input of the scheme has.
     #[test]
     fn configurations_do_not_share_keys() {
         let a = configured_seed(&pruned(24, 12), &seed(5));
@@ -685,6 +923,7 @@ mod tests {
         let distinct: std::collections::BTreeSet<_> = layered.iter().collect();
         assert_eq!(distinct.len(), UNIFORM.len(), "2^24, 2^26 and 2^28 share the height 24, not the key");
         let input = |configuration: &[u8]| [b"leanSPHINCS seed".as_slice(), configuration, &seed(5)].concat();
+        assert_eq!((input(&[0, 24, 0, 12]).len(), input(&[0, 24, 1, 24, 19, 9]).len()), (52, 54));
         assert_eq!(a, keccak::hash(&input(&[0, 24, 0, 12])));
         assert_eq!(layered[0], keccak::hash(&input(&[0, 24, 1, 24, 19, 9])), "2^24: 19 trees of height 9");
         assert_eq!(layered[2], keccak::hash(&input(&[0, 24, 1, 24])), "2^28: 24 trees of height 10");
@@ -701,7 +940,7 @@ mod tests {
             let walk = randomizer_walk(&sk.prf, &pk.public_param, &m);
             assert_eq!(walk.step[0] & 1, 1);
             let lands = |rho: &Randomizer| sk.top.contains(message_digest(&cfg, &pk, rho, &m).0);
-            let i = (0u32..).find(|&i| lands(&randomizer(&walk, i))).unwrap();
+            let i = (0..=u32::MAX).find(|&i| lands(&randomizer(&walk, i))).unwrap();
             let sig = sign(&sk, &m);
             assert_eq!(sig.randomizer, randomizer(&walk, i));
             if i > 0 {
@@ -713,6 +952,32 @@ mod tests {
         let (sk, pk) = key_gen(&Config::uniform(24), &seed(4));
         let m = [3u8; MESSAGE_LEN];
         assert_eq!(sign(&sk, &m).randomizer, randomizer_walk(&sk.prf, &pk.public_param, &m).base);
+    }
+
+    /// Verification does not depend on the kept height `b`, which is not hidden for all that: a
+    /// signature verifies under every `b` of its height, and its index lies in the kept subtree,
+    /// `idx >> b == LE64(P[..8]) mod 2^(h - b)`, which no smaller `b` satisfies for three signatures
+    /// of this key.
+    #[test]
+    fn verification_ignores_the_kept_height_which_the_index_shows() {
+        let (h, b) = (20, 12);
+        let cfg = pruned(h, b);
+        let (sk, pk) = key_gen(&cfg, &seed(7));
+        let p = u64::from_le_bytes(pk.public_param[..8].try_into().unwrap());
+        let fits = |idx: u64, b: usize| idx >> b == p & ((1 << (h - b)) - 1);
+        let mut candidates: Vec<usize> = (0..=h).collect();
+        for t in 0..3u8 {
+            let m = [t; MESSAGE_LEN];
+            let sig = sign(&sk, &m);
+            for other in PRUNED {
+                assert_eq!(verify(&pruned(h, other), &pk, &m, &sig), Ok(()), "under b = {other}");
+            }
+            let (idx, _) = message_digest(&cfg, &pk, &sig.randomizer, &m);
+            assert!(fits(idx, b) && sk.top.contains(idx));
+            candidates.retain(|&candidate| fits(idx, candidate));
+        }
+        assert_eq!(candidates[0], b, "the least `b` that fits the three signatures");
+        assert_eq!(candidates.last(), Some(&h), "the full key always fits");
     }
 
     /// A grinding attempt is one permutation with every FORS shape: call 0 alone, after `P | root | m`,
@@ -776,14 +1041,15 @@ mod tests {
     }
 
     /// Pins where the digest's fields are: the bottom layer's tree and leaf first, as big-endian
-    /// integers cut to their bits, then each tree's leaf, `a` bits most significant first.
+    /// integers cut to their bits, then each tree's leaf, `a` bits most significant first. The layered
+    /// key of `2^32` is the one whose bottom leaf (9 bits) takes two bytes.
     #[test]
     fn digest_fields_index_first() {
         let digest: Vec<u8> = (0..64u32).map(|i| (i * 37 + 11) as u8).collect();
         let bits = |from: usize, len: usize| -> u64 {
             (from..from + len).fold(0, |v, p| v << 1 | u64::from(digest[p / 8] >> (7 - p % 8) & 1))
         };
-        for cfg in [pruned(24, 24), pruned(28, 12), Config::uniform(24), Config::uniform(30)] {
+        for cfg in [pruned(24, 24), pruned(28, 12), Config::uniform(24), Config::uniform(30), Config::uniform(32)] {
             let (md, tb, lb) = cfg.digest_parts();
             let bottom = cfg.layers()[0];
             let (idx, leaves) = digest_fields(&cfg, &digest);
@@ -797,6 +1063,7 @@ mod tests {
             assert_eq!(idx, tree << bottom | leaf, "{cfg:?}");
             assert!(idx < 1 << cfg.h());
         }
+        assert_eq!(Config::uniform(32).digest_parts(), (30, 3, 2));
     }
 
     /// Pins the encoding's input, `P | ADRS(WOTS_ENC, e) | message | counter` (68 bytes), and its

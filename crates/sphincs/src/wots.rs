@@ -19,8 +19,8 @@ pub struct OtsKey {
 }
 
 impl OtsKey {
-    /// The key at position `e` of a layer of height `height`.
-    pub fn at(layer: usize, height: usize, e: u64) -> Self {
+    /// The key at position `e` of a layer of height `height`, a height of the configuration.
+    pub(crate) fn at(layer: usize, height: usize, e: u64) -> Self {
         Self { layer, tree: (e >> height) as u32, leaf: (e & ((1 << height) - 1)) as u32 }
     }
 
@@ -31,8 +31,9 @@ impl OtsKey {
 }
 
 /// The starts of the `v` chains of a one-time key. One seed derivation, `P | ADRS | S` untruncated,
-/// gives two of them: chains `2 t` and `2 t + 1` are the two halves of the derivation at address `t`
-/// (FIPS 205's `PRF` takes one per hash: this halves the derivations of key generation).
+/// gives two of them: chains `2 t` and `2 t + 1` are the two halves of the derivation whose chain
+/// address is `2 t` ([`wots_secret_tweak`]; FIPS 205's `PRF` takes one per hash: this halves the
+/// derivations of key generation).
 pub fn wots_secrets(pp: &PublicParam, master: &MasterSecret, key: &OtsKey) -> [Digest; V] {
     let mut secrets = [[0u8; N]; V];
     for t in 0..V / 2 {
@@ -47,14 +48,15 @@ pub fn wots_secret_tweak(key: &OtsKey, t: usize) -> Tweak {
     key.tweak(WOTS_PRF).word2(2 * t as u32)
 }
 
-/// The tweak of the step of chain `i` that lands on position `to`, in `1..CHAIN_LEN`.
-pub fn chain_tweak(key: &OtsKey, i: usize, to: usize) -> Tweak {
+/// The tweak of the step of chain `i` that lands on position `to`, which must be in `1..CHAIN_LEN`.
+pub(crate) fn chain_tweak(key: &OtsKey, i: usize, to: usize) -> Tweak {
     debug_assert!((1..CHAIN_LEN).contains(&to));
     key.tweak(WOTS_HASH).word2(i as u32).step(to - 1)
 }
 
-/// `steps` chain steps of chain `i` from position `start`.
-pub fn chain(pp: &PublicParam, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
+/// `steps` chain steps of chain `i` from position `start`, which must not pass the end of the chain:
+/// `start + steps < CHAIN_LEN`.
+pub(crate) fn chain(pp: &PublicParam, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
     (start + 1..=start + steps).fold(value, |current, to| th(pp, &chain_tweak(key, i, to), &current))
 }
@@ -66,12 +68,12 @@ pub fn wots_leaf_hash(pp: &PublicParam, key: &OtsKey, ends: &[Digest; V]) -> Dig
 
 /// The encoding hash after its fixed part, `P | ADRS(WOTS_ENC, key) | message`, the message being
 /// 16 bytes. The counter falls in the same block, so each counter costs one permutation.
-pub fn encoding_midstate(pp: &PublicParam, key: &OtsKey, message: &Digest) -> Midstate {
+pub(crate) fn encoding_midstate(pp: &PublicParam, key: &OtsKey, message: &Digest) -> Midstate {
     Midstate::new(pp, &key.tweak(WOTS_ENC), message, COUNTER_LEN)
 }
 
 /// The codeword of counter `c` from the encoding's midstate, or `None` if its digest is not one.
-pub fn encode_from(state: &Midstate, c: u32) -> Option<[u8; V]> {
+pub(crate) fn encode_from(state: &Midstate, c: u32) -> Option<[u8; V]> {
     codeword(state.finish(&c.to_be_bytes())[..N].try_into().unwrap())
 }
 
@@ -96,8 +98,9 @@ pub fn wots_encode(pp: &PublicParam, key: &OtsKey, message: &Digest) -> Option<(
     (0..MAX_ENCODING_ATTEMPTS).find_map(|c| encode_from(&state, c as u32).map(|x| (c as u32, x)))
 }
 
-/// `Ots.sign` from the master secret: the counter and the chain value each chunk opens.
-pub fn wots_sign(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
+/// `Ots.sign` from the master secret: the counter and the chain value each chunk opens. A one-time
+/// key must sign one message only, which [`sign`] sees to: this stays in the crate.
+pub(crate) fn wots_sign(pp: &PublicParam, master: &MasterSecret, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let (c, x) = wots_encode(pp, key, message)?;
     let secrets = wots_secrets(pp, master, key);
     let signature = std::array::from_fn(|i| chain(pp, key, i, 0, x[i] as usize, secrets[i]));

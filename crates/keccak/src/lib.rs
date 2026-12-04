@@ -1,6 +1,6 @@
 //! Keccak-256, the repo's one hash function: Ethereum's `keccak256`, the original Keccak padding (not FIPS 202's SHA3-256).
 //!
-//! - Keccak-f[1600]: every hash here is a chain of permutations, and costs are counted in permutations.
+//! - Keccak-f\[1600\]: every hash here is a chain of permutations, and costs are counted in permutations.
 //! - Keccak-256 over bytes, one-shot or streaming: a sponge of rate 136 bytes, padding `0x01 .. 0x80`
 //!   (SHA3-256 differs only in its first padding byte, `0x06`).
 //!
@@ -48,7 +48,7 @@ pub const RC: [u64; ROUNDS] = [
 pub const RHO: [u32; 24] = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14, 27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44];
 pub const PI: [usize; 24] = [10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4, 15, 23, 19, 13, 12, 2, 20, 14, 22, 9, 6, 1];
 
-/// Keccak-f[1600] on 25 lanes, lane `x + 5 y` being `A[x][y]`.
+/// Keccak-f\[1600\] on 25 lanes, lane `x + 5 y` being `A[x][y]`.
 #[inline]
 pub fn keccak_f(a: &mut [u64; 25]) {
     #[cfg(feature = "count")]

@@ -13,7 +13,6 @@ too_many_arguments = "allow"
 
 [workspace.dependencies]
 keccak = { path = "crates/keccak" }
-sphincs = { path = "crates/sphincs" }
 
 [profile.release]
 lto = "thin"
