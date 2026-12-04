@@ -112,12 +112,12 @@ class Variant:
 
 
 
-# Signer-friendly: today's parameters, proved in Lean.
+# Signer-friendly: the first parameters.
 SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFORM.items()}, lambda L: L - 4,
                  lambda L: (24, 10), ("Keccak-256", "BLAKE2s", "SHA-256"))
 # Compact: sized for the EVM after Glamsterdam (EIP-7976: a transaction pays at least 64 gas per calldata byte),
 # where signature bytes cost more than verifier hashes. The search (cover model with a 20% margin, then the
-# certificate generator, COMPACT_BITS127; gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
+# certificate generator; gas as in site_data) is over the chain length, the target sum, the layers and the FORS shape, for a Ledger
 # signing in a minute (350K hashes) and generating a uniform key in at most 10, with trees at most 28 high as the
 # signer-friendly ones (so that a host can still grind onto a prepared instance), and no proof of work on the
 # digest (FORS+C), which that grinding could not afford. Chains of length 16 are FIPS 205's and fit the 128-bit
@@ -129,7 +129,8 @@ SIGNER = Variant("signer", V, Q, T, {L: (LAYERED[h], ka) for L, (h, ka) in UNIFO
 # lifetime with the margin. A shorter tree gives a signer that keeps a small subtree fewer landing bits: a Ledger
 # keeping 2^12 leaves lasts about 39,000 signatures at 2^24 (55,000 at 2^28). At 2^32 the tree stays 28 high, so
 # an instance signs 16 times and the keys take more FORS trees of the same heights: 21 of height 11 for a uniform
-# key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Not proved in Lean.
+# key, 16 of height 13 for a pruned one (a Ledger signs in a little over the minute). Both parameter
+# sets are proved in Lean (formal/sphincs/FORS/Main.lean).
 COMPACT = Variant("compact", 32, 16, 301,
                   {24: ((10, 8, 8), (13, 11)), 26: ((12, 8, 8), (13, 11)), 28: ((12, 8, 8), (15, 11)),
                    30: ((12, 8, 8), (17, 11)), 32: ((12, 8, 8), (21, 11))},
@@ -417,69 +418,11 @@ def variant_configurations(var):
         yield L, sum(lay), "layered", sum(lay), ka, lay
 
 
-# The limits of the compact keys at 127 bits: (limit, split lx), the largest limit the certificate generator
-# certifies with its two routes at that split, for chains of length 16 (scripts/compact_limits.py, which also
-# checks every entry of these two tables). They are 85 to 98% of the cover attack's limit (73% for the key of 2^32
-# that keeps 2^12 leaves), as the proved limits of the signer-friendly keys. Not checked in Lean.
-COMPACT_BITS127 = {
-    (22, 'pruned', 22, 13, 13): (21550000, -13.0),
-    (22, 'pruned', 12, 13, 13): (39830, -11.0),
-    (22, 'pruned', 20, 13, 13): (6274000, -12.5),
-    (26, 'layered', 26, 13, 11): (17950000, -12.0),
-    (24, 'pruned', 24, 13, 13): (86380000, -13.0),
-    (24, 'pruned', 12, 13, 13): (47120, -11.0),
-    (24, 'pruned', 20, 13, 13): (7404000, -12.5),
-    (28, 'layered', 28, 13, 11): (78380000, -12.5),
-    (26, 'pruned', 26, 13, 13): (345500000, -13.0),
-    (26, 'pruned', 12, 13, 13): (55120, -11.0),
-    (26, 'pruned', 20, 13, 13): (8626000, -12.5),
-    (28, 'layered', 28, 15, 11): (543300000, -12.5),
-    (28, 'pruned', 28, 13, 13): (1382000000, -13.0),
-    (28, 'pruned', 12, 13, 13): (64190, -11.0),
-    (28, 'pruned', 20, 13, 13): (9997000, -13.0),
-    (28, 'layered', 28, 17, 11): (1648000000, -11.0),
-    (28, 'pruned', 28, 16, 13): (7116000000, -12.0),
-    (28, 'pruned', 12, 16, 13): (179200, -7.0),
-    (28, 'pruned', 20, 16, 13): (41810000, -11.0),
-    (28, 'layered', 28, 21, 11): (6122000000, -13.0),
-}
-
-# The limits of the compact keys at 100 bits: the largest the certificate generator certifies with the small
-# route (formal/sphincs/scripts/fors_certificates.py, maxn_bits, which takes any height, shape and FORS shape;
-# key generation does not enter at 100 bits), by (h, shape, b, k, a). They are within 0.05% of the cover attack
-# at 100 bits, but for the keys of 2^32 that keep a subtree (58% and 80%: over 100 signatures per instance, past
-# the generator's tables). Not checked in Lean, whose
-# model has neither these WOTS+C parameters nor FORS trees of height 13.
-COMPACT_BITS100 = {
-    (28, 'layered', 28, 21, 11): 18250000000,
-    (28, 'pruned', 12, 16, 13): 499400,
-    (28, 'pruned', 20, 16, 13): 122700000,
-    (28, 'pruned', 28, 16, 13): 27180000000,
-    (26, 'layered', 26, 13, 11): 389100000,
-    (28, 'layered', 28, 13, 11): 1556000000,
-    (28, 'layered', 28, 15, 11): 3956000000,
-    (28, 'layered', 28, 17, 11): 7589000000,
-    (22, 'pruned', 12, 13, 13): 254700,
-    (22, 'pruned', 20, 13, 13): 40650000,
-    (22, 'pruned', 22, 13, 13): 144000000,
-    (24, 'pruned', 12, 13, 13): 286000,
-    (24, 'pruned', 20, 13, 13): 45830000,
-    (24, 'pruned', 24, 13, 13): 576200000,
-    (26, 'pruned', 12, 13, 13): 320800,
-    (26, 'pruned', 20, 13, 13): 51600000,
-    (26, 'pruned', 26, 13, 13): 2305000000,
-    (28, 'pruned', 12, 13, 13): 359600,
-    (28, 'pruned', 20, 13, 13): 58040000,
-    (28, 'pruned', 28, 13, 13): 9220000000,
-}
-
-
-def estimated(h, shape, b, ka):
-    """(limit at 127 bits, cover attack, limit at 100 bits) of a configuration that is not proved in Lean: the
-    limits are what the certificate generator certifies (COMPACT_BITS127, COMPACT_BITS100)."""
+def proved_compact(h, shape, b, ka):
+    """(proved in Lean, cover attack, proved in Lean at 100 bits) of a compact configuration."""
     k, a = ka
-    x = fors_log2_lifetime(h, h if shape == "layered" else b, a, k)
-    return COMPACT_BITS127[(h, shape, b, k, a)][0], math.floor(2**x), COMPACT_BITS100[(h, shape, b, k, a)]
+    return (vc.lifetime(h, shape, b, k, a, pset="compact"), vc.attack(h, shape, b, k, a, pset="compact"),
+            vc.lifetime_bits(h, shape, b, k, a, bits=100, pset="compact"))
 
 
 def proved(L, h, shape, b):
@@ -510,7 +453,7 @@ def site_data():
                 if var is SIGNER:
                     (lifetime, attack), lifetime100 = proved(L, h, shape, b), proved100(L, h, shape, b)
                 else:
-                    lifetime, attack, lifetime100 = estimated(h, shape, b, ka)
+                    lifetime, attack, lifetime100 = proved_compact(h, shape, b, ka)
                 signs = {}
                 for kib in (16, 1024, 16 * 1024):
                     base, grind, tree = C.sign(h, shape, b, kib * 1024)
@@ -523,8 +466,7 @@ def site_data():
                                            size=nbytes, verify=C.verify(h, shape), verify_calls=calls, gas=gas,
                                            keygen=round(C.keygen(h, shape, b)), sign=signs,
                                            grind=2 ** (h - b if shape == "pruned" else 0),
-                                           lifetime=lifetime, attack=attack, lifetime100=lifetime100,
-                                           estimate=var is not SIGNER))
+                                           lifetime=lifetime, attack=attack, lifetime100=lifetime100))
                 if shape == "pruned" and b == h:
                     continue  # the full key is not for threshold signing
                 keygen, prep = C.mpc_keygen(h, shape, b), C.mpc_prep(h, shape)
@@ -533,7 +475,7 @@ def site_data():
                 attempt = C.grind_attempt(h, shape)
                 np_ = ledger_prepared(h, H.name, C.device_online(), base + tree, b if shape == "pruned" else h, attempt)
                 out["threshold"].append(dict(variant=var.name, hash=H.name, lt=L, h=h, shape=shape, b=b, lifetime=lifetime,
-                                             lifetime100=lifetime100, estimate=var is not SIGNER,
+                                             lifetime100=lifetime100,
                                              keygen=round(keygen), prep=round(prep),
                                              grind=2**h // THRESHOLD_PREPARED, grind_attempt=attempt, and_depth=and_depth(H.name),
                                              keygen_rounds=rounds(H.name, var.q - 1),

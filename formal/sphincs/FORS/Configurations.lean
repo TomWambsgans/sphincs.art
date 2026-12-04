@@ -39,6 +39,18 @@ theorem verifierChainSteps_of_two (hw : winternitzBits = 2) : Completeness.verif
   · rw [Completeness.verifierChainSteps, hc, hv, hT]
   · omega
 
+/-- Four-bit digits name the code of 32 chains. -/
+theorem numChains_of_four (hw : winternitzBits = 4) : numChains = 32 := by
+  rcases Params.code with ⟨hw', -, -⟩ | ⟨-, hv, -⟩
+  · omega
+  · exact hv
+
+/-- The verifier of the code of 32 chains of length 16 walks 179 chain steps per key. -/
+theorem verifierChainSteps_of_four (hw : winternitzBits = 4) : Completeness.verifierChainSteps = 179 := by
+  rcases Params.code_cases with ⟨hw', -, -, -⟩ | ⟨-, hc, hv, hT⟩
+  · omega
+  · rw [Completeness.verifierChainSteps, hc, hv, hT]
+
 /-- The digest calls of a configuration: its `DIGEST_BYTES` fixes them whatever the height of the
 bottom layer. -/
 theorem digestCalls_of {h k a : Nat} (c : Nat) (hH : totalHeight = h) (hk : forsTrees = k)
@@ -469,5 +481,230 @@ theorem sha256_h28_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (mes
   rfl
 
 end h28_layered_k24
+
+/-! ## The compact parameter set
+
+WOTS+C of 32 chains of length 16 (`winternitzBits = 4`), with Keccak-256, its only hash: the 10 shapes of
+`scripts/scheme.py`, a pruned key of each height and FORS shape and a layered key of each FORS shape. -/
+
+section compact_h22_pruned_k13
+
+variable (hH : totalHeight = 22) (hd : numLayers = 1) (hk : forsTrees = 13) (ha : forsHeight = 13)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 22, one tree, `k = 13`, `a = 13`: 3,796 bytes. -/
+theorem size_compact_h22_pruned_k13 (signature : Signature) : (serializeSignature signature).length = 3796 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 22, one tree, `k = 13`, `a = 13`: an accepted signature costs 392 Keccak-f permutations. -/
+theorem keccak256_compact_h22_pruned_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 392 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h22_pruned_k13
+
+section compact_h24_pruned_k13
+
+variable (hH : totalHeight = 24) (hd : numLayers = 1) (hk : forsTrees = 13) (ha : forsHeight = 13)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 24, one tree, `k = 13`, `a = 13`: 3,828 bytes. -/
+theorem size_compact_h24_pruned_k13 (signature : Signature) : (serializeSignature signature).length = 3828 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 24, one tree, `k = 13`, `a = 13`: an accepted signature costs 394 Keccak-f permutations. -/
+theorem keccak256_compact_h24_pruned_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 394 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h24_pruned_k13
+
+section compact_h26_pruned_k13
+
+variable (hH : totalHeight = 26) (hd : numLayers = 1) (hk : forsTrees = 13) (ha : forsHeight = 13)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 26, one tree, `k = 13`, `a = 13`: 3,860 bytes. -/
+theorem size_compact_h26_pruned_k13 (signature : Signature) : (serializeSignature signature).length = 3860 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 26, one tree, `k = 13`, `a = 13`: an accepted signature costs 396 Keccak-f permutations. -/
+theorem keccak256_compact_h26_pruned_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 396 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h26_pruned_k13
+
+section compact_h26_layered_k13
+
+variable (hH : totalHeight = 26) (hd : numLayers = 3) (hk : forsTrees = 13) (ha : forsHeight = 11)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 26, layers 10 + 8 + 8, `k = 13`, `a = 11`: 4,476 bytes. -/
+theorem size_compact_h26_layered_k13 (signature : Signature) : (serializeSignature signature).length = 4476 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 26, layers 10 + 8 + 8, `k = 13`, `a = 11`: an accepted signature costs 740 Keccak-f permutations. -/
+theorem keccak256_compact_h26_layered_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 740 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h26_layered_k13
+
+section compact_h28_pruned_k13
+
+variable (hH : totalHeight = 28) (hd : numLayers = 1) (hk : forsTrees = 13) (ha : forsHeight = 13)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, one tree, `k = 13`, `a = 13`: 3,892 bytes. -/
+theorem size_compact_h28_pruned_k13 (signature : Signature) : (serializeSignature signature).length = 3892 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, one tree, `k = 13`, `a = 13`: an accepted signature costs 398 Keccak-f permutations. -/
+theorem keccak256_compact_h28_pruned_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 398 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_pruned_k13
+
+section compact_h28_pruned_k16
+
+variable (hH : totalHeight = 28) (hd : numLayers = 1) (hk : forsTrees = 16) (ha : forsHeight = 13)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, one tree, `k = 16`, `a = 13`: 4,564 bytes. -/
+theorem size_compact_h28_pruned_k16 (signature : Signature) : (serializeSignature signature).length = 4564 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, one tree, `k = 16`, `a = 13`: an accepted signature costs 441 Keccak-f permutations. -/
+theorem keccak256_compact_h28_pruned_k16 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 441 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_pruned_k16
+
+section compact_h28_layered_k13
+
+variable (hH : totalHeight = 28) (hd : numLayers = 3) (hk : forsTrees = 13) (ha : forsHeight = 11)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, layers 12 + 8 + 8, `k = 13`, `a = 11`: 4,508 bytes. -/
+theorem size_compact_h28_layered_k13 (signature : Signature) : (serializeSignature signature).length = 4508 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, layers 12 + 8 + 8, `k = 13`, `a = 11`: an accepted signature costs 742 Keccak-f permutations. -/
+theorem keccak256_compact_h28_layered_k13 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 742 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_layered_k13
+
+section compact_h28_layered_k15
+
+variable (hH : totalHeight = 28) (hd : numLayers = 3) (hk : forsTrees = 15) (ha : forsHeight = 11)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, layers 12 + 8 + 8, `k = 15`, `a = 11`: 4,892 bytes. -/
+theorem size_compact_h28_layered_k15 (signature : Signature) : (serializeSignature signature).length = 4892 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, layers 12 + 8 + 8, `k = 15`, `a = 11`: an accepted signature costs 767 Keccak-f permutations. -/
+theorem keccak256_compact_h28_layered_k15 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 767 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_layered_k15
+
+section compact_h28_layered_k17
+
+variable (hH : totalHeight = 28) (hd : numLayers = 3) (hk : forsTrees = 17) (ha : forsHeight = 11)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, layers 12 + 8 + 8, `k = 17`, `a = 11`: 5,276 bytes. -/
+theorem size_compact_h28_layered_k17 (signature : Signature) : (serializeSignature signature).length = 5276 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, layers 12 + 8 + 8, `k = 17`, `a = 11`: an accepted signature costs 791 Keccak-f permutations. -/
+theorem keccak256_compact_h28_layered_k17 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 791 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_layered_k17
+
+section compact_h28_layered_k21
+
+variable (hH : totalHeight = 28) (hd : numLayers = 3) (hk : forsTrees = 21) (ha : forsHeight = 11)
+  (hw : winternitzBits = 4)
+include hH hd hk ha hw
+
+/-- Signature size, compact, height 28, layers 12 + 8 + 8, `k = 21`, `a = 11`: 6,044 bytes. -/
+theorem size_compact_h28_layered_k21 (signature : Signature) : (serializeSignature signature).length = 6044 := by
+  rw [signature_size, hH, hd, hk, ha, numChains_of_four hw]
+
+/-- Keccak-256, compact, height 28, layers 12 + 8 + 8, `k = 21`, `a = 11`: an accepted signature costs 840 Keccak-f permutations. -/
+theorem keccak256_compact_h28_layered_k21 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+    (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
+      : OracleComp HashSpec Bool) = true) :
+    verifyCompressions .keccak256 f pk message signature = 840 := by
+  rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost,
+    digestCalls_of 2 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
+    verifierChainSteps_of_four hw, numChains_of_four hw]
+  rfl
+
+end compact_h28_layered_k21
 
 end FORS.Configurations

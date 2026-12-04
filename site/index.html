@@ -341,11 +341,11 @@ footer .versions a + a { margin-left: 0; }
     </header>
     <div class="params">
       <div class="toggles" id="toggles">
-        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" id="lt-tip" tabindex="0" role="button" aria-label="More information" data-tip="How many signatures can be made, at ≥ 127 bits of security in the ROM, [proven in Lean 4](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs). Security degrades gracefully beyond that.">i</span></span>
+        <span class="sl"><span id="tl-h">Lifetime</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="How many signatures can be made, at ≥ 127 bits of security in the ROM, [proven in Lean 4](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs). Security degrades gracefully beyond that.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-h" data-key="lt"><button type="button" role="radio" data-val="24" aria-label="2 to the 24">2<sup>24</sup></button><button type="button" role="radio" data-val="26" aria-label="2 to the 26">2<sup>26</sup></button><button type="button" role="radio" data-val="28" aria-label="2 to the 28">2<sup>28</sup></button><button type="button" role="radio" data-val="30" aria-label="2 to the 30">2<sup>30</sup></button><button type="button" role="radio" data-val="32" aria-label="2 to the 32">2<sup>32</sup></button></div>
         <span class="sl"><span id="tl-shape">Mode</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Uniform&#10;Standard signing (the randomizer selects a random FTS among the 2ʰ possible ones).&#10;&#10;# Pruning&#10;Use a single, large, XMSS layer. Weak devices only construct a subtree of 2ᵇ leaves, and use pseudorandom nodes for the rest, and signing grinds until its index lands in it (An idea from [conduition](https://conduition.io/cryptography/hypertree-pruning/)). Verifier algo is unaffected.&#10;&#10;The risk of reusing a seed under different pruning parameters is fixed by deriving a second seed as H(seed ‖ parameters).&#10;&#10;Privacy: one can select the leaf indexes of the non-pruned FTS at (pseudo)random, but signing a lot will always eventually leak the pruning size. Partial remediation: keep a semi-trusted state S of the previously signed FTS, and when grinding lands on a FTS of S, accept it only with probability (2ᵇ − |S|) / (2ʰ − |S|), so that FTS repeat exactly as often as with a full tree. This essentially gives 2ᵇ⁻¹ signatures with no privacy leak. The state is semi-trusted, because an adversary controlling it can: leak the pruning size, and reduce the lifetime by a factor of 2, but nothing worse.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-shape" data-key="shape"><button type="button" role="radio" data-val="layered">Uniform</button><button type="button" role="radio" data-val="pruned">Pruning</button></div>
-        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing. Not proved in Lean yet.">i</span></span>
+        <span class="sl"><span id="tl-var">Parameters</span><span class="info w dn" tabindex="0" role="button" aria-label="More information" data-tip="# Signer-friendly&#10;For aggregation: larger signatures, fast key generation and signing.&#10;&#10;# Compact&#10;For the EVM, without aggregation: small signatures, slower key generation and signing.">i</span></span>
         <div class="seg" role="radiogroup" aria-labelledby="tl-var" data-key="variant"><button type="button" role="radio" data-val="signer">Signer-friendly</button><button type="button" role="radio" data-val="compact">Compact</button></div>
       </div>
       <div class="scroll">
@@ -1037,8 +1037,6 @@ footer .versions a + a { margin-left: 0; }
   // an (i) with its tip (cls: more classes)
   function info(tip, cls) { return '<span class="info' + (cls || '') + '" tabindex="0" role="button" aria-label="More information" data-tip="' + tip + '">i</span>'; }
   var LIFE_TIP = '127 bits of security (ROM), [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)';
-  // a compact parameter set: the limit of the certificate generator, not checked in Lean
-  var EST_TIP = '127 bits of security (ROM): the limit our certificate generator certifies. Not checked in Lean yet.';
 
   // a cost: two significant digits, rounded up, with K, M, B
   function fmt(x) {
@@ -1048,12 +1046,10 @@ footer .versions a + a { margin-left: 0; }
     return String(x);
   }
   // a lifetime: the limit proved in Lean, to two significant digits rounded down (150K, 31M, 1.4B)
-  function lifeOf(c) { return (c.estimate ? '&asymp;&thinsp;' : '') + life1(c.lifetime); }   // an estimate, for a compact key
+  function lifeOf(c) { return life1(c.lifetime); }
   // the limit proved in Lean at 100 bits, in the (i) next to a lifetime
   function deg(c) {
     if (c.lifetime100 == null) return '';
-    // a compact key: the limit the certificate generator certifies at 100 bits, not checked in Lean
-    if (c.estimate) return info(life1(c.lifetime100) + ' signatures still at 100 bits of security: the limit our certificate generator certifies. Not checked in Lean yet.');
     return info(life1(c.lifetime100) +
       ' signatures still at 100 bits of security, [proved in Lean](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs)');
   }
@@ -1182,9 +1178,6 @@ footer .versions a + a { margin-left: 0; }
     // the parameter table
     set('h', S.shape === 'layered' ? main.h + ' = ' + split(main) : String(main.h));
     set('fors', '<i>k</i>&nbsp;=&nbsp;' + main.k + ', <i>a</i>&nbsp;=&nbsp;' + main.a + info('k trees of height a'));
-    document.getElementById('lt-tip').setAttribute('data-tip', 'How many signatures can be made, at \u2265 127 bits of security in the ROM, ' +
-      (main.estimate ? 'as our certificate generator certifies (not checked in Lean yet).' :
-        '[proven in Lean 4](https://github.com/TomWambsgans/sphincs.art/tree/main/formal/sphincs).') + ' Security degrades gracefully beyond that.');
     set('ots', '<i>v</i>&nbsp;=&nbsp;' + main.wots.v + ', <i>w</i>&nbsp;=&nbsp;' + main.wots.len + ', <i>T</i>&nbsp;=&nbsp;' + main.wots.t +
       info('v chains of length w, target sum T: about ' + comma(main.wots.tries) + ' counter tries per signature'));
     set('size', (main.size / 1024).toFixed(1) + ' KiB' + info(comma(main.size) + ' bytes'));
@@ -1226,7 +1219,7 @@ footer .versions a + a { margin-left: 0; }
         ' after a Ledger OS update; [benchmark](https://github.com/TomWambsgans/hardware-wallet-benchmark)), then opens the FORS secrets itself. Idea from [Riva Labs](https://www.riva.xyz/).';
     };
     // the layered key has the same lifetime on every device: one cell for all
-    var lifeTip = main.estimate ? EST_TIP : LIFE_TIP;
+    var lifeTip = LIFE_TIP;
     [].forEach.call(document.querySelectorAll('.life-tip'), function (e) { e.setAttribute('data-tip', lifeTip); });
     document.querySelector('[data-f="life-0"]').closest('tr').classList.toggle('gone', lay_);
     document.querySelector('[data-f="life-all"]').closest('tr').classList.toggle('gone', !lay_);
@@ -1264,7 +1257,7 @@ footer .versions a + a { margin-left: 0; }
     var ROUNDS = '<th>Rounds' + info('One communication round per layer of AND gates (' + comma(th.and_depth) + ' per ' + (keccak() ? 'Keccak-f permutation' : S.hash + ' compression') + '), for 2-of-3') + '</th>';
     // with pruning, the Ledger's subtree; the layered key needs no sentence
     set('th-life', 'We recommend the same pruning as on the Ledger, i.e. a kept subtree of height ' + devs[0].b + ', for a lifetime of ' +
-      (th.estimate ? '&asymp;&thinsp;' : '') + life1(th.lifetime) + ' signatures' + deg(th) + '.');
+      life1(th.lifetime) + ' signatures' + deg(th) + '.');
     // hidden for a layered key but keeping its place, so that switching the shape does not move the page
     var thLife = document.querySelector('[data-f="th-life"]'), thShown = !lay_;
     thLife.style.visibility = thShown ? '' : 'hidden'; thLife.setAttribute('aria-hidden', thShown ? 'false' : 'true');

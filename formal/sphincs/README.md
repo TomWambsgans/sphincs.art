@@ -2,16 +2,15 @@
 
 **Status: the leanSphincs signer has 127 bits of classical SUF-CMA security in the random-oracle
 model in each of its configurations, at the signature limits below: one theorem per height, shape, kept
-subtree height and FORS shape, 39 in all, stated together in [Main.lean](FORS/Main.lean). It also has
-100 bits at larger limits, within 0.1% of the cover attack at 100 bits (39 more theorems, below).** The
+subtree height and FORS shape, stated together in [Main.lean](FORS/Main.lean): 39 for the signer-friendly
+parameters and 20 for the compact ones. It also has 100 bits at larger limits (59 more theorems, below).** The
 proof uses only `propext`, `Classical.choice` and `Quot.sound`: [Axioms.lean](FORS/Axioms.lean)
 pins the main theorems to their axioms and checks that no declaration of the library uses another.
 
-These are the signer-friendly parameters (WOTS+C chains of length 4). The scheme and every step of the
-proof also hold for the site's compact parameters (32 chains of length 16 with target sum 301, FORS trees
-of height up to 13: `Params.compactPruned`, `Params.compactLayered`, [Scheme.lean](FORS/Scheme.lean)), but
-their lifetimes are not stated as theorems here: they come from the certificate generator alone
-(`scripts/compact_limits.py` at the root of the repository).
+The WOTS+C code is a parameter of the proof (`Params.code`, [Scheme.lean](FORS/Scheme.lean)): the
+signer-friendly parameters have 64 chains of length 4 and target sum 128 (`Params.pruned`,
+`Params.layered`), the site's compact parameters 32 chains of length 16 and target sum 301, with FORS trees
+of height up to 13 (`Params.compactPruned`, `Params.compactLayered`).
 
 **Proof of seed.** No one finds another seed of a public key: in every configuration, an adversary
 with the public key, signatures and at most q hash queries outputs a seed x with Gen(x) = pk with
@@ -19,9 +18,9 @@ probability at most q / 2^250 (`seed_secure`, [SeedGame/Main.lean](FORS/SeedGame
 game is [SeedGame/Statement.lean](FORS/SeedGame/Statement.lean)).
 
 **To audit the statement**, read three files: [Main.lean](FORS/Main.lean) (what is proved,
-`Secure127`, and the 39 theorems, e.g. `h24_pruned12`, then `requestedSecurity`, which collects
-them), [Scheme.lean](FORS/Scheme.lean) (the scheme and its parameters, `Params.pruned` and
-`Params.layered`) and [Statement.lean](FORS/Statement.lean) (the SUF-CMA game). Every
+`Secure127`, and the theorems, e.g. `h24_pruned12` or `compact_h22_pruned12_k13`, then
+`requestedSecurity` and `requestedSecurityCompact`, which collect them), [Scheme.lean](FORS/Scheme.lean) (the scheme and its parameters, `Params.pruned`,
+`Params.layered` and their compact counterparts) and [Statement.lean](FORS/Statement.lean) (the SUF-CMA game). Every
 other file is proof: [PROOF.md](PROOF.md) maps it.
 
 `FORS/` models the scheme for every height `h ≤ 28`, number of layers `d`, kept subtree height `b`
@@ -56,7 +55,9 @@ The proof is the same for every hash: the random oracle stands for Keccak-256, B
 and only the costs depend on the hash ([Scheme/VerificationCost.lean](FORS/Scheme/VerificationCost.lean),
 [Configurations.lean](FORS/Configurations.lean)). So the 30 configurations of the scheme
 (5 lifetimes, 2 shapes, 3 hashes) take 39 lifetime theorems (per lifetime: the full key, six kept subtree
-heights, five at 2^24, and the layered key, below), 10 size theorems and 30 cost theorems.
+heights, five at 2^24, and the layered key, below), 10 size theorems and 30 cost theorems. The 10 configurations
+of the compact parameters (5 lifetimes, 2 shapes, Keccak-256) take 20 lifetime theorems (per lifetime: the
+full key, the kept subtrees of height 20 and 12, and the layered key), 10 size theorems and 10 cost theorems.
 
 The scheme, its hash inputs, the digest layout and the costs are documented in [FORS.md](FORS.md);
 the proof route and the modeling differences are in [PROOF.md](PROOF.md).
@@ -138,6 +139,45 @@ As a share of the FORS cover attack at 100 bits:
 | 2^30 | 26 | 99.99% | 99.98% | 99.96% | 99.99% | 99.97% | 99.99% | 99.96% | 99.99% |
 | 2^32 | 28 | 99.99% | 100.00% | 99.96% | 99.99% | 99.99% | 99.99% | 99.96% | 99.99% |
 
+## Proved lifetimes, compact parameters
+
+The same two claims for the compact parameter set (WOTS+C of 32 chains of length 16, target sum 301, so
+key generation makes 498 hash calls per leaf where the signer-friendly code makes 226): 20 theorems at 127
+bits and 20 at 100 bits in [Main.lean](FORS/Main.lean) (e.g. `compact_h22_pruned12_k13`,
+`compact_h28_layered_k21_100`), collected by `requestedSecurityCompact` and `requestedSecurityCompact100`.
+A pruned key has height h = log2(lifetime) − 2, at most 28, and FORS of 13 trees of height 13 (16 at the
+lifetime 2^32); a layered key has three layers, 10 + 8 + 8 at the lifetime 2^24 and 12 + 8 + 8 above, and FORS
+trees of height 11. Signature limits N with 127 bits:
+
+| lifetime | h | FORS | full key (b = h) | b = 20 | b = 12 | layered key | its limit |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| 2^24 | 22 | 13×13 | 21,550,000 | 6,274,000 | 39,830 | 10+8+8, 13×11 | 17,950,000 |
+| 2^26 | 24 | 13×13 | 86,380,000 | 7,404,000 | 47,120 | 12+8+8, 13×11 | 78,380,000 |
+| 2^28 | 26 | 13×13 | 345,500,000 | 8,626,000 | 55,120 | 12+8+8, 15×11 | 543,300,000 |
+| 2^30 | 28 | 13×13 | 1,382,000,000 | 9,997,000 | 64,190 | 12+8+8, 17×11 | 1,648,000,000 |
+| 2^32 | 28 | 16×13 | 7,116,000,000 | 41,810,000 | 179,200 | 12+8+8, 21×11 | 6,122,000,000 |
+
+As a share of the lifetime in the FORS cover model:
+
+| lifetime | h | FORS | full key (b = h) | b = 20 | b = 12 | layered key | its limit |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| 2^24 | 22 | 13×13 | 96.4% | 95.7% | 85.7% | 10+8+8, 13×11 | 85.3% |
+| 2^26 | 24 | 13×13 | 96.6% | 96.7% | 88.2% | 12+8+8, 13×11 | 93.2% |
+| 2^28 | 26 | 13×13 | 96.6% | 96.9% | 90.0% | 12+8+8, 15×11 | 96.3% |
+| 2^30 | 28 | 13×13 | 96.6% | 96.9% | 91.6% | 12+8+8, 17×11 | 97.3% |
+| 2^32 | 28 | 16×13 | 97.8% | 97.9% | 72.6% | 12+8+8, 21×11 | 98.2% |
+
+The key of 2^32 that keeps 2^12 leaves signs over 40 times per instance, where the proof loses more.
+Limits at 100 bits (the small route alone, as above):
+
+| lifetime | h | FORS | full key (b = h) | b = 20 | b = 12 | layered key | its limit |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| 2^24 | 22 | 13×13 | 144,000,000 | 40,650,000 | 254,700 | 10+8+8, 13×11 | 389,100,000 |
+| 2^26 | 24 | 13×13 | 576,200,000 | 45,830,000 | 286,000 | 12+8+8, 13×11 | 1,556,000,000 |
+| 2^28 | 26 | 13×13 | 2,305,000,000 | 51,600,000 | 320,800 | 12+8+8, 15×11 | 3,956,000,000 |
+| 2^30 | 28 | 13×13 | 9,220,000,000 | 58,040,000 | 359,600 | 12+8+8, 17×11 | 7,589,000,000 |
+| 2^32 | 28 | 16×13 | 27,180,000,000 | 122,700,000 | 499,400 | 12+8+8, 21×11 | 18,250,000,000 |
+
 ## Checked claims
 
 | Claim | Theorem / file |
@@ -156,7 +196,7 @@ As a share of the FORS cover attack at 100 bits:
 | Computed subtree and surrogate path recover the root, at every layer | `Completeness.eval_treeFold_pruned_path`, [Scheme/Pruning](FORS/Scheme/Pruning.lean) |
 | Serialized signature length = 16 + 16·k·(a + 1) + (4 + 16·v)·d + 16·h bytes (v = 64 chains: 1028·d) | `signature_size`, [Scheme/Layout](FORS/Scheme/Layout.lean) |
 | An accepted verification costs exactly `verifyCost` compressions of each hash (at most that for any signature) | `Cost.verification_compressions`, [Scheme/VerificationCost](FORS/Scheme/VerificationCost.lean) |
-| The size and the three verification costs of each of the 10 shapes (64 chains of length 4) | [Configurations](FORS/Configurations.lean) |
+| The size and the three verification costs of each of the 10 signer-friendly shapes, and the size and the Keccak-256 verification cost of each of the 10 compact shapes | [Configurations](FORS/Configurations.lean) |
 
 ## Build
 
