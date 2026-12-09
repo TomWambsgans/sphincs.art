@@ -36,39 +36,39 @@
    "short": "standard users",
    "kept": 10,
    "rate": 5800,
-   "cache_kib": 16,
+   "cache_kib": 37,
    "keygen": 565258,
-   "sign": 78319,
+   "sign": 76707,
    "grind": 256,
    "lifetime": 340000,
    "devices": [
     {
      "name": "Ledger Nano S+",
      "rate": 5800,
-     "cache_kib": 16,
+     "cache_kib": 37,
      "measured": true,
-     "sign": 78319
+     "sign": 76707
     },
     {
      "name": "Trezor Safe 3",
      "rate": 14400,
-     "cache_kib": 16,
+     "cache_kib": 37,
      "measured": true,
-     "sign": 78319
+     "sign": 76707
     },
     {
      "name": "Phone",
      "rate": 1000000,
-     "cache_kib": 16,
+     "cache_kib": 37,
      "measured": false,
-     "sign": 78319
+     "sign": 76707
     },
     {
      "name": "Laptop",
      "rate": 10000000,
-     "cache_kib": 16,
+     "cache_kib": 37,
      "measured": false,
-     "sign": 78319
+     "sign": 76707
     }
    ]
   },
