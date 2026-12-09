@@ -1,0 +1,114 @@
+{
+ "params": {
+  "n": 18,
+  "bits": 143,
+  "h": 28,
+  "layers": [
+   18,
+   5,
+   5
+  ],
+  "k": 16,
+  "a": 10,
+  "v": 36,
+  "w": 16,
+  "t": 340,
+  "tries": 1720,
+  "message": 36
+ },
+ "size": 5646,
+ "verify": 829,
+ "verify_calls": 812,
+ "gas": {
+  "calldata": 5860,
+  "floor": 390040,
+  "execution": 82109,
+  "sample": 1000,
+  "above": 174249,
+  "base": 15000,
+  "floor_byte": 64,
+  "byte": 16,
+  "zero_byte": 4
+ },
+ "keys": [
+  {
+   "device": "Standard users",
+   "short": "standard users",
+   "kept": 10,
+   "rate": 5800,
+   "cache_kib": 16,
+   "keygen": 565258,
+   "sign": 78319,
+   "grind": 256,
+   "lifetime": 340000,
+   "devices": [
+    {
+     "name": "Ledger Nano S+",
+     "rate": 5800,
+     "cache_kib": 16,
+     "measured": true,
+     "sign": 78319
+    },
+    {
+     "name": "Trezor Safe 3",
+     "rate": 14400,
+     "cache_kib": 16,
+     "measured": true,
+     "sign": 78319
+    },
+    {
+     "name": "Phone",
+     "rate": 1000000,
+     "cache_kib": 16,
+     "measured": false,
+     "sign": 78319
+    },
+    {
+     "name": "Laptop",
+     "rate": 10000000,
+     "cache_kib": 16,
+     "measured": false,
+     "sign": 78319
+    }
+   ]
+  },
+  {
+   "device": "Automated users",
+   "short": "automated users",
+   "kept": 18,
+   "rate": 536870912,
+   "cache_kib": 9216,
+   "keygen": 144703488,
+   "sign": 76452,
+   "grind": 1,
+   "lifetime": 32610000
+  }
+ ],
+ "lower": [
+  {
+   "bits": 128,
+   "pull": 23,
+   "lifetime": [
+    1979000,
+    237200000
+   ],
+   "attack": [
+    1979709,
+    237271411
+   ]
+  },
+  {
+   "bits": 100,
+   "pull": 22,
+   "lifetime": [
+    14120000,
+    2220000000
+   ],
+   "attack": [
+    14121284,
+    2220551389
+   ]
+  }
+ ],
+ "prover_rate": 500000
+}

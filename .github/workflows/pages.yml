@@ -4,11 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'site/index.html'
-      - 'site/sphinx.png'
-      - 'site/data.json'
-      - 'site/v1/**'
-      - 'site/v2/**'
+      - 'index.html'
+      - 'data.json'
+      - 'sphinx.png'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -29,15 +27,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Serve v2.1 (site/v2) at /, v3 (site/) at /v3-beta/, v1 at /v1/, and redirect /v2/, /v2-beta/ and /sphincs/ to the root, /v3/ to /v3-beta/
+      - name: Serve the page at /, and redirect the old paths to it
         run: |
-          mkdir -p _site/v1 _site/v2 _site/v3 _site/v3-beta _site/v2-beta _site/sphincs
-          cp site/v2/index.html site/v2/sphinx.png site/v2/data.json _site/
-          cp site/index.html site/sphinx.png site/data.json _site/v3-beta/
-          cp site/v1/index.html site/v1/sphinx.png _site/v1/
-          for d in v2:../ v2-beta:../ sphincs:../ v3:../v3-beta/; do
-            to=${d#*:}
-            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s"><link rel="canonical" href="%s"><title>leanSphincs</title><a href="%s">leanSphincs</a>\n' "$to" "$to" "$to" > _site/${d%%:*}/index.html
+          mkdir -p _site
+          cp index.html sphinx.png data.json _site/
+          for d in v1 v2 v2-beta v3 v3-beta sphincs; do
+            mkdir -p _site/$d
+            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"><title>leanSphincs</title><a href="../">leanSphincs</a>\n' > _site/$d/index.html
           done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

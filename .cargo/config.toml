@@ -1,4 +1,0 @@
-# The carry-less multiply of GF(2^128) (PMULL, PCLMULQDQ) is selected at compile time: build for
-# this CPU, or it falls back to slow code.
-[build]
-rustflags = ["-C", "target-cpu=native"]
