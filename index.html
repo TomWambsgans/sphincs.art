@@ -378,7 +378,6 @@ footer a + a { margin-left: 1.25rem; }
         <tbody role="rowgroup">
           <tr role="row"><th scope="row" role="rowheader" class="nw" data-f="life-row">Lifetime</th><td role="cell" class="lab" data-f="life-0"></td><td role="cell" class="lab" data-f="life-1"></td></tr>
           <tr role="row"><th scope="row" role="rowheader" class="nw" data-f="lifeL0-row">Lifetime</th><td role="cell" class="lab" data-f="lifeL0-0"></td><td role="cell" class="lab" data-f="lifeL0-1"></td></tr>
-          <tr role="row"><th scope="row" role="rowheader" class="nw" data-f="lifeL1-row">Lifetime</th><td role="cell" class="lab" data-f="lifeL1-0"></td><td role="cell" class="lab" data-f="lifeL1-1"></td></tr>
           <tr role="row"><th scope="row" role="rowheader">Key generation</th><td role="cell" data-l="Key generation" data-f="keygen-0"></td><td role="cell" data-l="Key generation" data-f="keygen-1"></td></tr>
           <tr role="row"><th scope="row" role="rowheader">Signing</th><td role="cell" data-l="Signing" data-f="sign-0"></td><td role="cell" data-l="Signing" data-f="sign-1"></td></tr>
         </tbody>
@@ -675,11 +674,10 @@ footer a + a { margin-left: 1.25rem; }
     life.tip = 'How many signatures can be made, at ≥ ' + P.bits + ' bits of security in the ROM, ' + LEAN +
       '. Security degrades gracefully beyond that.';
     set('life-row', life.name + info(life.about, life.tip));
-    // the lifetimes at lower levels of security, proved in Lean (pull requests not merged yet), one row each
+    // the lifetimes at lower levels of security, estimated from the best known attack (not proved), one row each
     var lower = (D.lower || []).map(function (L, i) {
       var bits = need(L.bits, 'level'), row = { name: 'Lifetime at ' + bits + ' bits', about: 'the lifetimes at ' + bits + ' bits of security' };
-      row.tip = 'How many signatures can be made, at ≥ ' + bits + ' bits of security in the ROM, [proved in Lean](' + REPO +
-        'pull/' + need(L.pull, 'pull request') + ') (not merged yet). The best known attack, the FORS cover attack, breaks it a little above.';
+      row.tip = 'Estimate, from the best known attack.';
       set('lifeL' + i + '-row', row.name + info(row.about, row.tip));
       row.L = L;
       return row;
@@ -708,7 +706,7 @@ footer a + a { margin-left: 1.25rem; }
       set('life-' + k, mlab(life.name, life.about, life.tip) + '<div>' + life1(need(d.lifetime, 'lifetime')) + ' signatures' +
         ' <span class="note">(' + what + ')</span></div>');
       lower.forEach(function (row, i) {
-        set('lifeL' + i + '-' + k, mlab(row.name, row.about, row.tip) + '<div>' + life1(need(row.L.lifetime[k], 'lifetime')) + ' signatures</div>');
+        set('lifeL' + i + '-' + k, mlab(row.name, row.about, row.tip) + '<div>' + life1(need(row.L.attack[k], 'attack')) + ' signatures</div>');
       });
       set('keygen-' + k, cost('key generation', d.keygen));
       set('sign-' + k, cost('signing', v.sign, ', with a ' + cache(need(v.cache_kib, 'cache size')).replace('&nbsp;', ' ') + ' cache of tree nodes'));

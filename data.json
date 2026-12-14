@@ -1,30 +1,30 @@
 {
  "params": {
-  "n": 18,
-  "bits": 143,
-  "h": 28,
+  "n": 20,
+  "bits": 159,
+  "h": 30,
   "layers": [
-   18,
+   20,
    5,
    5
   ],
-  "k": 16,
+  "k": 17,
   "a": 10,
-  "v": 36,
+  "v": 40,
   "w": 16,
-  "t": 340,
-  "tries": 1720,
-  "message": 36
+  "t": 375,
+  "tries": 2017,
+  "message": 40
  },
- "size": 5646,
- "verify": 829,
- "verify_calls": 812,
+ "size": 6772,
+ "verify": 920,
+ "verify_calls": 900,
  "gas": {
-  "calldata": 5860,
-  "floor": 390040,
-  "execution": 82109,
+  "calldata": 6980,
+  "floor": 461720,
+  "execution": 91330,
   "sample": 1000,
-  "above": 174249,
+  "above": 201558,
   "base": 15000,
   "floor_byte": 64,
   "byte": 16,
@@ -36,77 +36,60 @@
    "short": "standard users",
    "kept": 10,
    "rate": 5800,
-   "cache_kib": 37,
-   "keygen": 565258,
-   "sign": 76707,
-   "grind": 256,
-   "lifetime": 340000,
+   "cache_kib": 41,
+   "keygen": 628748,
+   "sign": 84884,
+   "grind": 1024,
+   "lifetime": 130687,
    "devices": [
     {
      "name": "Ledger Nano S+",
      "rate": 5800,
-     "cache_kib": 37,
+     "cache_kib": 41,
      "measured": true,
-     "sign": 76707
+     "sign": 84884
     },
     {
      "name": "Trezor Safe 3",
      "rate": 14400,
-     "cache_kib": 37,
+     "cache_kib": 41,
      "measured": true,
-     "sign": 76707
+     "sign": 84884
     },
     {
      "name": "Phone",
      "rate": 1000000,
-     "cache_kib": 37,
+     "cache_kib": 41,
      "measured": false,
-     "sign": 76707
+     "sign": 84884
     },
     {
      "name": "Laptop",
      "rate": 10000000,
-     "cache_kib": 37,
+     "cache_kib": 41,
      "measured": false,
-     "sign": 76707
+     "sign": 84884
     }
    ]
   },
   {
    "device": "Automated users",
    "short": "automated users",
-   "kept": 18,
+   "kept": 20,
    "rate": 536870912,
-   "cache_kib": 9216,
-   "keygen": 144703488,
-   "sign": 76452,
+   "cache_kib": 40960,
+   "keygen": 643825664,
+   "sign": 83861,
    "grind": 1,
-   "lifetime": 32610000
+   "lifetime": 33981680
   }
  ],
  "lower": [
   {
    "bits": 128,
-   "pull": 23,
-   "lifetime": [
-    1979000,
-    237200000
-   ],
    "attack": [
-    1979709,
-    237271411
-   ]
-  },
-  {
-   "bits": 100,
-   "pull": 22,
-   "lifetime": [
-    14120000,
-    2220000000
-   ],
-   "attack": [
-    14121284,
-    2220551389
+    3875911,
+    1818003893
    ]
   }
  ],
